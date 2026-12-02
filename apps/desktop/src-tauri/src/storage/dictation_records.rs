@@ -28,6 +28,8 @@ pub struct LocalIdentity {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DictationRecordV1 {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub managed_request_id: Option<String>,
     pub schema_version: u32,
     pub record_id: String,
     pub user_id: String,
@@ -57,6 +59,8 @@ pub struct DictationRecordV1 {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DictationRecordDraftV1 {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub managed_request_id: Option<String>,
     pub session_id: Option<String>,
     pub mode: String,
     pub trigger: String,
@@ -80,6 +84,8 @@ pub struct DictationRecordDraftV1 {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DictationRecordUpdateV1 {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub managed_request_id: Option<String>,
     #[serde(default)]
     pub recording: Option<DictationRecordingDiagnostics>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -87,6 +93,8 @@ pub struct DictationRecordUpdateV1 {
     pub provider: Option<DictationProviderContext>,
     pub transcript: DictationTranscript,
     pub insertion: DictationInsertionOutcome,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeline: Option<DictationTimeline>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -268,6 +276,7 @@ impl LocalDictationRecordStore {
         validate_audio_artifact_paths(&draft)?;
         let identity = settings.local_identity()?;
         let record = DictationRecordV1 {
+            managed_request_id: draft.managed_request_id,
             schema_version: 1,
             record_id: Uuid::new_v4().to_string(),
             user_id: identity.user_id,
@@ -344,11 +353,20 @@ impl LocalDictationRecordStore {
 
         let mut updated_record: DictationRecordV1 =
             serde_json::from_str(&payload_json).map_err(storage_error)?;
+        if let Some(request_id) = patch.managed_request_id {
+            Uuid::parse_str(&request_id).map_err(|_| {
+                ProviderFailure::InvalidRequest("invalid managed request UUID".to_string())
+            })?;
+            updated_record.managed_request_id = Some(request_id);
+        }
         updated_record.recording = patch.recording;
         updated_record.processed_audio = patch.processed_audio;
         updated_record.provider = patch.provider;
         updated_record.transcript = patch.transcript;
         updated_record.insertion = patch.insertion;
+        if let Some(timeline) = patch.timeline {
+            updated_record.timeline = Some(timeline);
+        }
 
         self.update_record(&mut conn, &updated_record)?;
 
@@ -1729,6 +1747,7 @@ mod tests {
     #[test]
     fn serializes_canonical_dictation_record_shape() {
         let record = DictationRecordV1 {
+            managed_request_id: None,
             schema_version: 1,
             record_id: "a86f0b9f-0f5a-48e8-a24f-2851cb4be4df".to_string(),
             user_id: "3fd61656-c0e8-4b3c-b37f-18d85ed43499".to_string(),
@@ -1953,6 +1972,7 @@ mod tests {
         let settings = crate::storage::LocalSettingsStore::new(&dir);
         let store = LocalDictationRecordStore::new(&dir);
         let draft = DictationRecordDraftV1 {
+            managed_request_id: None,
             session_id: Some("0938f4c2-8f2f-4490-a91e-d408f810090e".to_string()),
             mode: "dictation".to_string(),
             trigger: "hotkey".to_string(),
@@ -2378,6 +2398,7 @@ mod tests {
                 .save(
                     &settings,
                     DictationRecordDraftV1 {
+                        managed_request_id: None,
                         session_id: Some(format!("session-{minute}")),
                         mode: "dictation".to_string(),
                         trigger: "hotkey".to_string(),
@@ -2436,6 +2457,7 @@ mod tests {
                 .save(
                     &settings,
                     DictationRecordDraftV1 {
+                        managed_request_id: None,
                         session_id: Some(format!("session-{minute}")),
                         mode: "dictation".to_string(),
                         trigger: "hotkey".to_string(),
@@ -2528,6 +2550,7 @@ mod tests {
             .save(
                 &settings,
                 DictationRecordDraftV1 {
+                    managed_request_id: None,
                     session_id: Some("session-unsafe-audio".to_string()),
                     mode: "dictation".to_string(),
                     trigger: "hotkey".to_string(),
@@ -2634,6 +2657,48 @@ mod tests {
     }
 
     #[test]
+    fn managed_request_uuid_survives_restart_and_old_json_still_loads() {
+        let dir = temp_config_dir("managed-request-id");
+        let settings = crate::storage::LocalSettingsStore::new(&dir);
+        let store = LocalDictationRecordStore::new(&dir);
+        let old = failed_record_draft("old-session", "");
+        let mut json = serde_json::to_value(&old).unwrap();
+        json.as_object_mut().unwrap().remove("managedRequestId");
+        let mut draft: DictationRecordDraftV1 = serde_json::from_value(json).unwrap();
+        assert_eq!(draft.managed_request_id, None);
+        draft.managed_request_id = Some(Uuid::new_v4().to_string());
+        let saved = store.save(&settings, draft).unwrap();
+        let next = Uuid::new_v4().to_string();
+        store
+            .update(
+                &saved.record_id,
+                DictationRecordUpdateV1 {
+                    managed_request_id: Some(next.clone()),
+                    timeline: Some(serde_json::from_value(serde_json::json!({
+                        "insertionCompletedAt": "2026-11-28T08:30:06.000Z"
+                    })).unwrap()),
+                    recording: saved.recording,
+                    processed_audio: saved.processed_audio,
+                    provider: saved.provider,
+                    transcript: saved.transcript,
+                    insertion: saved.insertion,
+                },
+            )
+            .unwrap();
+        let reopened = LocalDictationRecordStore::new(&dir);
+        let loaded = reopened.list_recent(10, 0).unwrap();
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].record_id, saved.record_id);
+        assert_eq!(loaded[0].session_id, "old-session");
+        assert_eq!(loaded[0].managed_request_id, Some(next));
+        assert_eq!(
+            loaded[0].timeline.as_ref().and_then(|timeline| timeline.insertion_completed_at.as_deref()),
+            Some("2026-11-28T08:30:06.000Z"),
+        );
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn updates_existing_record_in_place_and_preserves_original_identity_fields() {
         let dir = temp_config_dir("dictation-record-update");
         let settings = crate::storage::LocalSettingsStore::new(&dir);
@@ -2652,6 +2717,8 @@ mod tests {
             .update(
                 &original.record_id,
                 DictationRecordUpdateV1 {
+                    managed_request_id: None,
+                    timeline: None,
                     recording: Some(DictationRecordingDiagnostics {
                         startup_ms: 42,
                         stream_acquisition_ms: 18,
@@ -2711,6 +2778,8 @@ mod tests {
             .update(
                 "missing-record",
                 DictationRecordUpdateV1 {
+                    managed_request_id: None,
+                    timeline: None,
                     recording: None,
                     processed_audio: None,
                     provider: None,
@@ -2766,6 +2835,8 @@ mod tests {
             .update(
                 &original.record_id,
                 DictationRecordUpdateV1 {
+                    managed_request_id: None,
+                    timeline: None,
                     recording: None,
                     processed_audio: Some(DictationAudioArtifact {
                         relative_path: "../outside.wav".to_string(),
@@ -2806,6 +2877,7 @@ mod tests {
 
     fn failed_record_draft(session_id: &str, raw_text: &str) -> DictationRecordDraftV1 {
         DictationRecordDraftV1 {
+            managed_request_id: None,
             session_id: Some(session_id.to_string()),
             mode: "dictation".to_string(),
             trigger: "hotkey".to_string(),

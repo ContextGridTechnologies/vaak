@@ -108,6 +108,9 @@ asset.
 .
 +-- apps/
 |   +-- desktop/      # Tauri desktop app with React, TypeScript, and Rust
+|   +-- backend/      # Optional managed transcription API and database migrations
+|   +-- website/      # Static public website
++-- infra/terraform/ # Independent Azure infrastructure for managed mode
 +-- packages/        # Shared packages and future reusable UI/shared code
 +-- docs/            # Product, architecture, security, and roadmap docs
 +-- scripts/         # Local project tooling
@@ -115,6 +118,10 @@ asset.
 ```
 
 Useful docs:
+
+- [Managed backend setup](apps/backend/README.md)
+- [Managed cloud database and setup status](docs/MANAGED_CLOUD_DATABASE.md)
+- [Managed cloud implementation plan](docs/superpowers/plans/2026-10-18-managed-cloud-backend.md)
 
 - [MCP platform architecture](docs/MCP_PLATFORM_ARCHITECTURE.md)
 - [MCP registry and connector shortlist](docs/MCP_REGISTRY.md)

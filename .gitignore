@@ -29,6 +29,9 @@ src-tauri/target/release/bundle/
 .env.test
 .env.local
 .env.*.local
+.env.*
+!.env.example
+client_secret*.json
 
 # Logs
 npm-debug.log*
@@ -68,3 +71,20 @@ desktop.ini
 *.log
 dist-*/
 build/
+
+# Optional Python backend
+.venv/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+
+# Terraform local state, credentials and saved plans
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+backend.hcl
+crash.*.log
+!*.tfvars.example

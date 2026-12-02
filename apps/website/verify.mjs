@@ -5,7 +5,8 @@ import { resolve } from "node:path";
 const siteRoot = new URL(".", import.meta.url);
 const html = await readFile(new URL("index.html", siteRoot), "utf8");
 const privacy = await readFile(new URL("privacy.html", siteRoot), "utf8");
-const css = await readFile(new URL("styles.css", siteRoot), "utf8");
+// Git checks this file out with CRLF on Windows; the published asset hash uses LF.
+const css = (await readFile(new URL("styles.css", siteRoot), "utf8")).replace(/\r\n/g, "\n");
 const positioning = await readFile(new URL("../../docs/POSITIONING.md", siteRoot), "utf8");
 const roadmap = await readFile(new URL("../../docs/ROADMAP.md", siteRoot), "utf8");
 
@@ -44,7 +45,7 @@ const requiredHtml = [
   "continue with your own provider",
   "No monthly plan. No automatic renewal.",
   "$1",
-  "60 minutes",
+  "100 minutes",
   "Bring your own provider",
   "Coming soon",
 ];
@@ -64,7 +65,7 @@ for (const [page, source] of [["homepage", html], ["privacy policy", privacy]]) 
 
 for (const text of [
   "<title>Privacy Policy — Vaak</title>",
-  "Effective July 28, 2026",
+  "Effective October 18, 2026",
   "Website and hosting data",
   "Local desktop data",
   "Speech and rewrite providers",
@@ -78,7 +79,10 @@ for (const text of [
   "Dictation records—including transcript text and local audio artifacts",
   "full destination window title",
   "Focused-field contents are not retained",
-  "Managed transcription, accounts, billing, and sync are not part of the current local-first release",
+  "Managed transcription is an optional private pilot",
+  "Public purchases, billing, and sync are not available in this pilot",
+  "cached for 15 minutes",
+  "Database backups can retain prior cached text",
   "do not place audio, transcripts, API keys, personal identifiers, or other sensitive information in a public GitHub issue",
 ]) {
   if (!privacy.includes(text)) throw new Error(`Missing privacy policy requirement: ${text}`);
@@ -120,7 +124,7 @@ for (const text of ["Bring your own provider", "Free", "to Vaak", "switch provid
   if (!byoPricing.includes(text)) throw new Error(`Missing BYO pricing requirement: ${text}`);
 }
 
-for (const text of ["Coming soon", "Prepaid managed minutes", "$1", "60 minutes", "$5", "300 minutes", "$10", "600 minutes", "No monthly plan"]) {
+for (const text of ["Coming soon", "Prepaid managed minutes", "$1", "100 minutes", "$5", "500 minutes", "$10", "1000 minutes", "No monthly plan"]) {
   if (!managedPricing.includes(text)) throw new Error(`Missing managed pricing requirement: ${text}`);
 }
 

@@ -215,7 +215,7 @@ export function SpeechProviderSettings({
           );
           setSmallestModel(smallestConfig?.model ?? DEFAULT_SMALLEST_MODEL);
           setSelectedProviderId(
-            isOnboarding && selectedProvider === "azure-ai-speech"
+            selectedProvider === "vaak" || (isOnboarding && selectedProvider === "azure-ai-speech")
               ? "openai"
               : selectedProvider,
           );

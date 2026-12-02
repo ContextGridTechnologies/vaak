@@ -15,6 +15,7 @@ describe("VoiceSetupPanel", () => {
     expect(screen.getByText("Audio capture permission is available.")).toBeInTheDocument();
     expect(screen.getByText("Desktop insertion capabilities are available.")).toBeInTheDocument();
     expect(screen.getByText("Local mode active")).toBeInTheDocument();
+    expect(screen.queryByText("Optional sync will come later")).not.toBeInTheDocument();
   });
 
   it("shows blocked setup states when running outside the full desktop runtime", () => {

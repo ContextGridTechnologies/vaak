@@ -328,6 +328,14 @@ pub fn run() {
             commands::save_onboarding_step,
             commands::complete_onboarding,
             commands::transcribe_recording,
+            commands::cloud_capabilities,
+            commands::cloud_account,
+            commands::cloud_login,
+            commands::cloud_logout,
+            commands::cloud_wallet,
+            commands::cloud_usage,
+            commands::cloud_poll,
+            commands::cloud_live,
             commands::get_assemblyai_voice_agent_token,
             commands::execute_voice_agent_tool,
             commands::resolve_voice_agent_tool_approval,
@@ -1221,3 +1229,5 @@ fn log_target_for_dir(log_dir: &std::path::Path, file_name: String) -> TargetKin
         file_name: Some(file_name),
     }
 }
+
+mod cloud;

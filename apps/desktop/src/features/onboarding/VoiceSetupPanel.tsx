@@ -9,7 +9,6 @@ import {
 import { ProviderSetupGrid } from "@/features/providers";
 import type { PermissionStatus } from "@/lib/tauri";
 
-import { SyncPlaceholder } from "./SyncPlaceholder";
 
 type VoiceSetupPanelProps = {
   accessibilityPermission?: PermissionStatus | null;
@@ -70,7 +69,6 @@ export function VoiceSetupPanel({
         <SetupChecklist items={setupItems} />
       </section>
       <ProviderSetupGrid />
-      <SyncPlaceholder />
     </div>
   );
 }

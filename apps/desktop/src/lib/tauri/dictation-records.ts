@@ -95,6 +95,7 @@ export type DictationAudioArtifact = {
 };
 
 export type DictationRecordDraft = {
+  managedRequestId?: string | null;
   sessionId?: string | null;
   mode: "dictation" | "command";
   trigger: "hotkey" | "manual" | "api";
@@ -123,7 +124,7 @@ export type DictationRecord = DictationRecordDraft & {
 
 export type DictationRecordUpdate = Pick<
   DictationRecordDraft,
-  "recording" | "processedAudio" | "provider" | "transcript" | "insertion"
+  "recording" | "processedAudio" | "provider" | "transcript" | "insertion" | "managedRequestId" | "timeline"
 >;
 
 export async function saveDictationRecord(

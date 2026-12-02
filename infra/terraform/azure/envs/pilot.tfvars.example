@@ -1,0 +1,18 @@
+subscription_id      = "00000000-0000-0000-0000-000000000000"
+environment          = "pilot"
+location             = "centralindia"
+key_vault_name       = "vaak-pilot-REPLACE"
+postgres_server_name = "vaak-pilot-REPLACE"
+image                = "ghcr.io/contextgridtechnologies/vaak-backend@sha256:REPLACE_WITH_64_HEX_DIGEST"
+public_base_url      = "https://api.example.com"
+supabase_url         = "https://REPLACE.supabase.co"
+plan_principal_id    = "00000000-0000-0000-0000-000000000000"
+deploy_principal_id  = "00000000-0000-0000-0000-000000000000"
+secret_ids = {
+  database_url           = "https://vaak-pilot-REPLACE.vault.azure.net/secrets/database-url"
+  migration_database_url = "https://vaak-pilot-REPLACE.vault.azure.net/secrets/migration-database-url"
+  supabase_publishable_key = "https://vaak-pilot-REPLACE.vault.azure.net/secrets/supabase-publishable-key"
+  assemblyai_api_key     = "https://vaak-pilot-REPLACE.vault.azure.net/secrets/assemblyai-api-key"
+}
+pilot_user_ids            = ""
+daily_provider_budget_usd = 5

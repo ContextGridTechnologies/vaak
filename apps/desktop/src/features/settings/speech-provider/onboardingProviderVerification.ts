@@ -1,3 +1,4 @@
+import { cloudAccount, cloudWallet } from "@/lib/tauri/cloud";
 import providerTestAudioUrl from "@/assets/provider-test/librispeech-61-70968-0000.flac?url";
 import {
   transcribeRecording,
@@ -20,6 +21,11 @@ const REQUIRED_TRANSCRIPT_WORDS = [
 export async function verifyOnboardingProviderTranscription(
   providerId: SpeechProviderId,
 ): Promise<TranscriptResult> {
+  if (providerId === "vaak") {
+    const [account,wallet] = await Promise.all([cloudAccount(), cloudWallet()]);
+    if (!account || account.status !== "active" || wallet.availableMs <= 0) throw new Error("Sign in and add managed credits before continuing.");
+    return {providerId:"vaak",model:"managed-v1",text:"Managed account ready",durationMs:null};
+  }
   const audioBlob = await loadOnboardingProviderTestAudio();
   const transcript = await transcribeRecording({
     providerId,

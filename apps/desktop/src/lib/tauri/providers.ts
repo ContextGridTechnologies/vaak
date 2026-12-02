@@ -20,6 +20,9 @@ export type TranscriptionPromptSettings = {
 };
 
 export type TranscriptResult = {
+  requestId?: string;
+  chargedMs?: number;
+  balanceMs?: number;
   providerId: string;
   model: string;
   text: string;
@@ -98,6 +101,7 @@ export type ElevenLabsStreamingStartResult = StreamingStartResult & {
 export type ElevenLabsStreamingAudioWrite = StreamingAudioWrite;
 
 export type SpeechProviderId =
+  | "vaak"
   | "openai"
   | "azure-openai"
   | "azure-ai-speech"
@@ -168,6 +172,7 @@ export async function getSelectedSpeechProvider(): Promise<SpeechProviderId> {
 export async function transcribeRecording(input: {
   providerId: string;
   audioBlob: Blob;
+  requestId?: string;
   language?: string;
   prompt?: string;
   model?: string;
@@ -177,6 +182,7 @@ export async function transcribeRecording(input: {
 
   return invokeTauri("transcribe_recording", {
     providerId: input.providerId,
+    ...(input.requestId ? {requestId: input.requestId} : {}),
     audioBytes,
     mimeType: input.audioBlob.type || "audio/webm",
     language: input.language,

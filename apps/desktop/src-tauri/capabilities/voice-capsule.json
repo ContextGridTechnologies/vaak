@@ -2,7 +2,9 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "voice-capsule",
   "description": "Least-privilege capability for the floating voice capsule",
-  "windows": ["voice-capsule"],
+  "windows": [
+    "voice-capsule"
+  ],
   "permissions": [
     "core:window:default",
     "core:event:default",
@@ -45,6 +47,9 @@
     "allow-set-voice-capsule-size-mode",
     "allow-open-main-window",
     "allow-get-microphone-selection",
+    "allow-cloud-poll",
+    "allow-cloud-live",
+    "allow-update-dictation-record",
     "allow-transcribe-recording"
   ]
 }

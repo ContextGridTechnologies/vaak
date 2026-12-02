@@ -8,6 +8,9 @@ on:
 permissions:
   contents: write
 
+env:
+  VITE_CLOUD_BASE_URL: ${{ vars.VITE_CLOUD_BASE_URL }}
+
 jobs:
   windows-installer:
     name: Build Windows Installer

@@ -28,7 +28,7 @@
       <header class="legal-hero">
         <p class="eyebrow"><span></span> Trust should be legible</p>
         <h1>Privacy Policy</h1>
-        <p class="legal-effective">Effective July 28, 2026</p>
+        <p class="legal-effective">Effective October 18, 2026</p>
         <p class="legal-lead">Vaak is built around a local-first promise. This policy explains what stays on your device, what leaves it when you choose a provider, and the limited information involved in operating our website and optional telemetry.</p>
       </header>
 
@@ -72,7 +72,7 @@
             <p>In local mode, those local records are not uploaded to Vaak. They remain on your device until you remove the associated application data. Provider API keys are stored through the operating system’s secure credential facility where available, such as Windows Credential Manager or macOS Keychain.</p>
 
             <h3>Speech and rewrite providers</h3>
-            <p>When you dictate, Vaak sends audio only to the transcription provider you select. If you enable rewriting, transcript text is sent only to the rewrite provider you select. These providers process data under their own terms and privacy policies. You should review the policy of each provider before configuring it.</p>
+            <p>In local mode, Vaak sends audio only to the transcription provider you select. If you enable rewriting, transcript text is sent only to the rewrite provider you select. These providers process data under their own terms and privacy policies. You should review the policy of each provider before configuring it.</p>
 
             <h3>Optional product telemetry</h3>
             <p>Official desktop builds may include optional PostHog product analytics and separate error diagnostics. Both controls default to off. If you enable them, Vaak may send event names, app version and environment, selected provider identifiers, stable setting identifiers, and sanitized error details.</p>
@@ -136,7 +136,10 @@
           <section>
             <p class="legal-number">09</p>
             <h2>Managed cloud features</h2>
-            <p>Managed transcription, accounts, billing, and sync are not part of the current local-first release. We will update this policy before launching a managed service that materially changes how Vaak collects, stores, or processes personal information.</p>
+            <p>Managed transcription is an optional private pilot in builds configured to connect to a Vaak service. It requires Google sign-in and is separate from local provider mode. Public purchases, billing, and sync are not available in this pilot.</p>
+            <p>If you choose managed mode, Google provides your account identifier, verified email address, and profile name. The service keeps account, session, credit-ledger, and usage records, including request identifiers, audio duration, charges, and request status. Application refresh tokens are held in your operating system's credential store; the server stores token hashes.</p>
+            <p>Your audio passes through the Vaak backend to AssemblyAI for live upload or Groq for the older completed-recording path. The backend does not intentionally save audio files. Successful transcript responses are cached for 15 minutes to recover interrupted responses without another transcription charge; a scheduled cleanup removes expired text on its next run. Database backups can retain prior cached text until the configured backup period expires. Account and accounting metadata are retained separately from this short transcript cache.</p>
+            <p>Google and Supabase handle sign-in. Microsoft Azure hosts the managed backend and database. AssemblyAI and Groq process managed audio under their own terms and privacy policies. These services may process information outside your country. Before a wider launch, we will confirm the deployed region, retention settings, and any additional payment provider. Contact the maintainers privately for requests concerning managed-account data.</p>
           </section>
 
           <section>

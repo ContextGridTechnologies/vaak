@@ -1,0 +1,59 @@
+name: Infrastructure Plan
+on:
+  pull_request:
+    paths: ["infra/terraform/**", ".github/workflows/infra-plan.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.14.2
+      - run: terraform fmt -check -recursive infra/terraform
+      - name: Validate both roots without cloud credentials
+        run: |
+          for root in bootstrap azure; do
+            terraform -chdir="infra/terraform/$root" init -backend=false -input=false -lockfile=readonly
+            terraform -chdir="infra/terraform/$root" validate
+          done
+  plan:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.ENABLE_INFRA_PLAN == 'true'
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: vaak-infra-plan
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ARM_CLIENT_ID: ${{ vars.AZURE_PLAN_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      ARM_USE_OIDC: "true"
+      ARM_USE_AZUREAD: "true"
+      TF_VAR_postgres_admin_password: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
+      TFVARS_JSON: ${{ vars.AZURE_TFVARS_JSON }}
+      STATE_RESOURCE_GROUP: ${{ vars.STATE_RESOURCE_GROUP }}
+      STATE_STORAGE_ACCOUNT: ${{ vars.STATE_STORAGE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.14.2
+      - name: Plan the trusted pilot configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${TFVARS_JSON:?}" "${STATE_RESOURCE_GROUP:?}" "${STATE_STORAGE_ACCOUNT:?}" "${TF_VAR_postgres_admin_password:?}"
+          # No plan/state artifacts are uploaded: state includes the DB admin credential.
+          printf '%s' "$TFVARS_JSON" > "$RUNNER_TEMP/vaak.tfvars.json"
+          terraform -chdir=infra/terraform/azure init -input=false -lockfile=readonly \
+            -backend-config="resource_group_name=$STATE_RESOURCE_GROUP" \
+            -backend-config="storage_account_name=$STATE_STORAGE_ACCOUNT" \
+            -backend-config=container_name=tfstate \
+            -backend-config=key=vaak/pilot/azure.tfstate \
+            -backend-config=use_oidc=true -backend-config=use_azuread_auth=true
+          terraform -chdir=infra/terraform/azure plan -input=false -lock-timeout=60s -var-file="$RUNNER_TEMP/vaak.tfvars.json"

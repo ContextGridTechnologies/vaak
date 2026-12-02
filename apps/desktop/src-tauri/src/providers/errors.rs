@@ -26,6 +26,10 @@ pub enum ProviderFailure {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProviderError {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retryable: Option<bool>,
     pub code: String,
     pub message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -39,6 +43,8 @@ pub struct ProviderError {
 impl ProviderError {
     pub fn new(code: impl Into<String>, message: impl Into<String>) -> Self {
         Self {
+            request_id: None,
+            retryable: None,
             code: code.into(),
             message: message.into(),
             retry_after_ms: None,

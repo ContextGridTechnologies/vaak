@@ -1,0 +1,129 @@
+name: Backend Deploy
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: vaak-pilot-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && vars.ENABLE_BACKEND_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: vaak-pilot
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    env:
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      API_NAME: ${{ vars.AZURE_API_NAME }}
+      MIGRATION_JOB: ${{ vars.AZURE_MIGRATION_JOB }}
+      MAINTENANCE_JOB: ${{ vars.AZURE_MAINTENANCE_JOB }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate deployment configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${RESOURCE_GROUP:?}" "${API_NAME:?}" "${MIGRATION_JOB:?}" "${MAINTENANCE_JOB:?}"
+          echo "IMAGE_NAME=ghcr.io/${GITHUB_REPOSITORY,,}-backend" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        id: image
+        with:
+          context: apps/backend
+          push: true
+          tags: ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          platforms: linux/amd64
+      - name: Require anonymous image pull before Azure delivery
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # New GHCR packages are private by default; make the package public once in GitHub settings.
+          repository="${IMAGE_NAME#ghcr.io/}"
+          token="$(curl -fsS "https://ghcr.io/token?service=ghcr.io&scope=repository:${repository}:pull" | jq -er .token)"
+          curl -fsS -o /dev/null -H "Authorization: Bearer $token" -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json' "https://ghcr.io/v2/${repository}/manifests/${DIGEST}"
+          echo "IMAGE=${IMAGE_NAME}@${DIGEST}" >> "$GITHUB_ENV"
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_DEPLOY_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Capture prior images
+        id: previous
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="$(az containerapp show -g "$RESOURCE_GROUP" -n "$API_NAME" --query properties.template.containers[0].image -o tsv)"
+          maintenance="$(az containerapp job show -g "$RESOURCE_GROUP" -n "$MAINTENANCE_JOB" --query properties.template.containers[0].image -o tsv)"
+          [[ "$api" =~ ^ghcr\.io/.+@sha256:[a-f0-9]{64}$ ]]
+          [[ "$maintenance" =~ ^ghcr\.io/.+@sha256:[a-f0-9]{64}$ ]]
+          echo "api=$api" >> "$GITHUB_OUTPUT"
+          echo "maintenance=$maintenance" >> "$GITHUB_OUTPUT"
+      - name: Migrate inside the private VNET
+        shell: bash
+        run: |
+          set -euo pipefail
+          az containerapp job update -g "$RESOURCE_GROUP" -n "$MIGRATION_JOB" --container-name migration --image "$IMAGE" -o none
+          execution="$(az containerapp job start -g "$RESOURCE_GROUP" -n "$MIGRATION_JOB" --query name -o tsv)"
+          test -n "$execution"
+          for attempt in {1..120}; do
+            status="$(az containerapp job execution show -g "$RESOURCE_GROUP" -n "$MIGRATION_JOB" --job-execution-name "$execution" --query properties.status -o tsv)"
+            case "$status" in
+              Succeeded) exit 0 ;;
+              Failed|Stopped|Degraded) echo "Migration execution $execution: $status"; exit 1 ;;
+            esac
+            sleep 5
+          done
+          echo "Migration execution $execution timed out; API image was not changed."
+          exit 1
+      - name: Deliver images and verify ready revision
+        id: delivery
+        shell: bash
+        run: |
+          set -euo pipefail
+          az containerapp job update -g "$RESOURCE_GROUP" -n "$MAINTENANCE_JOB" --container-name maintenance --image "$IMAGE" -o none
+          az containerapp update -g "$RESOURCE_GROUP" -n "$API_NAME" --container-name api --image "$IMAGE" -o none
+          for attempt in {1..60}; do
+            app="$(az containerapp show -g "$RESOURCE_GROUP" -n "$API_NAME" -o json)"
+            if jq -e --arg image "$IMAGE" '.properties.latestRevisionName == .properties.latestReadyRevisionName and .properties.template.containers[0].image == $image' <<< "$app" >/dev/null; then
+              origin="https://$(jq -er .properties.configuration.ingress.fqdn <<< "$app")"
+              curl -fsS --retry 8 --retry-all-errors --retry-delay 5 --max-time 20 "${origin}/health/live"
+              curl -fsS --retry 8 --retry-all-errors --retry-delay 5 --max-time 20 "${origin}/health/ready"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'New API revision did not become ready.'
+          exit 1
+      - name: Restore previous images after failed delivery
+        if: failure() && steps.delivery.outcome == 'failure'
+        env:
+          PREVIOUS_API: ${{ steps.previous.outputs.api }}
+          PREVIOUS_MAINTENANCE: ${{ steps.previous.outputs.maintenance }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Migrations must be backward compatible: rollback never runs a database downgrade.
+          az containerapp job update -g "$RESOURCE_GROUP" -n "$MAINTENANCE_JOB" --container-name maintenance --image "$PREVIOUS_MAINTENANCE" -o none
+          az containerapp update -g "$RESOURCE_GROUP" -n "$API_NAME" --container-name api --image "$PREVIOUS_API" -o none
+          for attempt in {1..60}; do
+            app="$(az containerapp show -g "$RESOURCE_GROUP" -n "$API_NAME" -o json)"
+            if jq -e --arg image "$PREVIOUS_API" '.properties.latestRevisionName == .properties.latestReadyRevisionName and .properties.template.containers[0].image == $image' <<< "$app" >/dev/null; then
+              origin="https://$(jq -er .properties.configuration.ingress.fqdn <<< "$app")"
+              curl -fsS --retry 5 --retry-all-errors --retry-delay 5 --max-time 20 "${origin}/health/ready"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'Rollback requires operator investigation.'
+          exit 1

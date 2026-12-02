@@ -1,0 +1,7 @@
+# Separate Vaak storage account/container/key. Auth uses ARM_* OIDC env vars.
+resource_group_name  = "vaak-tfstate-rg"
+storage_account_name = "vaaktfstateREPLACE"
+container_name       = "tfstate"
+key                  = "vaak/pilot/azure.tfstate"
+use_azuread_auth     = true
+use_oidc             = true

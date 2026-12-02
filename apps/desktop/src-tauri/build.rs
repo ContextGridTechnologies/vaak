@@ -50,6 +50,14 @@ const APP_COMMANDS: &[&str] = &[
     "save_onboarding_step",
     "complete_onboarding",
     "transcribe_recording",
+    "cloud_capabilities",
+    "cloud_account",
+    "cloud_login",
+    "cloud_logout",
+    "cloud_wallet",
+    "cloud_usage",
+    "cloud_poll",
+    "cloud_live",
     "get_assemblyai_voice_agent_token",
     "execute_voice_agent_tool",
     "resolve_voice_agent_tool_approval",
@@ -82,6 +90,7 @@ const APP_COMMANDS: &[&str] = &[
 ];
 
 fn main() {
+    println!("cargo:rerun-if-env-changed=VITE_CLOUD_BASE_URL");
     tauri_build::try_build(
         tauri_build::Attributes::new()
             .app_manifest(tauri_build::AppManifest::new().commands(APP_COMMANDS)),

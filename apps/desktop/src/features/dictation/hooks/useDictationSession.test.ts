@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useAudioRecorder } from "@/hooks/useAudioRecorder";
+import { createManagedLiveUpload } from "@/lib/tauri/cloud";
 import { useMicrophoneSelection } from "@/hooks/useMicrophoneSelection";
 import type { MicrophoneSelection } from "@/hooks/useMicrophoneSelection";
 import type { SessionHotkeyEvent } from "@/lib/tauri";
@@ -61,6 +62,8 @@ const {
 vi.mock("@/hooks/useAudioRecorder", () => ({
   useAudioRecorder: vi.fn(),
 }));
+
+vi.mock("@/lib/tauri/cloud", () => ({ createManagedLiveUpload: vi.fn() }));
 
 vi.mock("@/hooks/useMicrophoneSelection", () => ({
   useMicrophoneSelection: vi.fn(),
@@ -603,11 +606,18 @@ describe("useDictationSession", () => {
     expect(result.current.completedMode).toBe("dictation");
   });
 
-  it("remembers that a command hotkey stop produced command audio", async () => {
+  it("keeps a command recording out of managed transcription through the hotkey tail", async () => {
     vi.useFakeTimers();
     setWindowsPlatform();
     useAvailableMicrophone();
     isTauriRuntime.mockReturnValue(true);
+    getSelectedSpeechProvider.mockResolvedValue("vaak");
+    vi.mocked(createManagedLiveUpload).mockReturnValue({
+      requestId: "a4f7c2b6-7507-4fe8-a26e-45a590a3fc38",
+      send: vi.fn(),
+      finish: vi.fn(),
+      cancel: vi.fn().mockResolvedValue(undefined),
+    });
     let handler:
       | ((event: { payload: SessionHotkeyEvent }) => void | Promise<void>)
       | null = null;
@@ -644,12 +654,14 @@ describe("useDictationSession", () => {
 
     expect(stopRecording).not.toHaveBeenCalled();
     await act(async () => {
+      vi.mocked(useAudioRecorder).mock.lastCall?.[0]?.onPcm16Chunk?.(new Uint8Array(1600), 16000);
       vi.advanceTimersByTime(250);
     });
 
     expect(stopRecording).toHaveBeenCalledTimes(1);
     expect(result.current.activeMode).toBe("idle");
     expect(result.current.completedMode).toBe("command");
+    expect(createManagedLiveUpload).not.toHaveBeenCalled();
   });
 
   it("does not start command recording when disabled during async hotkey startup", async () => {

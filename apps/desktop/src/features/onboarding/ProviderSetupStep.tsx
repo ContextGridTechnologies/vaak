@@ -1,3 +1,4 @@
+import { ManagedAccount } from "@/features/settings/ManagedAccount";
 import { useState } from "react";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 
@@ -11,12 +12,14 @@ import {
 } from "./components";
 
 type ProviderSetupStepProps = {
+  managed?: boolean;
   error: string | null;
   onBack: () => void;
   onContinue: () => void;
 };
 
 export function ProviderSetupStep({
+  managed = false,
   error,
   onBack,
   onContinue,
@@ -27,13 +30,21 @@ export function ProviderSetupStep({
     <OnboardingShell
       header={
         <OnboardingProgressHeader
-          step={3}
+          step={managed ? 2 : 3}
           totalSteps={5}
-          title="Connect a speech provider"
-          description="Vaak sends audio only to the provider you choose."
+          title={managed ? "Sign in to Vaak" : "Connect a speech provider"}
+          description={
+            managed
+              ? "Connect your Google account to use Managed Vaak."
+              : "Vaak sends audio only to the provider you choose."
+          }
         />
       }
-      footerHint="Provider keys stay on this device."
+      footerHint={
+        managed
+          ? "Local setup remains available without an account."
+          : "Provider keys stay on this device."
+      }
       contentClassName="max-w-[48rem]"
     >
       <Card
@@ -41,10 +52,10 @@ export function ProviderSetupStep({
         className="mx-auto w-full rounded-lg border border-border/80 bg-card py-0 shadow-sm"
       >
         <CardContent className="flex flex-col gap-4 p-5 sm:p-6">
-          <SpeechProviderSettings
+          {managed ? <ManagedAccount onReady={setProviderVerified} /> : <SpeechProviderSettings
             variant="onboarding"
             onOnboardingVerifiedChange={setProviderVerified}
-          />
+          />}
 
           {error ? (
             <p className="text-sm text-destructive" role="alert">

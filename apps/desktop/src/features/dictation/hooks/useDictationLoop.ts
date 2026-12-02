@@ -1,3 +1,5 @@
+import { managedCaptureAudio } from "@/lib/tauri/managed";
+import type { createManagedLiveUpload } from "@/lib/tauri/cloud";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 import { appEnvironment } from "@/config/app-env";
@@ -11,6 +13,8 @@ import {
   persistDictationAudio,
   recordStartupCheckpoint,
   saveDictationRecord,
+  updateDictationRecord,
+  type DictationRecord,
   type DictationRecordingDiagnostics,
   SPEECH_PROVIDER_CHANGED_EVENT,
   SYSTEM_SETTINGS_CHANGED_EVENT,
@@ -88,6 +92,7 @@ export type DictationLoopSession = {
   streamingError?: string | null;
   streamingProviderEvents?: ProviderTimelineEvent[];
   streamingTranscript?: string | null;
+  managedLive?: Pick<ReturnType<typeof createManagedLiveUpload>, "requestId" | "finish" | "cancel"> | null;
 };
 
 type DictationLoopState = {
@@ -127,7 +132,8 @@ export function useDictationLoop(
   const lastProcessedKeyRef = useRef<string | null>(null);
   const latestSessionRef = useRef(session);
   const mountedRef = useRef(true);
-  const [providerId, setProviderId] = useState<SpeechProviderId | null>(null);
+  const [selectedProviderId, setProviderId] = useState<SpeechProviderId | null>(null);
+  const providerId = session.managedLive ? "vaak" : selectedProviderId;
   const [dictationMode, setDictationMode] =
     useState<DictationMode>(DEFAULT_DICTATION_MODE);
   const [loopState, setLoopState] = useState<DictationLoopState>(idleState);
@@ -268,6 +274,12 @@ export function useDictationLoop(
     };
 
     const runLoop = async () => {
+      let managedRecord: DictationRecord | undefined;
+      const persistRecordingDraft = async (input: Parameters<typeof persistDraft>[0]) => {
+        const saved = await persistDraft({ ...input, existingRecord: managedRecord });
+        if (providerId === "vaak" && saved) managedRecord = saved;
+        return saved;
+      };
       const processingStartedAt = isoNow();
       const processingStartedMark = now();
       let transcriptionMs = 0;
@@ -309,11 +321,12 @@ export function useDictationLoop(
       );
       timeline.audioAnalysisCompletedAt = isoNow();
       if (captureAnalysis && shouldSkipBeforeTranscription(captureAnalysis)) {
+        void session.managedLive?.cancel();
         const message = captureMessage(captureAnalysis.reason);
         timeline.providerEvents?.push(
           localSpeechGateEvent(providerId, captureAnalysis, "skip"),
         );
-        await persistDraft({
+        await persistRecordingDraft({
           audioBlob,
           processedAudioBlob: captureAnalysis?.processedAudio ?? null,
           provider: {
@@ -381,6 +394,33 @@ export function useDictationLoop(
           : "";
       let finalStreamingTranscript = streamingTranscript;
       try {
+        if (providerId === "vaak") {
+          await persistRecordingDraft({
+            audioBlob,
+            processedAudioBlob: captureAnalysis?.processedAudio,
+            provider: { providerId, modelId: "managed-v1" },
+            session,
+            timeline,
+            transcript: { rawText: "", finalText: "", characterCount: 0 },
+            insertion: {
+              status: "failed",
+              method: null,
+              errorCode: "cloud_pending",
+              errorMessage: "Check request status to recover the result.",
+            },
+          });
+          if (!managedRecord) {
+            throw new Error("Could not save the recording. Managed transcription was cancelled.");
+          }
+          if (!isActiveRun()) {
+            void session.managedLive?.cancel();
+            return;
+          }
+          if (session.managedLive === null) {
+            throw new Error("No live audio was captured. Recording was saved locally.");
+          }
+          if (!session.managedLive) managedCaptureAudio(captureAnalysis);
+        }
         timeline.transcriptionStartedAt = isoNow();
         const transcriptionStartedAt = now();
         recordDictationLoopCheckpoint("dictation_loop_transcription_started", {
@@ -401,7 +441,18 @@ export function useDictationLoop(
             STREAMING_FINAL_WAIT_MS,
           );
         }
-        if (finalStreamingTranscript.length > 0) {
+        if (providerId === "vaak" && session.managedLive) {
+          const result = await session.managedLive.finish();
+          transcriptionContext = { providerId: result.providerId, modelId: result.model };
+          text = result.text;
+          const timing = providerRequestTimingFromResult(result, 0);
+          if (timing) {
+            timeline.providerRequests.push(timing);
+            applyProviderRequestAggregate(timeline);
+          }
+          transcriptionMs = elapsedMs(transcriptionStartedAt);
+          timeline.transcriptionCompletedAt = isoNow();
+        } else if (finalStreamingTranscript.length > 0) {
           transcriptionContext = {
             providerId,
             modelId: streamingModelId(session),
@@ -437,7 +488,8 @@ export function useDictationLoop(
                 const result = await transcribeRecording({
                   providerId,
                   audioBlob: segmentBlob,
-                  language: "en",
+                  language: providerId === "vaak" ? "auto" : "en",
+                  requestId: managedRecord?.managedRequestId ?? managedRecord?.sessionId,
                 });
                 const requestTiming = providerRequestTimingFromResult(
                   result,
@@ -497,6 +549,7 @@ export function useDictationLoop(
           textChars: text.trim().length,
         });
       } catch (err) {
+        void session.managedLive?.cancel();
         const errorCode = providerErrorCode(err) ?? "transcription_failed";
         recordDictationLoopCheckpoint("dictation_loop_transcription_failed", {
           error: normalizeError(err),
@@ -521,7 +574,7 @@ export function useDictationLoop(
           stage: "transcription",
         });
 
-        await persistDraft({
+        await persistRecordingDraft({
           audioBlob,
           processedAudioBlob: captureAnalysis?.processedAudio ?? null,
           provider: {
@@ -587,7 +640,7 @@ export function useDictationLoop(
           target_input_kind: classifyInputKind(session.focusedField),
           trigger: session.dictationTrigger,
         });
-        await persistDraft({
+        await persistRecordingDraft({
           audioBlob,
           processedAudioBlob: captureAnalysis?.processedAudio ?? null,
           provider: transcriptionContext ?? {
@@ -661,7 +714,7 @@ export function useDictationLoop(
           method: insertResult.method,
           providerId: transcriptionContext?.providerId ?? providerId,
         });
-        await persistDraft({
+        await persistRecordingDraft({
           audioBlob,
           processedAudioBlob: captureAnalysis?.processedAudio ?? null,
           provider: transcriptionContext ?? {
@@ -749,7 +802,7 @@ export function useDictationLoop(
             transcript: text,
           });
         }
-        await persistDraft({
+        await persistRecordingDraft({
           audioBlob,
           processedAudioBlob: captureAnalysis?.processedAudio ?? null,
           provider: transcriptionContext ?? {
@@ -801,6 +854,7 @@ export function useDictationLoop(
     session.streamingError,
     session.streamingProviderEvents,
     session.streamingTranscript,
+    session.managedLive,
   ]);
 
   return useMemo(() => {
@@ -854,6 +908,7 @@ function resolveTranscriptionSegments(
   captureAnalysis: CaptureAnalysis | null,
   audioBlob: Blob,
 ): Blob[] {
+  if (providerId === "vaak") return [captureAnalysis?.processedAudio ?? audioBlob];
   if (shouldPreferRawAudio(providerId, captureAnalysis)) {
     return [audioBlob];
   }
@@ -1146,6 +1201,7 @@ function captureMessage(reason: CaptureReason): string {
 }
 
 async function persistDraft(input: {
+  existingRecord?: DictationRecord;
   audioBlob: Blob | null;
   processedAudioBlob?: Blob | null;
   provider: DictationRecordDraft["provider"];
@@ -1165,6 +1221,19 @@ async function persistDraft(input: {
   }
 
   try {
+    if (input.existingRecord) {
+      return await updateDictationRecord(input.existingRecord.recordId, {
+        recording: input.recording,
+        processedAudio: input.existingRecord.processedAudio,
+        provider: input.provider,
+        transcript: input.transcript,
+        insertion: input.insertion,
+        timeline: input.timeline ? {
+          ...input.timeline,
+          recordPersistedAt: input.existingRecord.timeline?.recordPersistedAt ?? isoNow(),
+        } : undefined,
+      });
+    }
     let audio: DictationRecordDraft["audio"] = null;
     let processedAudio: DictationRecordDraft["processedAudio"] = null;
     if (input.audioBlob) {
@@ -1177,12 +1246,13 @@ async function persistDraft(input: {
             new Date().toISOString(),
         });
       } catch (err) {
+        if (input.provider?.providerId === "vaak") throw err;
         console.error("Failed to persist dictation audio", err);
       }
     }
     if (
       input.processedAudioBlob &&
-      appEnvironment.exposeProcessedAudioArtifacts
+      (appEnvironment.exposeProcessedAudioArtifacts || input.provider?.providerId === "vaak")
     ) {
       try {
         processedAudio = await persistDictationAudio({
@@ -1197,7 +1267,10 @@ async function persistDraft(input: {
       }
     }
 
-    await saveDictationRecord({
+    return await saveDictationRecord({
+      managedRequestId: input.provider?.providerId === "vaak"
+        ? input.session.managedLive?.requestId ?? crypto.randomUUID()
+        : null,
       mode: "dictation",
       trigger: input.session.dictationTrigger,
       capturedAt:
