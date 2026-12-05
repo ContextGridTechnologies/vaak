@@ -39,6 +39,11 @@ resource "azurerm_container_app" "api" {
       identity            = azurerm_user_assigned_identity.runtime["api"].id
     }
   }
+  registry {
+    server               = "ghcr.io"
+    username             = var.ghcr_username
+    password_secret_name = "ghcr-pull-token"
+  }
   ingress {
     external_enabled           = true
     allow_insecure_connections = false
@@ -66,6 +71,7 @@ resource "azurerm_container_app" "api" {
           MANAGED_ENABLED           = tostring(var.managed_enabled)
           MANAGED_CONCURRENCY_LIMIT = tostring(var.managed_concurrency_limit)
           PAYMENTS_ENABLED          = "false"
+          PGSSLROOTCERT             = "/etc/ssl/certs/ca-certificates.crt"
           PILOT_USER_IDS            = var.pilot_user_ids
           DAILY_PROVIDER_BUDGET_USD = tostring(var.daily_provider_budget_usd)
         }

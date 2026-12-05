@@ -24,15 +24,19 @@ locals {
     supabase-publishable-key = var.secret_ids.supabase_publishable_key
     groq-api-key             = var.secret_ids.groq_api_key
     assemblyai-api-key       = var.secret_ids.assemblyai_api_key
+    ghcr-pull-token          = var.secret_ids.ghcr_pull_token
   }
   api_secrets = { for name, id in local.api_secret_refs : name => id if id != null }
   secret_refs = {
-    api_database = { identity = "api", id = var.secret_ids.database_url }
-    api_supabase = { identity = "api", id = var.secret_ids.supabase_publishable_key }
-    api_groq     = { identity = "api", id = var.secret_ids.groq_api_key }
-    api_assembly = { identity = "api", id = var.secret_ids.assemblyai_api_key }
-    migration    = { identity = "migration", id = var.secret_ids.migration_database_url }
-    maintenance  = { identity = "maintenance", id = var.secret_ids.database_url }
+    api_database         = { identity = "api", id = var.secret_ids.database_url }
+    api_supabase         = { identity = "api", id = var.secret_ids.supabase_publishable_key }
+    api_groq             = { identity = "api", id = var.secret_ids.groq_api_key }
+    api_assembly         = { identity = "api", id = var.secret_ids.assemblyai_api_key }
+    migration            = { identity = "migration", id = var.secret_ids.migration_database_url }
+    maintenance          = { identity = "maintenance", id = var.secret_ids.database_url }
+    api_registry         = { identity = "api", id = var.secret_ids.ghcr_pull_token }
+    migration_registry   = { identity = "migration", id = var.secret_ids.ghcr_pull_token }
+    maintenance_registry = { identity = "maintenance", id = var.secret_ids.ghcr_pull_token }
   }
   secret_access = { for name, ref in local.secret_refs : name => ref if ref.id != null }
 }

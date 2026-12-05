@@ -11,18 +11,76 @@ variable "location" {
   type    = string
   default = "centralindia"
 }
+variable "database_location" {
+  type        = string
+  default     = "indiasouthcentral"
+  description = "PostgreSQL region. Set to the application region to share its virtual network."
+}
+variable "virtual_network_cidr" {
+  type        = string
+  default     = "10.77.0.0/16"
+  description = "IPv4 /16 CIDR for the application and co-located database subnets."
+  validation {
+    condition     = can(cidrnetmask(var.virtual_network_cidr)) && endswith(var.virtual_network_cidr, "/16")
+    error_message = "Use an IPv4 /16 CIDR."
+  }
+}
+variable "resource_group_name" {
+  type        = string
+  default     = null
+  description = "Override the workload resource group name while keeping the environment's resource prefix."
+}
 variable "key_vault_name" { type = string }
 variable "postgres_server_name" { type = string }
+variable "postgres_zone" {
+  type        = string
+  default     = null
+  description = "PostgreSQL availability zone. Pin the zone after Azure chooses it for an existing server."
+}
 variable "postgres_admin_password" {
   type        = string
+  default     = null
   sensitive   = true
-  description = "Set with TF_VAR_postgres_admin_password. AzureRM stores this in state; restrict state access."
+  description = "Compatibility input for existing PostgreSQL servers managed with the legacy password field."
+  validation {
+    condition = var.provision_postgres_admin_secret ? (
+      var.postgres_admin_password == null
+    ) : try(length(var.postgres_admin_password) > 0, false)
+    error_message = "Supply the legacy admin password only for a server using the legacy password field."
+  }
+}
+variable "postgres_admin_password_wo" {
+  type        = string
+  default     = null
+  sensitive   = true
+  ephemeral   = true
+  description = "Write-only PostgreSQL admin password for an operator provisioning a new server and its vault secret."
+  validation {
+    condition = var.provision_postgres_admin_secret ? (
+      try(length(var.postgres_admin_password_wo) >= 20, false)
+    ) : var.postgres_admin_password_wo == null
+    error_message = "Supply a write-only admin password of at least 20 characters only when provisioning a new credential."
+  }
+}
+variable "provision_postgres_admin_secret" {
+  type        = bool
+  default     = false
+  description = "Provision a new PostgreSQL server with a write-only admin password and save it to Key Vault."
 }
 variable "image" {
   type = string
   validation {
     condition     = can(regex("^ghcr\\.io/[a-z0-9./_-]+@sha256:[a-f0-9]{64}$", var.image))
-    error_message = "Use a public GHCR image pinned to a sha256 digest."
+    error_message = "Use a GHCR image pinned to a sha256 digest."
+  }
+}
+variable "ghcr_username" {
+  type        = string
+  description = "GitHub account that owns the read-only package token in Key Vault."
+  nullable    = false
+  validation {
+    condition     = length(trimspace(var.ghcr_username)) > 0
+    error_message = "Set the GitHub account that owns the GHCR pull token."
   }
 }
 variable "public_base_url" {
@@ -39,6 +97,7 @@ variable "secret_ids" {
     database_url             = string
     migration_database_url   = string
     supabase_publishable_key = string
+    ghcr_pull_token          = string
     groq_api_key             = optional(string)
     assemblyai_api_key       = optional(string)
   })

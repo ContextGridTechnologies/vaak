@@ -13,7 +13,7 @@ credits in a separate PostgreSQL database. Supabase Auth is not our credit ledge
 | Storage / service | Responsibility | Current location |
 | --- | --- | --- |
 | Google OAuth | Google identity and consent | Google client configured through Supabase |
-| Supabase Auth | Broker Google authentication; verify Google identity | Project `hmnoabixqvbktwjgydxy`, `https://hmnoabixqvbktwjgydxy.supabase.co` |
+| Supabase Auth | Broker Google authentication; verify Google identity | Project origin supplied through `SUPABASE_URL` |
 | Vaak PostgreSQL | Accounts, Vaak sessions, wallet ledger and managed request metadata/cache | Local PostgreSQL 16, `127.0.0.1:5432`, database `vaak`, schema `public` |
 | Desktop SQLite | Local dictation history, recovery IDs and diagnostics | `dictation-records.sqlite` under the app's config directory |
 | Desktop filesystem | Saved local recording/processed-audio artifacts | Relative paths referenced by local dictation records |

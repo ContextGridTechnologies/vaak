@@ -1,6 +1,6 @@
 # Bootstrap state starts local; migrate it to its own Blob key after creating storage.
 resource "azurerm_resource_group" "state" {
-  name     = "vaak-tfstate-rg"
+  name     = var.state_resource_group_name
   location = var.location
 }
 resource "azurerm_storage_account" "state" {
@@ -40,7 +40,7 @@ resource "azurerm_federated_identity_credential" "github" {
   parent_id           = each.value.id
   audience            = ["api://AzureADTokenExchange"]
   issuer              = "https://token.actions.githubusercontent.com"
-  subject             = "repo:${var.github_repository}:environment:${each.key == "plan" ? "vaak-infra-plan" : "vaak-pilot"}"
+  subject             = "repo:${var.github_repository}:environment:${each.key == "plan" ? "vaak-infra-plan" : "prod"}"
 }
 resource "azurerm_role_assignment" "plan_state" {
   scope                = azurerm_storage_container.state.id

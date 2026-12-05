@@ -1,5 +1,6 @@
 name: Backend CI
 on:
+  workflow_call:
   pull_request:
     paths: ["apps/backend/**", ".github/workflows/backend-*.yml"]
   push:
@@ -34,12 +35,12 @@ jobs:
       - run: uv sync --frozen
       - run: uv run --frozen ruff check .
       - run: uv run --frozen ruff format --check .
-      - name: Test with real PostgreSQL (reject an entirely skipped suite)
+      - name: Test with real PostgreSQL
         run: |
           uv run python - <<'PY'
           import unittest
           result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover("tests", pattern="test_*.py"))
-          raise SystemExit(not result.wasSuccessful() or result.testsRun == len(result.skipped))
+          raise SystemExit(not result.wasSuccessful() or not result.testsRun or bool(result.skipped))
           PY
       - name: Build backend image without registry credentials
         run: docker build -t vaak-backend:test .

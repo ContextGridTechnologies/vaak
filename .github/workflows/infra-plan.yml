@@ -20,6 +20,7 @@ jobs:
             terraform -chdir="infra/terraform/$root" init -backend=false -input=false -lockfile=readonly
             terraform -chdir="infra/terraform/$root" validate
           done
+      - run: terraform -chdir=infra/terraform/azure test
   plan:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.ENABLE_INFRA_PLAN == 'true'
     needs: validate
@@ -38,6 +39,7 @@ jobs:
       TFVARS_JSON: ${{ vars.AZURE_TFVARS_JSON }}
       STATE_RESOURCE_GROUP: ${{ vars.STATE_RESOURCE_GROUP }}
       STATE_STORAGE_ACCOUNT: ${{ vars.STATE_STORAGE_ACCOUNT }}
+      STATE_KEY: ${{ vars.STATE_KEY }}
     steps:
       - uses: actions/checkout@v7
       - uses: hashicorp/setup-terraform@v3
@@ -47,13 +49,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          : "${TFVARS_JSON:?}" "${STATE_RESOURCE_GROUP:?}" "${STATE_STORAGE_ACCOUNT:?}" "${TF_VAR_postgres_admin_password:?}"
+          : "${TFVARS_JSON:?}" "${STATE_RESOURCE_GROUP:?}" "${STATE_STORAGE_ACCOUNT:?}" "${STATE_KEY:?}" "${TF_VAR_postgres_admin_password:?}"
           # No plan/state artifacts are uploaded: state includes the DB admin credential.
           printf '%s' "$TFVARS_JSON" > "$RUNNER_TEMP/vaak.tfvars.json"
           terraform -chdir=infra/terraform/azure init -input=false -lockfile=readonly \
             -backend-config="resource_group_name=$STATE_RESOURCE_GROUP" \
             -backend-config="storage_account_name=$STATE_STORAGE_ACCOUNT" \
             -backend-config=container_name=tfstate \
-            -backend-config=key=vaak/pilot/azure.tfstate \
+            -backend-config="key=$STATE_KEY" \
             -backend-config=use_oidc=true -backend-config=use_azuread_auth=true
           terraform -chdir=infra/terraform/azure plan -input=false -lock-timeout=60s -var-file="$RUNNER_TEMP/vaak.tfvars.json"

@@ -19,6 +19,16 @@ resource "azurerm_container_app_job" "migration" {
     key_vault_secret_id = var.secret_ids.migration_database_url
     identity            = azurerm_user_assigned_identity.runtime["migration"].id
   }
+  secret {
+    name                = "ghcr-pull-token"
+    key_vault_secret_id = var.secret_ids.ghcr_pull_token
+    identity            = azurerm_user_assigned_identity.runtime["migration"].id
+  }
+  registry {
+    server               = "ghcr.io"
+    username             = var.ghcr_username
+    password_secret_name = "ghcr-pull-token"
+  }
   template {
     container {
       name    = "migration"
@@ -29,6 +39,10 @@ resource "azurerm_container_app_job" "migration" {
       env {
         name        = "DATABASE_URL"
         secret_name = "database-url"
+      }
+      env {
+        name  = "PGSSLROOTCERT"
+        value = "/etc/ssl/certs/ca-certificates.crt"
       }
     }
   }
@@ -59,6 +73,16 @@ resource "azurerm_container_app_job" "maintenance" {
     key_vault_secret_id = var.secret_ids.database_url
     identity            = azurerm_user_assigned_identity.runtime["maintenance"].id
   }
+  secret {
+    name                = "ghcr-pull-token"
+    key_vault_secret_id = var.secret_ids.ghcr_pull_token
+    identity            = azurerm_user_assigned_identity.runtime["maintenance"].id
+  }
+  registry {
+    server               = "ghcr.io"
+    username             = var.ghcr_username
+    password_secret_name = "ghcr-pull-token"
+  }
   template {
     container {
       name    = "maintenance"
@@ -69,6 +93,10 @@ resource "azurerm_container_app_job" "maintenance" {
       env {
         name        = "DATABASE_URL"
         secret_name = "database-url"
+      }
+      env {
+        name  = "PGSSLROOTCERT"
+        value = "/etc/ssl/certs/ca-certificates.crt"
       }
     }
   }
