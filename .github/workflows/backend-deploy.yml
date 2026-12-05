@@ -1,21 +1,44 @@
 name: Backend Deploy
 on:
-  workflow_dispatch:
+  create:
 permissions:
   contents: read
-concurrency:
-  group: vaak-production-deploy
-  cancel-in-progress: false
 jobs:
-  verify:
+  release-source:
     if: >-
-      github.ref == 'refs/heads/main' &&
+      github.event.ref_type == 'branch' &&
+      startsWith(github.ref, 'refs/heads/release/backend/') &&
       github.actor_id == vars.VAAK_DEPLOY_OWNER_ID &&
       github.triggering_actor == vars.VAAK_DEPLOY_OWNER_LOGIN &&
       vars.ENABLE_BACKEND_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the versioned release is based on main
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^release/backend/v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo 'Use a release branch named release/backend/vMAJOR.MINOR.PATCH.'
+            exit 1
+          }
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main || {
+            echo 'The release commit must already be in main.'
+            exit 1
+          }
+  verify:
+    needs: release-source
     uses: ./.github/workflows/backend-ci.yml
   deploy:
     needs: verify
+    concurrency:
+      group: vaak-production-deploy
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: prod
@@ -30,6 +53,9 @@ jobs:
       MAINTENANCE_JOB: ${{ vars.AZURE_MAINTENANCE_JOB }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - name: Validate deployment configuration
         shell: bash
         run: |
