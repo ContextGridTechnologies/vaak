@@ -7,6 +7,9 @@ import { resetAnalyticsSnapshotCacheForTests } from "@/features/analytics/Analyt
 
 import { HomePanel } from "./HomePanel";
 
+const { cloudPoll } = vi.hoisted(() => ({cloudPoll:vi.fn()}));
+vi.mock("@/lib/tauri/cloud", () => ({cloudPoll}));
+
 const { analyzeAudioForRetry } = vi.hoisted(() => ({
   analyzeAudioForRetry: vi.fn(),
 }));
@@ -452,6 +455,62 @@ describe("HomePanel", () => {
     expect(screen.getByText(/^Skipped$/)).toBeInTheDocument();
     expect(screen.getByText("1 skipped")).toBeInTheDocument();
     expect(screen.getByText("Skipped transcript")).toBeInTheDocument();
+  });
+
+  it("recovers a managed capture after restart by its saved request UUID without uploading audio again", async () => {
+    const user = userEvent.setup();
+    const record = {...makeRecord({recordId:"managed-record",capturedAt:"2025-05-19T10:23:31Z",finalText:"",insertionStatus:"failed"}),managedRequestId:"a4f7c2b6-7507-4fe8-a26e-45a590a3fc38",provider:{providerId:"vaak",modelId:"managed-v1"}};
+    getRecentDictationRecords.mockResolvedValue([record]);
+    cloudPoll.mockResolvedValue({providerId:"vaak",model:"managed-v1",text:"Recovered transcript"});
+    renderApp(<HomePanel />);
+    await user.click(await screen.findByRole("button",{name:"Retry transcription for Windows Terminal"}));
+    await waitFor(() => expect(cloudPoll).toHaveBeenCalledWith(record.managedRequestId));
+    expect(transcribeRecording).not.toHaveBeenCalled();
+    expect(loadSavedDictationAudio).not.toHaveBeenCalled();
+    expect(updateDictationRecord).toHaveBeenCalledWith("managed-record",expect.objectContaining({transcript:expect.objectContaining({rawText:"Recovered transcript"})}));
+  });
+
+  it.each([
+    "Network unavailable",
+    "Managed transcription failed; credit was released",
+  ])("preserves the original managed request after a failed check: %s", async (message) => {
+    const user = userEvent.setup();
+    const record = {
+      ...makeRecord({
+        recordId: "managed-record",
+        capturedAt: "2025-05-19T10:23:31Z",
+        finalText: "",
+        insertionStatus: "failed",
+        processedAudio: {
+          relativePath: "recordings/managed-processed.wav",
+          mimeType: "audio/wav",
+          byteLength: 4096,
+        },
+      }),
+      managedRequestId: "a4f7c2b6-7507-4fe8-a26e-45a590a3fc38",
+      provider: { providerId: "vaak", modelId: "managed-v1" },
+    };
+    getRecentDictationRecords.mockResolvedValue([record]);
+    cloudPoll.mockRejectedValue(new Error(message));
+    renderApp(<HomePanel />);
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await user.click(await screen.findByRole("button", {
+        name: "Retry transcription for Windows Terminal",
+      }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(`Retry failed: ${message}`);
+      expect(screen.queryByRole("button", {
+        name: "Transcribe again (uses credits)",
+      })).not.toBeInTheDocument();
+    }
+
+    expect(cloudPoll.mock.calls).toEqual([
+      [record.managedRequestId],
+      [record.managedRequestId],
+    ]);
+    expect(updateDictationRecord).not.toHaveBeenCalled();
+    expect(transcribeRecording).not.toHaveBeenCalled();
+    expect(loadSavedDictationAudio).not.toHaveBeenCalled();
   });
 
   it("updates the failed activity row when retry recovers transcript text", async () => {

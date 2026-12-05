@@ -24,9 +24,7 @@ use crate::providers::speech::smallest_streaming::{
 };
 use crate::providers::speech::streaming_common::StreamingAudioWrite;
 use crate::providers::voice_agent;
-use crate::providers::{
-    speech, ProviderConfig, ProviderStatus, TranscriptResult, TranscriptionInput,
-};
+use crate::providers::{speech, ProviderConfig, ProviderStatus, TranscriptionInput};
 use crate::session::{HotkeyBindings, SessionStore};
 use crate::stability::{
     RendererHealth, StartupDiagnostics, VoiceCapsuleReadiness, VoiceCapsuleReadyAck,
@@ -103,15 +101,23 @@ fn command_window_policy(command: &str) -> Option<CommandWindowPolicy> {
         | "set_voice_capsule_size_mode"
         | "open_main_window"
         | "get_microphone_selection"
+        | "cloud_poll"
+        | "cloud_live"
+        | "update_dictation_record"
         | "transcribe_recording" => Some(CommandWindowPolicy::CapsuleAllowed),
-        "get_diagnostics_locations"
+        "cloud_account"
+        | "cloud_login"
+        | "cloud_logout"
+        | "cloud_wallet"
+        | "cloud_usage"
+        | "cloud_capabilities"
+        | "get_diagnostics_locations"
         | "get_focused_field"
         | "insert_text"
         | "capture_and_insert"
         | "get_accessibility_permission_status"
         | "get_input_monitoring_permission_status"
         | "save_dictation_hotkey"
-        | "update_dictation_record"
         | "get_recent_dictation_records"
         | "load_saved_dictation_audio"
         | "export_saved_dictation_audio"
@@ -150,7 +156,7 @@ fn command_window_policy(command: &str) -> Option<CommandWindowPolicy> {
     }
 }
 
-fn ensure_command_allowed_for_window(
+pub(crate) fn ensure_command_allowed_for_window(
     command: &str,
     window_label: &str,
 ) -> Result<(), ProviderError> {
@@ -646,7 +652,9 @@ pub fn save_selected_speech_provider(
     provider_id: String,
 ) -> Result<String, ProviderError> {
     ensure_command_allowed_for_window("save_selected_speech_provider", window.label())?;
-    speech::validate_provider_id(&provider_id)?;
+    if provider_id != "vaak" {
+        speech::validate_provider_id(&provider_id)?;
+    }
     settings.save_selected_speech_provider(&provider_id)?;
     let _ = app.emit(SPEECH_PROVIDER_CHANGED_EVENT, provider_id.clone());
     Ok(provider_id)
@@ -658,27 +666,48 @@ pub fn get_selected_speech_provider(
 ) -> Result<String, ProviderError> {
     let selected = settings
         .selected_speech_provider_or_migrate(credentials::legacy_selected_speech_provider)?;
-    speech::validate_provider_id(&selected)?;
+    if selected != "vaak" {
+        speech::validate_provider_id(&selected)?;
+    }
     Ok(selected)
 }
 
 #[tauri::command]
-pub fn get_provider_status(
+pub async fn get_provider_status(
     window: WebviewWindow,
     provider_id: String,
     settings: State<'_, LocalSettingsStore>,
 ) -> Result<ProviderStatus, ProviderError> {
     ensure_command_allowed_for_window("get_provider_status", window.label())?;
+    if provider_id == "vaak" {
+        return crate::cloud::status().await;
+    }
     speech::provider_status(&provider_id, &settings)
 }
 
 #[tauri::command]
-pub fn test_speech_provider(
+pub async fn test_speech_provider(
     window: WebviewWindow,
     provider_id: String,
     settings: State<'_, LocalSettingsStore>,
 ) -> Result<ProviderStatus, ProviderError> {
     ensure_command_allowed_for_window("test_speech_provider", window.label())?;
+    if provider_id == "vaak" {
+        let status = crate::cloud::status().await?;
+        if !status.configured {
+            return Err(ProviderError::new(
+                "cloud_sign_in_required",
+                "Sign in to Managed Vaak",
+            ));
+        }
+        if !status.config_complete {
+            return Err(ProviderError::new(
+                "insufficient_credits",
+                "Managed dictation requires an available credit balance",
+            ));
+        }
+        return Ok(status);
+    }
     speech::validate_provider_id(&provider_id)?;
     let status = speech::provider_status(&provider_id, &settings)?;
     ensure_provider_ready(status)
@@ -1038,6 +1067,8 @@ pub fn complete_onboarding(
 
 #[tauri::command]
 pub async fn transcribe_recording(
+    window: WebviewWindow,
+    request_id: Option<String>,
     provider_id: String,
     audio_bytes: Vec<u8>,
     mime_type: String,
@@ -1045,7 +1076,22 @@ pub async fn transcribe_recording(
     prompt: Option<String>,
     model: Option<String>,
     settings: State<'_, LocalSettingsStore>,
-) -> Result<TranscriptResult, ProviderError> {
+) -> Result<serde_json::Value, ProviderError> {
+    ensure_command_allowed_for_window("transcribe_recording", window.label())?;
+    if provider_id == "vaak" {
+        return crate::cloud::transcribe(
+            request_id.as_deref().ok_or_else(|| {
+                ProviderError::new(
+                    "cloud_request_id",
+                    "Persist the recording before sending it",
+                )
+            })?,
+            audio_bytes,
+            &mime_type,
+            language,
+        )
+        .await;
+    }
     speech::validate_provider_id(&provider_id)?;
     speech::transcribe(
         &provider_id,
@@ -1059,6 +1105,10 @@ pub async fn transcribe_recording(
         &settings,
     )
     .await
+    .and_then(|result| {
+        serde_json::to_value(result)
+            .map_err(|_| ProviderError::new("serialization", "Could not return transcript"))
+    })
 }
 
 #[tauri::command]
@@ -1645,7 +1695,12 @@ mod tests {
             "export_saved_dictation_audio",
             "load_saved_dictation_audio",
             "get_recent_dictation_records",
-            "update_dictation_record",
+            "cloud_account",
+            "cloud_login",
+            "cloud_logout",
+            "cloud_wallet",
+            "cloud_usage",
+            "cloud_capabilities",
             "save_onboarding_mode",
             "save_onboarding_step",
             "complete_onboarding",
@@ -1789,4 +1844,56 @@ mod tests {
 
         commands
     }
+}
+
+#[tauri::command]
+pub async fn cloud_capabilities(window: WebviewWindow) -> Result<serde_json::Value, ProviderError> {
+    ensure_command_allowed_for_window("cloud_capabilities", window.label())?;
+    crate::cloud::capabilities().await
+}
+#[tauri::command]
+pub async fn cloud_account(window: WebviewWindow) -> Result<serde_json::Value, ProviderError> {
+    ensure_command_allowed_for_window("cloud_account", window.label())?;
+    crate::cloud::account().await
+}
+#[tauri::command]
+pub async fn cloud_login(
+    window: WebviewWindow,
+    app: AppHandle,
+) -> Result<serde_json::Value, ProviderError> {
+    ensure_command_allowed_for_window("cloud_login", window.label())?;
+    crate::cloud::login(app).await
+}
+#[tauri::command]
+pub async fn cloud_logout(window: WebviewWindow) -> Result<(), ProviderError> {
+    ensure_command_allowed_for_window("cloud_logout", window.label())?;
+    crate::cloud::logout().await
+}
+#[tauri::command]
+pub async fn cloud_wallet(window: WebviewWindow) -> Result<serde_json::Value, ProviderError> {
+    ensure_command_allowed_for_window("cloud_wallet", window.label())?;
+    crate::cloud::get("/v1/wallet").await
+}
+#[tauri::command]
+pub async fn cloud_usage(window: WebviewWindow) -> Result<serde_json::Value, ProviderError> {
+    ensure_command_allowed_for_window("cloud_usage", window.label())?;
+    crate::cloud::get("/v1/usage?limit=20").await
+}
+#[tauri::command]
+pub async fn cloud_poll(
+    window: WebviewWindow,
+    request_id: String,
+) -> Result<serde_json::Value, ProviderError> {
+    ensure_command_allowed_for_window("cloud_poll", window.label())?;
+    crate::cloud::poll(&request_id).await
+}
+
+#[tauri::command]
+pub async fn cloud_live(
+    window: WebviewWindow,
+    request_id: String,
+    input: crate::cloud::LiveAction,
+) -> Result<serde_json::Value, ProviderError> {
+    ensure_command_allowed_for_window("cloud_live", window.label())?;
+    crate::cloud::live(request_id, input).await
 }

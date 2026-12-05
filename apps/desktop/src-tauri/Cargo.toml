@@ -31,10 +31,10 @@ async-trait = "0.1"
 keyring = { version = "3", features = ["apple-native", "windows-native"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 log = "0.4"
-reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls", "stream"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
 thiserror = "2"
-tokio = { version = "1", features = ["time", "sync", "rt", "process"] }
+tokio = { version = "1", features = ["time", "sync", "rt", "process", "net", "io-util"] }
 tokio-tungstenite = { version = "0.26", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
 futures-util = "0.3"
 base64 = "0.22"

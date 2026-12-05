@@ -16,6 +16,7 @@ import {
   desktopHotkeysSupported as desktopHotkeysSupportedOn,
 } from "@/lib/desktop-hotkeys";
 import { normalizeError } from "@/lib/errors";
+import { createManagedLiveUpload } from "@/lib/tauri/cloud";
 import {
   captureDictationTarget,
   cleanupAssemblyAiStreamingSessions,
@@ -221,7 +222,13 @@ export function useDictationSession({
     setStreamingProviderEvents((current) => [...current, ...events]);
   }, []);
 
+  const managedLiveRef = useRef<ReturnType<typeof createManagedLiveUpload> | null>(null);
+  const [managedLive, setManagedLive] = useState(managedLiveRef.current);
+
   const resetStreamingState = useCallback(() => {
+    const cancelled = managedLiveRef.current?.cancel();
+    managedLiveRef.current = null;
+    setManagedLive(null);
     streamingGenerationRef.current += 1;
     streamingStartedRef.current = false;
     streamingStartPromiseRef.current = null;
@@ -234,6 +241,7 @@ export function useDictationSession({
     setStreamingError(null);
     setStreamingProviderEvents([]);
     setStreamingTranscript(null);
+    return cancelled;
   }, []);
 
   const cleanupStreamingSessions = useCallback(async () => {
@@ -337,6 +345,19 @@ export function useDictationSession({
 
   const handlePcm16Chunk = useCallback(
     (chunk: Uint8Array) => {
+      if (
+        enabledRef.current &&
+        processingEnabled &&
+        (managedLiveRef.current || selectedSpeechProviderRef.current === "vaak")
+      ) {
+        if (streamingSuppressedRef.current || !chunk.length) return;
+        if (!managedLiveRef.current) {
+          managedLiveRef.current = createManagedLiveUpload();
+          setManagedLive(managedLiveRef.current);
+        }
+        managedLiveRef.current.send(chunk);
+        return;
+      }
       const provider =
         streamingProviderRef.current ??
         streamingStartingProviderRef.current ??
@@ -420,6 +441,8 @@ export function useDictationSession({
   ]);
 
   const stopStreaming = useCallback(async () => {
+    // The dictation loop completes managed uploads after saving the recovery ID.
+    if (managedLiveRef.current) return;
     const provider =
       streamingProviderRef.current ??
       streamingStartingProviderRef.current ??
@@ -461,7 +484,7 @@ export function useDictationSession({
         processingEnabled,
       );
     const detachedStreamingGeneration = streamingGenerationRef.current;
-    resetStreamingState();
+    void resetStreamingState();
     if (!provider) {
       return;
     }
@@ -499,6 +522,7 @@ export function useDictationSession({
 
   useEffect(() => {
     if (error && dictationTrigger) {
+      void managedLiveRef.current?.cancel();
       captureStartFailure(dictationTrigger, "recording", "recording_failed");
     }
   }, [captureStartFailure, dictationTrigger, error]);
@@ -539,8 +563,7 @@ export function useDictationSession({
       clearPendingHotkeyStop();
       setFocusedFieldError(null);
       setCompletedMode(null);
-      resetStreamingState();
-      await cleanupStreamingSessions();
+      await Promise.all([resetStreamingState(), cleanupStreamingSessions()]);
       if (!enabledRef.current) {
         return;
       }
@@ -584,9 +607,16 @@ export function useDictationSession({
         return;
       }
 
+      const target = captureDictationTarget();
+      // Managed capture sends audio outside the device as soon as it starts.
       const [fieldResult, recordingResult] = await Promise.allSettled([
-        captureDictationTarget(),
-        start(),
+        target,
+        selectedSpeechProviderRef.current === "vaak"
+          ? target.then(
+              () => enabledRef.current ? start() : undefined,
+              () => undefined,
+            )
+          : start(),
       ]);
 
       if (!enabledRef.current) {
@@ -632,7 +662,6 @@ export function useDictationSession({
       }
 
       setCompletedMode(mode);
-      streamingSuppressedRef.current = false;
       setActiveMode("idle");
       clearPendingHotkeyStop();
       hotkeyStopTimerRef.current = globalThis.setTimeout(() => {
@@ -896,11 +925,11 @@ export function useDictationSession({
             if (payload.phase === "start") {
               clearPendingHotkeyStop();
               streamingSuppressedRef.current = true;
-              resetStreamingState();
+              const cancellation = resetStreamingState();
               setActiveMode("command");
               setFocusedFieldError(null);
               setFocusedField(null);
-              await cleanupStreamingSessions();
+              await Promise.all([cancellation, cleanupStreamingSessions()]);
               if (!enabledRef.current) {
                 return;
               }
@@ -955,6 +984,7 @@ export function useDictationSession({
 
   useEffect(() => {
     return () => {
+      void managedLiveRef.current?.cancel();
       clearPendingHotkeyStop();
       void cleanupStreamingSessions().catch(() => {});
     };
@@ -988,6 +1018,7 @@ export function useDictationSession({
     streamingError,
     streamingProviderEvents,
     streamingTranscript,
+    managedLive,
     refresh,
     requestPermission: requestMicrophoneAccess,
     reset,

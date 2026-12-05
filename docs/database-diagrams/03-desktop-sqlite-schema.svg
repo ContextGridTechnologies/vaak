@@ -1,0 +1,597 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2460" height="1900" viewBox="0 0 2460 1900" role="img" aria-labelledby="title desc">
+<title id="title">Desktop SQLite / complete local schema</title><desc id="desc">dictation-records.sqlite  |  schema version 2  |  4 application tables  /  75 columns  /  3 foreign keys. Arrows point from a foreign key to its referenced parent; all columns are shown in the detail sheets.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#526b80" stroke-width="1.6"/></marker></defs>
+<rect x="0" y="0" width="2460" height="1900" rx="0" fill="#f3f6f8" stroke="none"/>
+<rect x="60" y="48" width="7" height="63" rx="2" fill="#087f73" stroke="none"/>
+<text x="85" y="64" font-family="Arial, sans-serif" font-size="16" fill="#087f73" font-weight="700" text-anchor="start">VAAK  /  DATABASE ATLAS  /  03</text>
+<text x="85" y="108" font-family="Arial, sans-serif" font-size="38" fill="#152d43" font-weight="700" text-anchor="start">Desktop SQLite / complete local schema</text>
+<text x="85" y="143" font-family="Arial, sans-serif" font-size="18" fill="#526b80" font-weight="400" text-anchor="start">dictation-records.sqlite  |  schema version 2  |  4 application tables  /  75 columns  /  3 foreign keys</text>
+<text x="60" y="194" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">PK = primary key    FK = foreign key    NULL yes = optional    * TEXT primary keys omit an explicit NOT NULL in the DDL</text>
+<text x="60" y="222" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">Solid arrows point to the referenced parent. dictation_records is one table; its 44 columns are split into two reading columns.</text>
+<g data-table="dictation_records">
+<rect x="60" y="260" width="1300" height="922" rx="12" fill="white" stroke="#d5e0e7"/>
+<rect x="60" y="260" width="6" height="922" rx="0" fill="#087f73" stroke="none"/>
+<text x="84" y="294" font-family="Consolas, monospace" font-size="24" fill="#087f73" font-weight="700" text-anchor="start">dictation_records</text>
+<text x="1338" y="294" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="700" text-anchor="end">44 COLUMNS</text>
+<text x="84" y="322" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">Local dictation, text, timing, recovery payload and audio paths</text>
+<rect x="72.0" y="342" width="626.0" height="29" rx="3" fill="#edf2f6" stroke="none"/>
+<text x="84.0" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">COLUMN</text>
+<text x="470.0" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">TYPE</text>
+<text x="616.0" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">KEY</text>
+<text x="672.0" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="middle">NULL</text>
+<rect x="722.0" y="342" width="626.0" height="29" rx="3" fill="#edf2f6" stroke="none"/>
+<text x="734.0" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">COLUMN</text>
+<text x="1120.0" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">TYPE</text>
+<text x="1266.0" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">KEY</text>
+<text x="1322.0" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="middle">NULL</text>
+<rect x="72.0" y="375" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="record_id" data-type="TEXT" data-nullable="true" data-keys="PK">
+<text x="84.0" y="396" font-family="Consolas, monospace" font-size="16" fill="#087f73" font-weight="400" text-anchor="start">record_id</text>
+<text x="470.0" y="396" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="396" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start">PK</text>
+<text x="672.0" y="396" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes*</text>
+</g>
+<g data-column="schema_version" data-type="INTEGER" data-nullable="false" data-keys="">
+<text x="84.0" y="427" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">schema_version</text>
+<text x="470.0" y="427" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">INTEGER</text>
+<text x="616.0" y="427" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="427" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="72.0" y="437" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="session_id" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="84.0" y="458" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">session_id</text>
+<text x="470.0" y="458" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="458" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="458" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="user_id" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="84.0" y="489" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">user_id</text>
+<text x="470.0" y="489" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="489" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="489" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="72.0" y="499" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="installation_id" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="84.0" y="520" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">installation_id</text>
+<text x="470.0" y="520" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="520" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="520" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="device_id" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="84.0" y="551" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">device_id</text>
+<text x="470.0" y="551" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="551" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="551" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="72.0" y="561" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="captured_at" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="84.0" y="582" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">captured_at</text>
+<text x="470.0" y="582" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="582" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="582" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="created_at" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="84.0" y="613" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">created_at</text>
+<text x="470.0" y="613" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="613" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="613" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="72.0" y="623" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="updated_at" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="84.0" y="644" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">updated_at</text>
+<text x="470.0" y="644" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="644" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="644" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="mode" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="84.0" y="675" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">mode</text>
+<text x="470.0" y="675" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="675" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="675" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="72.0" y="685" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="trigger" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="84.0" y="706" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">trigger</text>
+<text x="470.0" y="706" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="706" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="706" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="platform" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="84.0" y="737" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">platform</text>
+<text x="470.0" y="737" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="737" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="737" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="72.0" y="747" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="status" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="84.0" y="768" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">status</text>
+<text x="470.0" y="768" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="768" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="768" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="provider_id" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="84.0" y="799" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">provider_id</text>
+<text x="470.0" y="799" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="799" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="799" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="72.0" y="809" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="raw_text" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="84.0" y="830" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">raw_text</text>
+<text x="470.0" y="830" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="830" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="830" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="final_text" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="84.0" y="861" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">final_text</text>
+<text x="470.0" y="861" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="861" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="861" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="72.0" y="871" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="target_window_title" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="84.0" y="892" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">target_window_title</text>
+<text x="470.0" y="892" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="892" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="892" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="target_control_name" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="84.0" y="923" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">target_control_name</text>
+<text x="470.0" y="923" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="923" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="923" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="72.0" y="933" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="audio_relative_path" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="84.0" y="954" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">audio_relative_path</text>
+<text x="470.0" y="954" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="954" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="954" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="processed_audio_relative_path" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="84.0" y="985" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">processed_audio_relative_path</text>
+<text x="470.0" y="985" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="985" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="985" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="72.0" y="995" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="recording_started_at" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="84.0" y="1016" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">recording_started_at</text>
+<text x="470.0" y="1016" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="1016" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="1016" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="recording_stopped_at" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="84.0" y="1047" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">recording_stopped_at</text>
+<text x="470.0" y="1047" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="616.0" y="1047" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="672.0" y="1047" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="722.0" y="375" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="processing_started_at" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="734.0" y="396" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">processing_started_at</text>
+<text x="1120.0" y="396" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="1266.0" y="396" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="396" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="audio_analysis_completed_at" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="734.0" y="427" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">audio_analysis_completed_at</text>
+<text x="1120.0" y="427" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="1266.0" y="427" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="427" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="722.0" y="437" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="transcription_started_at" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="734.0" y="458" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">transcription_started_at</text>
+<text x="1120.0" y="458" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="1266.0" y="458" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="458" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="provider_request_started_at" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="734.0" y="489" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">provider_request_started_at</text>
+<text x="1120.0" y="489" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="1266.0" y="489" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="489" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="722.0" y="499" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="provider_response_received_at" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="734.0" y="520" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">provider_response_received_at</text>
+<text x="1120.0" y="520" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="1266.0" y="520" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="520" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="transcription_completed_at" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="734.0" y="551" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">transcription_completed_at</text>
+<text x="1120.0" y="551" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="1266.0" y="551" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="551" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="722.0" y="561" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="insertion_started_at" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="734.0" y="582" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">insertion_started_at</text>
+<text x="1120.0" y="582" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="1266.0" y="582" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="582" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="insertion_completed_at" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="734.0" y="613" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">insertion_completed_at</text>
+<text x="1120.0" y="613" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="1266.0" y="613" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="613" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="722.0" y="623" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="record_persisted_at" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="734.0" y="644" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">record_persisted_at</text>
+<text x="1120.0" y="644" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="1266.0" y="644" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="644" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="recording_duration_ms" data-type="INTEGER" data-nullable="true" data-keys="">
+<text x="734.0" y="675" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">recording_duration_ms</text>
+<text x="1120.0" y="675" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">INTEGER</text>
+<text x="1266.0" y="675" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="675" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="722.0" y="685" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="audio_analysis_duration_ms" data-type="INTEGER" data-nullable="true" data-keys="">
+<text x="734.0" y="706" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">audio_analysis_duration_ms</text>
+<text x="1120.0" y="706" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">INTEGER</text>
+<text x="1266.0" y="706" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="706" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="processing_duration_ms" data-type="INTEGER" data-nullable="true" data-keys="">
+<text x="734.0" y="737" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">processing_duration_ms</text>
+<text x="1120.0" y="737" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">INTEGER</text>
+<text x="1266.0" y="737" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="737" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="722.0" y="747" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="transcription_duration_ms" data-type="INTEGER" data-nullable="true" data-keys="">
+<text x="734.0" y="768" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">transcription_duration_ms</text>
+<text x="1120.0" y="768" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">INTEGER</text>
+<text x="1266.0" y="768" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="768" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="provider_roundtrip_ms" data-type="INTEGER" data-nullable="true" data-keys="">
+<text x="734.0" y="799" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">provider_roundtrip_ms</text>
+<text x="1120.0" y="799" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">INTEGER</text>
+<text x="1266.0" y="799" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="799" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="722.0" y="809" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="provider_total_roundtrip_ms" data-type="INTEGER" data-nullable="true" data-keys="">
+<text x="734.0" y="830" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">provider_total_roundtrip_ms</text>
+<text x="1120.0" y="830" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">INTEGER</text>
+<text x="1266.0" y="830" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="830" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="provider_max_roundtrip_ms" data-type="INTEGER" data-nullable="true" data-keys="">
+<text x="734.0" y="861" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">provider_max_roundtrip_ms</text>
+<text x="1120.0" y="861" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">INTEGER</text>
+<text x="1266.0" y="861" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="861" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="722.0" y="871" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="insertion_duration_ms" data-type="INTEGER" data-nullable="true" data-keys="">
+<text x="734.0" y="892" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">insertion_duration_ms</text>
+<text x="1120.0" y="892" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">INTEGER</text>
+<text x="1266.0" y="892" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="892" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="provider_request_count" data-type="INTEGER" data-nullable="true" data-keys="">
+<text x="734.0" y="923" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">provider_request_count</text>
+<text x="1120.0" y="923" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">INTEGER</text>
+<text x="1266.0" y="923" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="923" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="722.0" y="933" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="audio_byte_length" data-type="INTEGER" data-nullable="true" data-keys="">
+<text x="734.0" y="954" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">audio_byte_length</text>
+<text x="1120.0" y="954" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">INTEGER</text>
+<text x="1266.0" y="954" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="954" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="provider_model_id" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="734.0" y="985" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">provider_model_id</text>
+<text x="1120.0" y="985" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="1266.0" y="985" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="985" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="722.0" y="995" width="626.0" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="error_code" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="734.0" y="1016" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">error_code</text>
+<text x="1120.0" y="1016" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="1266.0" y="1016" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="1016" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="payload_json" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="734.0" y="1047" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">payload_json</text>
+<text x="1120.0" y="1047" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="1266.0" y="1047" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1322.0" y="1047" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<text x="84" y="1076" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">Read columns top-to-bottom on the left, then top-to-bottom on the right. No columns are omitted.</text>
+<text x="84" y="1101" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">payload_json contains the full record, including managedRequestId; this JSON key is not a SQL column.</text>
+<text x="84" y="1126" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">user_id / installation_id / session_id are local identities; none is a PostgreSQL account/session FK.</text>
+<text x="84" y="1151" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">Audio columns store relative filesystem paths. raw_text / final_text / target fields default to an empty string.</text>
+</g>
+<g data-table="dictation_provider_requests">
+<rect x="1560" y="260" width="840" height="556" rx="12" fill="white" stroke="#d5e0e7"/>
+<rect x="1560" y="260" width="6" height="556" rx="0" fill="#205fc7" stroke="none"/>
+<text x="1584" y="294" font-family="Consolas, monospace" font-size="24" fill="#205fc7" font-weight="700" text-anchor="start">dictation_provider_requests</text>
+<text x="2378" y="294" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="700" text-anchor="end">11 COLUMNS</text>
+<text x="1584" y="322" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">Per-segment provider attempt timing and outcome</text>
+<rect x="1572" y="342" width="816" height="29" rx="3" fill="#edf2f6" stroke="none"/>
+<text x="1584" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">COLUMN</text>
+<text x="2160" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">TYPE</text>
+<text x="2306" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">KEY</text>
+<text x="2362" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="middle">NULL</text>
+<rect x="1572" y="375" width="816" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="provider_request_id" data-type="INTEGER" data-nullable="false" data-keys="PK">
+<text x="1584" y="396" font-family="Consolas, monospace" font-size="16" fill="#205fc7" font-weight="400" text-anchor="start">provider_request_id</text>
+<text x="2160" y="396" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">INTEGER</text>
+<text x="2306" y="396" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start">PK</text>
+<text x="2362" y="396" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="record_id" data-type="TEXT" data-nullable="false" data-keys="FK">
+<text x="1584" y="427" font-family="Consolas, monospace" font-size="16" fill="#205fc7" font-weight="400" text-anchor="start">record_id</text>
+<text x="2160" y="427" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="427" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start">FK</text>
+<text x="2362" y="427" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="1572" y="437" width="816" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="segment_index" data-type="INTEGER" data-nullable="false" data-keys="">
+<text x="1584" y="458" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">segment_index</text>
+<text x="2160" y="458" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">INTEGER</text>
+<text x="2306" y="458" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="458" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="attempt_index" data-type="INTEGER" data-nullable="false" data-keys="">
+<text x="1584" y="489" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">attempt_index</text>
+<text x="2160" y="489" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">INTEGER</text>
+<text x="2306" y="489" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="489" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="1572" y="499" width="816" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="provider_id" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="1584" y="520" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">provider_id</text>
+<text x="2160" y="520" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="520" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="520" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="model_id" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="1584" y="551" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">model_id</text>
+<text x="2160" y="551" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="551" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="551" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="1572" y="561" width="816" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="started_at" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="1584" y="582" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">started_at</text>
+<text x="2160" y="582" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="582" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="582" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="completed_at" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="1584" y="613" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">completed_at</text>
+<text x="2160" y="613" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="613" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="613" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="1572" y="623" width="816" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="duration_ms" data-type="INTEGER" data-nullable="true" data-keys="">
+<text x="1584" y="644" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">duration_ms</text>
+<text x="2160" y="644" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">INTEGER</text>
+<text x="2306" y="644" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="644" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="status" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="1584" y="675" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">status</text>
+<text x="2160" y="675" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="675" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="675" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="1572" y="685" width="816" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="error_code" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="1584" y="706" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">error_code</text>
+<text x="2160" y="706" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="706" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="706" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<text x="1584" y="735" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">FK record_id -&gt; dictation_records.record_id; DELETE CASCADE</text>
+<text x="1584" y="760" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">UQ (record_id, segment_index, attempt_index)</text>
+<text x="1584" y="785" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">provider_request_id is an AUTOINCREMENT integer rowid</text>
+</g>
+<g data-table="dictation_provider_events">
+<rect x="1560" y="960" width="840" height="798" rx="12" fill="white" stroke="#d5e0e7"/>
+<rect x="1560" y="960" width="6" height="798" rx="0" fill="#7552ac" stroke="none"/>
+<text x="1584" y="994" font-family="Consolas, monospace" font-size="24" fill="#7552ac" font-weight="700" text-anchor="start">dictation_provider_events</text>
+<text x="2378" y="994" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="700" text-anchor="end">18 COLUMNS</text>
+<text x="1584" y="1022" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">Fine-grained provider telemetry and diagnostics</text>
+<rect x="1572" y="1042" width="816" height="29" rx="3" fill="#edf2f6" stroke="none"/>
+<text x="1584" y="1061" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">COLUMN</text>
+<text x="2160" y="1061" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">TYPE</text>
+<text x="2306" y="1061" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">KEY</text>
+<text x="2362" y="1061" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="middle">NULL</text>
+<rect x="1572" y="1075" width="816" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="event_id" data-type="TEXT" data-nullable="true" data-keys="PK">
+<text x="1584" y="1096" font-family="Consolas, monospace" font-size="16" fill="#7552ac" font-weight="400" text-anchor="start">event_id</text>
+<text x="2160" y="1096" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="1096" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start">PK</text>
+<text x="2362" y="1096" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes*</text>
+</g>
+<g data-column="record_id" data-type="TEXT" data-nullable="false" data-keys="FK">
+<text x="1584" y="1127" font-family="Consolas, monospace" font-size="16" fill="#7552ac" font-weight="400" text-anchor="start">record_id</text>
+<text x="2160" y="1127" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="1127" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start">FK</text>
+<text x="2362" y="1127" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="1572" y="1137" width="816" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="provider_request_id" data-type="INTEGER" data-nullable="true" data-keys="FK">
+<text x="1584" y="1158" font-family="Consolas, monospace" font-size="16" fill="#7552ac" font-weight="400" text-anchor="start">provider_request_id</text>
+<text x="2160" y="1158" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">INTEGER</text>
+<text x="2306" y="1158" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start">FK</text>
+<text x="2362" y="1158" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="provider_id" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="1584" y="1189" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">provider_id</text>
+<text x="2160" y="1189" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="1189" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="1189" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="1572" y="1199" width="816" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="model_id" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="1584" y="1220" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">model_id</text>
+<text x="2160" y="1220" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="1220" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="1220" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="provider_mode" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="1584" y="1251" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">provider_mode</text>
+<text x="2160" y="1251" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="1251" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="1251" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="1572" y="1261" width="816" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="session_id" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="1584" y="1282" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">session_id</text>
+<text x="2160" y="1282" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="1282" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="1282" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="event_type" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="1584" y="1313" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">event_type</text>
+<text x="2160" y="1313" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="1313" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="1313" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="1572" y="1323" width="816" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="stage" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="1584" y="1344" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">stage</text>
+<text x="2160" y="1344" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="1344" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="1344" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="started_at" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="1584" y="1375" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">started_at</text>
+<text x="2160" y="1375" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="1375" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="1375" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="1572" y="1385" width="816" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="completed_at" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="1584" y="1406" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">completed_at</text>
+<text x="2160" y="1406" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="1406" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="1406" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="duration_ms" data-type="INTEGER" data-nullable="true" data-keys="">
+<text x="1584" y="1437" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">duration_ms</text>
+<text x="2160" y="1437" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">INTEGER</text>
+<text x="2306" y="1437" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="1437" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="1572" y="1447" width="816" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="status" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="1584" y="1468" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">status</text>
+<text x="2160" y="1468" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="1468" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="1468" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="error_code" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="1584" y="1499" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">error_code</text>
+<text x="2160" y="1499" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="1499" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="1499" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="1572" y="1509" width="816" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="bytes_sent" data-type="INTEGER" data-nullable="true" data-keys="">
+<text x="1584" y="1530" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">bytes_sent</text>
+<text x="2160" y="1530" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">INTEGER</text>
+<text x="2306" y="1530" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="1530" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="frame_count" data-type="INTEGER" data-nullable="true" data-keys="">
+<text x="1584" y="1561" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">frame_count</text>
+<text x="2160" y="1561" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">INTEGER</text>
+<text x="2306" y="1561" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="1561" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="1572" y="1571" width="816" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="metadata_json" data-type="TEXT" data-nullable="true" data-keys="">
+<text x="1584" y="1592" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">metadata_json</text>
+<text x="2160" y="1592" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="1592" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="1592" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="created_at" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="1584" y="1623" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">created_at</text>
+<text x="2160" y="1623" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="2306" y="1623" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="2362" y="1623" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<text x="1584" y="1652" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">FK record_id -&gt; dictation_records.record_id; DELETE CASCADE</text>
+<text x="1584" y="1677" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">FK provider_request_id -&gt; dictation_provider_requests.provider_request_id</text>
+<text x="1584" y="1702" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">provider_request_id is optional; DELETE SET NULL preserves the event</text>
+<text x="1584" y="1727" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">metadata_json is JSON stored as TEXT; session_id has no session-table FK</text>
+</g>
+<g data-table="schema_migrations">
+<rect x="60" y="1450" width="660" height="227" rx="12" fill="white" stroke="#d5e0e7"/>
+<rect x="60" y="1450" width="6" height="227" rx="0" fill="#9d6400" stroke="none"/>
+<text x="84" y="1484" font-family="Consolas, monospace" font-size="24" fill="#9d6400" font-weight="700" text-anchor="start">schema_migrations</text>
+<text x="698" y="1484" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="700" text-anchor="end">2 COLUMNS</text>
+<text x="84" y="1512" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">Local schema history; no application foreign keys</text>
+<rect x="72" y="1532" width="636" height="29" rx="3" fill="#edf2f6" stroke="none"/>
+<text x="84" y="1551" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">COLUMN</text>
+<text x="480" y="1551" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">TYPE</text>
+<text x="626" y="1551" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">KEY</text>
+<text x="682" y="1551" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="middle">NULL</text>
+<rect x="72" y="1565" width="636" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="version" data-type="INTEGER" data-nullable="false" data-keys="PK">
+<text x="84" y="1586" font-family="Consolas, monospace" font-size="16" fill="#9d6400" font-weight="400" text-anchor="start">version</text>
+<text x="480" y="1586" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">INTEGER</text>
+<text x="626" y="1586" font-family="Arial, sans-serif" font-size="12" fill="#9d6400" font-weight="700" text-anchor="start">PK</text>
+<text x="682" y="1586" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="applied_at" data-type="TEXT" data-nullable="false" data-keys="">
+<text x="84" y="1617" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">applied_at</text>
+<text x="480" y="1617" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">TEXT</text>
+<text x="626" y="1617" font-family="Arial, sans-serif" font-size="12" fill="#9d6400" font-weight="700" text-anchor="start"></text>
+<text x="682" y="1617" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<text x="84" y="1646" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">PRAGMA user_version tracks the current schema version (2)</text>
+</g>
+<path d="M 1560 460 L 1360 460" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#arrow)" data-fk="dictation_provider_requests.record_id-&gt;dictation_records.record_id"/>
+<path d="M 1560 1140 L 1460 1140 L 1460 850 L 1360 850" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#arrow)" data-fk="dictation_provider_events.record_id-&gt;dictation_records.record_id"/>
+<path d="M 1980 960 L 1980 816" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#arrow)" data-fk="dictation_provider_events.provider_request_id-&gt;dictation_provider_requests.provider_request_id"/>
+<rect x="1400.3" y="392" width="119.39999999999999" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="1460" y="408" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">0..N attempts</text>
+<rect x="1412.0" y="413" width="96.0" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="1460" y="429" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">per record</text>
+<rect x="1423.7" y="434" width="72.6" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="1460" y="450" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">CASCADE</text>
+<rect x="1408.1" y="1194" width="103.8" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="1460" y="1210" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">0..N events</text>
+<rect x="1412.0" y="1215" width="96.0" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="1460" y="1231" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">per record</text>
+<rect x="1423.7" y="1236" width="72.6" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="1460" y="1252" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">CASCADE</text>
+<rect x="1889.1" y="846" width="181.79999999999998" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="1980" y="862" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">0..N events / request</text>
+<rect x="1893.0" y="867" width="174.0" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="1980" y="883" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">0..1 request / event</text>
+<rect x="1861.8" y="888" width="236.4" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="1980" y="904" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">SET NULL on request deletion</text>
+<rect x="800" y="1450" width="560" height="191" rx="12" fill="white" stroke="#d5e0e7"/>
+<rect x="800" y="1450" width="5" height="191" rx="0" fill="#087f73" stroke="none"/>
+<text x="822" y="1482" font-family="Arial, sans-serif" font-size="20" fill="#087f73" font-weight="700" text-anchor="start">Local identity is a separate boundary</text>
+<text x="822" y="1516" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">SQLite user_id is not users.id in PostgreSQL.</text>
+<text x="822" y="1541" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">Local/BYOK dictation can work without sign-in.</text>
+<text x="822" y="1566" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">Deleting a record cascades to its requests/events.</text>
+<text x="822" y="1591" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">TEXT PKs can accept NULL at the SQLite layer;</text>
+<text x="822" y="1616" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">the application supplies their identifiers.</text>
+<text x="60" y="1790" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">SQLite also creates sqlite_sequence for AUTOINCREMENT; it is an internal engine table, outside the four-table application schema.</text>
+<path d="M 60 1836 L 2400 1836" fill="none" stroke="#526b80" stroke-width="1" stroke-linejoin="round"   />
+<text x="60" y="1868" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">Every declared SQLite column is shown. Timestamp columns are TEXT; millisecond / count fields use INTEGER.</text>
+<text x="2400" y="1868" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="end">SOURCE SNAPSHOT  /  19 NOV 2026</text>
+</svg>

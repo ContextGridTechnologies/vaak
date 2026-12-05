@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { appEnvironment } from "@/config/app-env";
+import { cloudCapabilities } from "@/lib/tauri/cloud";
 import { TriangleAlertIcon } from "lucide-react";
 
 import { ChoiceCard } from "@/components/app";
@@ -19,6 +22,18 @@ export function OnboardingModeChoice({
   savingMode,
   onSelectMode,
 }: OnboardingModeChoiceProps) {
+  const managedEnabled = Boolean(appEnvironment.cloudBaseUrl);
+  const [checkingManaged, setCheckingManaged] = useState(false);
+  const [managedError, setManagedError] = useState<string | null>(null);
+  async function selectManaged() {
+    setCheckingManaged(true);setManagedError(null);
+    try {
+      const capability = await cloudCapabilities();
+      if (capability.loginEnabled || capability.managedEnabled) onSelectMode("managed");
+      else setManagedError("Managed Vaak is unavailable. You can continue with local setup.");
+    } catch {setManagedError("Unable to reach Managed Vaak. You can continue with local setup.");}
+    finally {setCheckingManaged(false);}
+  }
   return (
     <OnboardingShell
       header={
@@ -37,25 +52,25 @@ export function OnboardingModeChoice({
               key={mode.id}
               icon={mode.icon}
               title={mode.title}
-              badge={mode.badge}
+              badge={mode.id === "managed" && managedEnabled ? "Optional account" : mode.badge}
               description={mode.description}
               points={mode.points}
-              actionLabel={mode.actionLabel}
+              actionLabel={mode.id === "managed" && managedEnabled ? "Continue with Managed Vaak" : mode.actionLabel}
               selected={mode.selected}
-              future={mode.future}
-              disabled={mode.id === "local" ? Boolean(savingMode) : true}
-              loading={savingMode === mode.id}
+              future={mode.id === "managed" ? !managedEnabled : mode.future}
+              disabled={checkingManaged || Boolean(savingMode) || (mode.id === "managed" && !managedEnabled)}
+              loading={savingMode === mode.id || (mode.id === "managed" && checkingManaged)}
               onClick={
-                mode.id === "local" ? () => onSelectMode("local") : undefined
+                mode.id === "managed" ? () => void selectManaged() : () => onSelectMode("local")
               }
             />
           ))}
         </section>
 
-        {error ? (
+        {(error || managedError) ? (
           <Alert variant="destructive">
             <TriangleAlertIcon aria-hidden={true} />
-            <AlertDescription>{error}</AlertDescription>
+            <AlertDescription>{error || managedError}</AlertDescription>
           </Alert>
         ) : null}
     </OnboardingShell>

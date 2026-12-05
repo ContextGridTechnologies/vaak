@@ -210,7 +210,7 @@ describe("Desktop release metadata", () => {
     const libRs = readFileSync(
       join(process.cwd(), "src-tauri", "src", "lib.rs"),
       "utf8",
-    );
+    ).replaceAll("\r\n", "\n");
     const commandsRs = readFileSync(
       join(process.cwd(), "src-tauri", "src", "commands", "mod.rs"),
       "utf8",

@@ -142,10 +142,10 @@ Goal: make the business profitable without undermining open-source trust.
 
 Deliverables:
 
-- Managed transcription and rewrite endpoints.
+- Managed batch transcription first; managed rewrite remains separate future work.
 - Usage metering.
-- Stripe billing.
-- Free trial or limited free managed usage.
+- Google login and an auditable test-credit pilot.
+- International USD checkout through an India-available provider, selected separately.
 - Prepaid managed credits with explicit usage and cost limits.
 - Cost controls and abuse prevention.
 
@@ -176,7 +176,7 @@ Exit criteria:
 Initial open-core pricing target:
 
 - Free: local app, BYO keys, local settings.
-- Managed: optional transcription credits at a target rate of `$1 per 60
+- Managed: optional transcription credits at a target rate of `$1 per 100
   minutes`, sold in practical top-up packs without automatic renewal.
 - Team: shared vocabulary, central billing, dashboards, and admin controls.
 

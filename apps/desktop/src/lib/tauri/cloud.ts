@@ -1,0 +1,70 @@
+import { invokeTauri } from "./runtime";
+import type { TranscriptResult } from "./providers";
+
+export type CloudAccount = {id:string; email:string; displayName:string | null; status:string};
+export type CloudPrice = {id:string; amountMinor:number; currency:string; creditMs:number};
+export type CloudWallet = {balanceMs:number; reservedMs:number; availableMs:number; price:CloudPrice};
+export type CloudUsage = {items:{requestId:string;status:string;durationMs:number | null;chargedMs:number;createdAt:string}[];nextCursor:string | null};
+export type CloudCapabilities = {loginEnabled?:boolean;managedEnabled:boolean;paymentsEnabled:boolean;price:CloudPrice;maxDurationMs:number;model:string};
+export const cloudCapabilities = (): Promise<CloudCapabilities> => invokeTauri("cloud_capabilities");
+export const cloudAccount = (): Promise<CloudAccount | null> => invokeTauri("cloud_account");
+export const cloudLogin = (): Promise<CloudAccount> => invokeTauri("cloud_login");
+export const cloudLogout = (): Promise<void> => invokeTauri("cloud_logout");
+export const cloudWallet = (): Promise<CloudWallet> => invokeTauri("cloud_wallet");
+export const cloudUsage = (): Promise<CloudUsage> => invokeTauri("cloud_usage");
+export const cloudPoll = (requestId:string): Promise<TranscriptResult> => invokeTauri("cloud_poll",{requestId});
+
+export function createManagedLiveUpload() {
+  const requestId = crypto.randomUUID();
+  const invoke = <T>(input: { action: string; bytes?: number[] }) =>
+    invokeTauri<T>("cloud_live", { requestId, input });
+  let failure: { error: unknown } | undefined;
+  const started = invoke<void>({ action: "start" }).catch((error) => { failure ??= { error }; });
+  let queue = started;
+  let response: Promise<TranscriptResult> | undefined;
+  let cancellation: Promise<void> | undefined;
+  let bytes = 0;
+  let closed = false;
+
+  function cancel(error: unknown) {
+    closed = true;
+    failure ??= { error };
+    // Cancel must reach native code even when the audio queue is backpressured.
+    cancellation ??= started.then(() => invoke<void>({ action: "cancel" })).catch(() => {});
+    return cancellation;
+  }
+
+  function enqueue(task: () => Promise<void>) {
+    queue = queue.then(async () => {
+      if (!failure) await task();
+    }).catch(cancel);
+  }
+
+  return {
+    requestId,
+    send(audio: Uint8Array) {
+      if (closed || failure) return;
+      bytes += audio.length;
+      if (bytes > 60_000 * 32) {
+        void cancel(new Error("Managed dictation is limited to 60 seconds."));
+        return;
+      }
+      enqueue(async () => {
+        for (let offset = 0; offset < audio.length && !failure; offset += 32_000) {
+          await invoke({ action: "audio", bytes: Array.from(audio.subarray(offset, offset + 32_000)) });
+        }
+      });
+    },
+    finish() {
+      closed = true;
+      response ??= queue.then(async () => {
+        if (failure) throw failure.error;
+        return invoke<TranscriptResult>({ action: "finish" });
+      });
+      return response;
+    },
+    cancel() {
+      return cancel(new Error("Managed recording was cancelled."));
+    },
+  };
+}

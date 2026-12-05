@@ -317,7 +317,7 @@ describe("AssemblyAI voice-agent events", () => {
         };
       }),
     );
-    let socket: MockPlaybackWebSocket | null = null;
+    const sockets: MockPlaybackWebSocket[] = [];
     class MockPlaybackWebSocket {
       static OPEN = 1;
       readyState = MockPlaybackWebSocket.OPEN;
@@ -329,7 +329,7 @@ describe("AssemblyAI voice-agent events", () => {
       send = vi.fn();
 
       constructor() {
-        socket = this;
+        sockets.push(this);
       }
     }
     vi.stubGlobal("WebSocket", MockPlaybackWebSocket);
@@ -340,7 +340,7 @@ describe("AssemblyAI voice-agent events", () => {
     await act(async () => result.current.start());
     const pcm = new Uint8Array([0, 0, 255, 127]);
     await act(async () => {
-      socket?.onmessage?.({
+      sockets[0]?.onmessage?.({
         data: JSON.stringify({
           type: "reply.audio",
           data: btoa(String.fromCharCode(...pcm)),

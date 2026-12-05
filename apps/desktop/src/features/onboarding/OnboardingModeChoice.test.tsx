@@ -1,11 +1,36 @@
-import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderApp } from "@/test/render";
 
 import { OnboardingModeChoice } from "./OnboardingModeChoice";
 
+const { capability, environment } = vi.hoisted(() => ({capability:vi.fn(), environment:{cloudBaseUrl:null as string|null}}));
+vi.mock("@/lib/tauri/cloud", () => ({cloudCapabilities:capability}));
+vi.mock("@/config/app-env", () => ({appEnvironment:environment}));
+
 describe("OnboardingModeChoice", () => {
+  beforeEach(() => {environment.cloudBaseUrl=null;capability.mockReset();});
+  it("does not contact Vaak until the user explicitly chooses managed setup", async () => {
+    environment.cloudBaseUrl="https://api.vaak.dev";
+    capability.mockResolvedValue({managedEnabled:true});
+    const choose = vi.fn();
+    renderApp(<OnboardingModeChoice error={null} savingMode={null} onSelectMode={choose} />);
+    expect(capability).not.toHaveBeenCalled();
+    await userEvent.setup().click(screen.getByRole("button",{name:/Continue with Managed Vaak/}));
+    await waitFor(() => expect(choose).toHaveBeenCalledWith("managed"));
+    expect(capability).toHaveBeenCalledTimes(1);
+  });
+  it("allows account setup when login is enabled but managed transcription is disabled", async () => {
+    environment.cloudBaseUrl = "http://127.0.0.1:18080";
+    capability.mockResolvedValue({ loginEnabled: true, managedEnabled: false });
+    const choose = vi.fn();
+    renderApp(<OnboardingModeChoice error={null} savingMode={null} onSelectMode={choose} />);
+
+    await userEvent.setup().click(screen.getByRole("button", { name: /Continue with Managed Vaak/ }));
+    await waitFor(() => expect(choose).toHaveBeenCalledWith("managed"));
+  });
   it("uses the compact onboarding shell spacing", () => {
     renderApp(
       <OnboardingModeChoice

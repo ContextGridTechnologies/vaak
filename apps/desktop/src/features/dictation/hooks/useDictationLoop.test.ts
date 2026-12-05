@@ -12,6 +12,7 @@ const {
   persistDictationAudio,
   recordStartupCheckpoint,
   saveDictationRecord,
+  updateDictationRecord,
   targetSnapshotFromFocusedField,
   transcribeRecording,
 } = vi.hoisted(() => ({
@@ -22,6 +23,7 @@ const {
   persistDictationAudio: vi.fn(),
   recordStartupCheckpoint: vi.fn(),
   saveDictationRecord: vi.fn(),
+  updateDictationRecord: vi.fn(),
   targetSnapshotFromFocusedField: vi.fn(),
   transcribeRecording: vi.fn(),
 }));
@@ -41,6 +43,7 @@ vi.mock("@/lib/tauri", () => ({
   persistDictationAudio,
   recordStartupCheckpoint,
   saveDictationRecord,
+  updateDictationRecord,
   targetSnapshotFromFocusedField,
   transcribeRecording,
 }));
@@ -126,6 +129,68 @@ function StrictModeWrapper({ children }: { children: ReactNode }) {
 }
 
 describe("useDictationLoop", () => {
+  it("inserts the live result under the original request ID without uploading the saved clip", async () => {
+    getSelectedSpeechProvider.mockResolvedValue("vaak");
+    const requestId = "a4f7c2b6-7507-4fe8-a26e-45a590a3fc38";
+    const finish = vi.fn().mockResolvedValue({
+      providerId: "vaak",
+      model: "managed-v1",
+      text: "managed live",
+      requestId,
+    });
+    saveDictationRecord.mockImplementation(async (draft) => ({
+      ...draft, recordId: "live-record", sessionId: "capture-one",
+    }));
+    renderHook(() => useDictationLoop(analyzedSession({
+      audioBlob: recordingBlob(),
+      managedLive: { requestId, finish, cancel: vi.fn() },
+    })));
+    await waitFor(() => expect(insertIntoActiveTarget).toHaveBeenCalled());
+    expect(saveDictationRecord).toHaveBeenCalledWith(expect.objectContaining({ managedRequestId: requestId }));
+    expect(finish).toHaveBeenCalledTimes(1);
+    expect(saveDictationRecord).toHaveBeenCalledBefore(finish);
+    expect(transcribeRecording).not.toHaveBeenCalled();
+    await waitFor(() => expect(updateDictationRecord).toHaveBeenCalledWith(
+      "live-record",
+      expect.objectContaining({
+        timeline: expect.objectContaining({ insertionCompletedAt: expect.any(String) }),
+      }),
+    ));
+  });
+
+  it("cancels the upload when it cannot save the request ID locally", async () => {
+    getSelectedSpeechProvider.mockResolvedValue("vaak");
+    saveDictationRecord.mockResolvedValue(undefined);
+    const finish = vi.fn();
+    const cancel = vi.fn();
+    renderHook(() => useDictationLoop(analyzedSession({
+      audioBlob: recordingBlob(),
+      managedLive: { requestId: crypto.randomUUID(), finish, cancel },
+    })));
+    await waitFor(() => expect(cancel).toHaveBeenCalled());
+    expect(finish).not.toHaveBeenCalled();
+    expect(transcribeRecording).not.toHaveBeenCalled();
+  });
+
+  it("persists a managed UUID before sending one full WAV with automatic language and updates the same record", async () => {
+    getSelectedSpeechProvider.mockResolvedValue("vaak");
+    const id = "a4f7c2b6-7507-4fe8-a26e-45a590a3fc38";
+    saveDictationRecord.mockImplementation(async draft => ({...draft,recordId:"record-one",sessionId:"capture-one",managedRequestId:id}));
+    updateDictationRecord.mockImplementation(async (recordId,patch) => ({...patch,recordId,sessionId:"capture-one",managedRequestId:id}));
+    const captured = analyzedSession({audioBlob:recordingBlob()});
+    captured.captureAnalysis!.transcriptionSegments = [recordingBlob(),recordingBlob()];
+    transcribeRecording.mockImplementation(async input => {
+      expect(saveDictationRecord).toHaveBeenCalledTimes(1);
+      expect(input).toMatchObject({providerId:"vaak",requestId:id,language:"auto",audioBlob:captured.captureAnalysis!.processedAudio});
+      return {providerId:"vaak",model:"managed-v1",text:"managed hello",requestId:id};
+    });
+    renderHook(() => useDictationLoop(captured));
+    await waitFor(() => expect(insertIntoActiveTarget).toHaveBeenCalled());
+    await waitFor(() => expect(updateDictationRecord).toHaveBeenCalledWith("record-one",expect.objectContaining({transcript:expect.objectContaining({rawText:"managed hello"})})));
+    expect(transcribeRecording).toHaveBeenCalledTimes(1);
+    expect(saveDictationRecord).toHaveBeenCalledTimes(1);
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     analytics.capture.mockReset();

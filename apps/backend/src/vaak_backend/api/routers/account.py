@@ -1,0 +1,36 @@
+"""Authenticated profile, wallet and bounded usage reads."""
+
+from fastapi import APIRouter
+
+from ..dependencies import AccountDep, TranscriptionDep, WalletDep
+from ..schemas.auth import AccountProfile
+from ..schemas.common import ERROR_RESPONSES
+from ..schemas.transcription import UsagePage
+from ..schemas.wallet import WalletBalance
+
+router = APIRouter(prefix="/v1", tags=["Account"], responses=ERROR_RESPONSES)
+
+
+@router.get("/me", response_model=AccountProfile)
+async def me(user: AccountDep):
+    """Expose the signed-in profile without session-family or provider details."""
+    return {
+        "id": str(user["id"]),
+        "email": user["email"],
+        "displayName": user["display_name"],
+        "status": user["status"],
+    }
+
+
+@router.get("/wallet", response_model=WalletBalance)
+async def wallet(user: AccountDep, service: WalletDep):
+    """Read available credit after excluding in-flight reservations."""
+    return await service.wallet(user["id"])
+
+
+@router.get("/usage", response_model=UsagePage)
+async def usage(
+    user: AccountDep, service: TranscriptionDep, limit: int = 20, cursor: str | None = None
+):
+    """Page only the authenticated owner's transcription metadata."""
+    return await service.usage(user["id"], limit, cursor)

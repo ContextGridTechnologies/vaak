@@ -75,6 +75,22 @@ The backend owns only optional functionality:
 - billing
 - teams
 
+The initial managed implementation is deliberately smaller than that target:
+Google login through Supabase Auth, a prepaid-credit ledger, managed dictation, and usage history.
+It lives in `apps/backend/`, with one FastAPI process and one PostgreSQL schema.
+Alembic migrations live beside the backend; Azure definitions live separately in
+`infra/terraform/`. Sync, teams, managed rewriting and payment-provider selection
+remain outside this first pilot.
+
+Managed requests pass through Rust, keeping session tokens out of the React
+renderer. The Rust client uses a compiled trusted service URL, stores its refresh
+token in the OS credential store, and streams PCM audio over HTTP as the user
+speaks. FastAPI relays it to AssemblyAI and returns the final transcript after
+the desktop saves the request ID and closes the upload. The API reserves credits
+transactionally, calls the provider outside the transaction, and settles the
+measured duration or releases the hold. The saved request ID recovers a lost
+response from the existing request.
+
 ## Provider Interfaces
 
 Detailed provider planning lives in `docs/PROVIDER_STRATEGY.md`.
@@ -130,11 +146,24 @@ Managed cloud mode:
 - uses Vaak-owned provider credentials
 - meters usage
 - must clearly disclose server processing
+- uses a short server-side transcript cache to recover a lost response
+- keeps billing metadata separate from transcript text
 
 ## Backend Boundary
 
 Backend is not part of Milestone 1. Do not add backend dependency to the local
 dictation path.
+
+The backend separates `api/routers` and `api/schemas` from concrete `service/`
+operations, `domain/models` and `infra/` resources. Routes delegate business
+logic; services own short database transactions and never keep them open across
+provider HTTP. Ruff lint and format checks run in backend CI.
+
+See [backend setup](../apps/backend/README.md) for the source layout, configuration
+and local checks.
+Managed mode is an optional pilot and purchases remain disabled until a gateway
+and its checkout/refund flow have been verified. Local provider errors must not
+cause automatic switching to managed mode or unexpected credit spending.
 
 ## Agent Tool Platform
 

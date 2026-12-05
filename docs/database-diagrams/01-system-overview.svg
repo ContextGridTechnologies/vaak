@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="1540" viewBox="0 0 2000 1540" role="img" aria-labelledby="title desc">
+<title id="title">Managed cloud / the complete data map</title><desc id="desc">Read this overview first, then open sheets 02 and 03 for every column.  |  11 tables  /  135 columns across two databases. Arrows point from a foreign key to its referenced parent; all columns are shown in the detail sheets.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#526b80" stroke-width="1.6"/></marker></defs>
+<rect x="0" y="0" width="2000" height="1540" rx="0" fill="#f3f6f8" stroke="none"/>
+<rect x="60" y="48" width="7" height="63" rx="2" fill="#087f73" stroke="none"/>
+<text x="85" y="64" font-family="Arial, sans-serif" font-size="16" fill="#087f73" font-weight="700" text-anchor="start">VAAK  /  DATABASE ATLAS  /  01</text>
+<text x="85" y="108" font-family="Arial, sans-serif" font-size="38" fill="#152d43" font-weight="700" text-anchor="start">Managed cloud / the complete data map</text>
+<text x="85" y="143" font-family="Arial, sans-serif" font-size="18" fill="#526b80" font-weight="400" text-anchor="start">Read this overview first, then open sheets 02 and 03 for every column.  |  11 tables  /  135 columns across two databases</text>
+<text x="60" y="194" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">Solid arrows = database FK (child -&gt; parent). Dashed arrows = service / application flow; no cross-database FK exists.</text>
+<rect x="60" y="240" width="360" height="116" rx="12" fill="white" stroke="#d5e0e7"/>
+<rect x="60" y="240" width="5" height="116" rx="0" fill="#205fc7" stroke="none"/>
+<text x="82" y="272" font-family="Arial, sans-serif" font-size="20" fill="#205fc7" font-weight="700" text-anchor="start">Google identity</text>
+<text x="82" y="306" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">Verified subject and profile</text>
+<text x="82" y="331" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">No Vaak wallet or credit data</text>
+<rect x="520" y="240" width="400" height="116" rx="12" fill="white" stroke="#d5e0e7"/>
+<rect x="520" y="240" width="5" height="116" rx="0" fill="#205fc7" stroke="none"/>
+<text x="542" y="272" font-family="Arial, sans-serif" font-size="20" fill="#205fc7" font-weight="700" text-anchor="start">Supabase Auth</text>
+<text x="542" y="306" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">Brokers Google sign-in</text>
+<text x="542" y="331" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">Its managed auth schema is external</text>
+<rect x="1050" y="240" width="400" height="116" rx="12" fill="white" stroke="#d5e0e7"/>
+<rect x="1050" y="240" width="5" height="116" rx="0" fill="#087f73" stroke="none"/>
+<text x="1072" y="272" font-family="Arial, sans-serif" font-size="20" fill="#087f73" font-weight="700" text-anchor="start">Vaak backend</text>
+<text x="1072" y="306" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">Own account, sessions and credits</text>
+<text x="1072" y="331" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">Authenticates all managed requests</text>
+<rect x="1550" y="240" width="390" height="116" rx="12" fill="white" stroke="#d5e0e7"/>
+<rect x="1550" y="240" width="5" height="116" rx="0" fill="#7552ac" stroke="none"/>
+<text x="1572" y="272" font-family="Arial, sans-serif" font-size="20" fill="#7552ac" font-weight="700" text-anchor="start">Groq</text>
+<text x="1572" y="306" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">Audio -&gt; transcript, in memory</text>
+<text x="1572" y="331" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">Source setup: key absent, managed off</text>
+<path d="M 420 298 L 520 298" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#arrow)" />
+<path d="M 920 298 L 1050 298" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#arrow)" />
+<path d="M 1450 298 L 1550 298" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#arrow)" />
+<rect x="909.7" y="263" width="150.6" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="985" y="279" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">verified identity</text>
+<path d="M 1250 356 L 1250 410 L 485 410 L 485 465" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#arrow)" />
+<rect x="627.7" y="381" width="384.59999999999997" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="820" y="397" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">authenticated backend reads / writes PostgreSQL</text>
+<rect x="60" y="465" width="870" height="660" rx="12" fill="white" stroke="#d5e0e7"/>
+<text x="84" y="505" font-family="Arial, sans-serif" font-size="25" fill="#087f73" font-weight="700" text-anchor="start">Vaak PostgreSQL</text>
+<text x="84" y="533" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">Backend / public schema / 7 tables / 60 columns</text>
+<rect x="1010" y="465" width="930" height="660" rx="12" fill="white" stroke="#d5e0e7"/>
+<text x="1034" y="505" font-family="Arial, sans-serif" font-size="25" fill="#205fc7" font-weight="700" text-anchor="start">Desktop SQLite</text>
+<text x="1034" y="533" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">On the user&#x27;s machine / 4 tables / 75 columns</text>
+<rect x="100" y="570" width="300" height="78" rx="8" fill="#f2f7f7" stroke="#d5e0e7"/>
+<text x="115" y="600" font-family="Consolas, monospace" font-size="18" fill="#087f73" font-weight="700" text-anchor="start">users</text>
+<text x="115" y="626" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">Google-linked Vaak account</text>
+<rect x="580" y="570" width="300" height="78" rx="8" fill="#f2f7f7" stroke="#d5e0e7"/>
+<text x="595" y="600" font-family="Consolas, monospace" font-size="18" fill="#087f73" font-weight="700" text-anchor="start">wallet_accounts</text>
+<text x="595" y="626" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">Current balance + reserved credit</text>
+<rect x="100" y="735" width="300" height="78" rx="8" fill="#f2f7f7" stroke="#d5e0e7"/>
+<text x="115" y="765" font-family="Consolas, monospace" font-size="18" fill="#087f73" font-weight="700" text-anchor="start">auth_attempts</text>
+<text x="115" y="791" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">Temporary desktop login flow</text>
+<rect x="580" y="735" width="300" height="78" rx="8" fill="#f2f7f7" stroke="#d5e0e7"/>
+<text x="595" y="765" font-family="Consolas, monospace" font-size="18" fill="#087f73" font-weight="700" text-anchor="start">auth_sessions</text>
+<text x="595" y="791" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">Opaque access / refresh hashes</text>
+<rect x="100" y="900" width="300" height="78" rx="8" fill="#f2f7f7" stroke="#d5e0e7"/>
+<text x="115" y="930" font-family="Consolas, monospace" font-size="18" fill="#087f73" font-weight="700" text-anchor="start">transcription_requests</text>
+<text x="115" y="956" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">Dispatch, charge + result cache</text>
+<rect x="580" y="900" width="300" height="78" rx="8" fill="#f2f7f7" stroke="#d5e0e7"/>
+<text x="595" y="930" font-family="Consolas, monospace" font-size="18" fill="#087f73" font-weight="700" text-anchor="start">wallet_entries</text>
+<text x="595" y="956" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">Auditable credit / hold deltas</text>
+<rect x="100" y="1020" width="780" height="78" rx="8" fill="#f2f5fc" stroke="#d5e0e7"/>
+<text x="115" y="1050" font-family="Consolas, monospace" font-size="18" fill="#9d6400" font-weight="700" text-anchor="start">alembic_version</text>
+<text x="115" y="1076" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">Schema revision bookkeeping; no foreign keys</text>
+<path d="M 580 610 L 400 610" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#arrow)" />
+<rect x="418.6" y="574" width="142.8" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="490" y="590" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">0..1 wallet/user</text>
+<path d="M 250 735 L 250 648" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#arrow)" />
+<rect x="190.3" y="679" width="119.39999999999999" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="250" y="695" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">0..N attempts</text>
+<path d="M 580 775 L 470 775 L 470 635 L 400 635" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#arrow)" />
+<rect x="430.3" y="699" width="119.39999999999999" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="490" y="715" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">0..N sessions</text>
+<path d="M 100 939 L 80 939 L 80 615 L 100 615" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#arrow)" />
+<path d="M 880 939 L 905 939 L 905 635 L 880 635" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#arrow)" />
+<rect x="639.1" y="854" width="181.79999999999998" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="730" y="870" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">0..N entries / wallet</text>
+<text x="108" y="1002" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">All requests belong to one user; ledger entries belong to one wallet.</text>
+<rect x="1050" y="570" width="430" height="78" rx="8" fill="#f2f5fc" stroke="#d5e0e7"/>
+<text x="1065" y="600" font-family="Consolas, monospace" font-size="18" fill="#205fc7" font-weight="700" text-anchor="start">dictation_records</text>
+<text x="1065" y="626" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">Text, local identity, timing + payload_json</text>
+<rect x="1530" y="570" width="370" height="78" rx="8" fill="#f2f5fc" stroke="#d5e0e7"/>
+<text x="1545" y="600" font-family="Consolas, monospace" font-size="18" fill="#9d6400" font-weight="700" text-anchor="start">schema_migrations</text>
+<text x="1545" y="626" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">Local schema history; no FKs</text>
+<rect x="1050" y="850" width="430" height="78" rx="8" fill="#f2f5fc" stroke="#d5e0e7"/>
+<text x="1065" y="880" font-family="Consolas, monospace" font-size="18" fill="#205fc7" font-weight="700" text-anchor="start">dictation_provider_requests</text>
+<text x="1065" y="906" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">One row per segment / attempt</text>
+<rect x="1530" y="850" width="370" height="78" rx="8" fill="#f2f5fc" stroke="#d5e0e7"/>
+<text x="1545" y="880" font-family="Consolas, monospace" font-size="18" fill="#7552ac" font-weight="700" text-anchor="start">dictation_provider_events</text>
+<text x="1545" y="906" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">Provider telemetry and timings</text>
+<path d="M 1265 850 L 1265 648" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#arrow)" />
+<rect x="1170.2" y="734" width="189.6" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="1265" y="750" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">0..N requests / record</text>
+<rect x="1201.4" y="755" width="127.2" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="1265" y="771" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">DELETE CASCADE</text>
+<path d="M 1715 850 L 1715 735 L 1460 735 L 1460 648" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#arrow)" />
+<rect x="1633.0" y="764" width="174.0" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="1720" y="780" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">0..N events / record</text>
+<rect x="1656.4" y="785" width="127.2" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="1720" y="801" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">DELETE CASCADE</text>
+<path d="M 1530 890 L 1480 890" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#arrow)" />
+<text x="1050" y="978" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">Events may also reference a provider request (nullable FK; SET NULL).</text>
+<text x="1050" y="1010" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">Local user_id and session_id do not reference backend users or sessions.</text>
+<text x="1050" y="1042" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">Audio stays in local files; records store paths. Backend result is temporary JSON.</text>
+<text x="1050" y="1074" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">The OS credential store holds the raw refresh token and BYOK provider keys.</text>
+<rect x="60" y="1160" width="1880" height="116" rx="12" fill="white" stroke="#d5e0e7"/>
+<rect x="60" y="1160" width="5" height="116" rx="0" fill="#7552ac" stroke="none"/>
+<text x="82" y="1192" font-family="Arial, sans-serif" font-size="20" fill="#7552ac" font-weight="700" text-anchor="start">Recovery bridge / application reference, not a foreign key</text>
+<text x="82" y="1226" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">dictation_records.payload_json.managedRequestId  &lt;-&gt;  transcription_requests.idempotency_key + authenticated user_id</text>
+<text x="82" y="1251" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">Ledger operation_key uses reserve:&lt;internal request id&gt; and finish:&lt;internal request id&gt;. No request_id column exists in wallet_entries.</text>
+<text x="60" y="1373" font-family="Arial, sans-serif" font-size="22" fill="#087f73" font-weight="700" text-anchor="start">1  Sign in</text>
+<text x="60" y="1405" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">auth_attempts -&gt; verified identity -&gt; users</text>
+<text x="60" y="1430" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">Issue auth_sessions; create/reuse wallet_accounts.</text>
+<text x="705" y="1373" font-family="Arial, sans-serif" font-size="22" fill="#087f73" font-weight="700" text-anchor="start">2  Reserve and dispatch</text>
+<text x="705" y="1405" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">Create transcription_requests; reserve credit.</text>
+<text x="705" y="1430" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">Commit wallet_entries + wallet snapshot before Groq POST.</text>
+<text x="1350" y="1373" font-family="Arial, sans-serif" font-size="22" fill="#087f73" font-weight="700" text-anchor="start">3  Settle or release</text>
+<text x="1350" y="1405" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">Success debits credit; failure releases its reservation.</text>
+<text x="1350" y="1430" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">Keep ledger + metadata; expire transcript cache after 15 min.</text>
+<path d="M 60 1476 L 1940 1476" fill="none" stroke="#526b80" stroke-width="1" stroke-linejoin="round"   />
+<text x="60" y="1508" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">Documents the current working tree, not a released production deployment. Supabase internal auth tables are outside this source&#x27;s schema.</text>
+<text x="1940" y="1508" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="end">SOURCE SNAPSHOT  /  19 NOV 2026</text>
+</svg>

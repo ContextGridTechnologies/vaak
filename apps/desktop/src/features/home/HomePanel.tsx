@@ -1,3 +1,5 @@
+import { cloudPoll } from "@/lib/tauri/cloud";
+import { recoverManagedTranscript } from "@/lib/tauri/managed";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDownIcon,
@@ -293,6 +295,17 @@ export function HomePanel() {
     setRetryingRecordIds((current) => new Set(current).add(activity.recordId));
 
     try {
+      if (activity.sourceRecord.provider.providerId === "vaak") {
+        const transcription = await recoverManagedTranscript(activity.sourceRecord, cloudPoll);
+        const recovered = await updateDictationRecord(activity.recordId, {
+          recording: activity.sourceRecord.recording, processedAudio: activity.sourceRecord.processedAudio,
+          provider: activity.sourceRecord.provider,
+          transcript: {rawText:transcription.text,finalText:transcription.text,characterCount:transcription.text.length},
+          insertion: {status:"recovered",method:null,errorCode:null,errorMessage:null},
+        });
+        setRecords(current => replaceRecord(current, recovered));
+        return;
+      }
       const retryCapturedAt = new Date().toISOString();
       const savedAudio = await loadSavedDictationAudio(activity.audio.relativePath);
       const originalAudioBlob = new Blob([savedAudio.audioBytes], {
@@ -816,7 +829,7 @@ function ActivityFeedItem({
                       ) : (
                         <RotateCcwIcon data-icon="inline-start" />
                       )}
-                      {isRetrying ? "Retrying" : "Retry"}
+                      {isRetrying ? "Retrying" : activity.sourceRecord.provider?.providerId === "vaak" ? "Check original request" : "Retry"}
                     </Button>
                   ) : null}
                 </div>

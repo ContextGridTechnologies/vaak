@@ -1,0 +1,544 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2260" height="2000" viewBox="0 0 2260 2000" role="img" aria-labelledby="title desc">
+<title id="title">PostgreSQL / complete relational schema</title><desc id="desc">Vaak backend database, public schema  |  7 tables  /  60 columns  /  5 foreign keys. Arrows point from a foreign key to its referenced parent; all columns are shown in the detail sheets.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#526b80" stroke-width="1.6"/></marker></defs>
+<rect x="0" y="0" width="2260" height="2000" rx="0" fill="#f3f6f8" stroke="none"/>
+<rect x="60" y="48" width="7" height="63" rx="2" fill="#087f73" stroke="none"/>
+<text x="85" y="64" font-family="Arial, sans-serif" font-size="16" fill="#087f73" font-weight="700" text-anchor="start">VAAK  /  DATABASE ATLAS  /  02</text>
+<text x="85" y="108" font-family="Arial, sans-serif" font-size="38" fill="#152d43" font-weight="700" text-anchor="start">PostgreSQL / complete relational schema</text>
+<text x="85" y="143" font-family="Arial, sans-serif" font-size="18" fill="#526b80" font-weight="400" text-anchor="start">Vaak backend database, public schema  |  7 tables  /  60 columns  /  5 foreign keys</text>
+<text x="60" y="194" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">PK = primary key    FK = foreign key    UQ = single-column unique    NULL yes = optional field</text>
+<text x="60" y="222" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">Solid arrows: child FK references parent key. Relationship labels give children per parent; all PostgreSQL FKs use NO ACTION.</text>
+<g data-table="auth_attempts">
+<rect x="60" y="260" width="640" height="618" rx="12" fill="white" stroke="#d5e0e7"/>
+<rect x="60" y="260" width="6" height="618" rx="0" fill="#205fc7" stroke="none"/>
+<text x="84" y="294" font-family="Consolas, monospace" font-size="24" fill="#205fc7" font-weight="700" text-anchor="start">auth_attempts</text>
+<text x="678" y="294" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="700" text-anchor="end">13 COLUMNS</text>
+<text x="84" y="322" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">Temporary browser sign-in and desktop handoff</text>
+<rect x="72" y="342" width="616" height="29" rx="3" fill="#edf2f6" stroke="none"/>
+<text x="84" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">COLUMN</text>
+<text x="460" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">TYPE</text>
+<text x="606" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">KEY</text>
+<text x="662" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="middle">NULL</text>
+<rect x="72" y="375" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="id" data-type="uuid" data-nullable="false" data-keys="PK">
+<text x="84" y="396" font-family="Consolas, monospace" font-size="16" fill="#205fc7" font-weight="400" text-anchor="start">id</text>
+<text x="460" y="396" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">uuid</text>
+<text x="606" y="396" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start">PK</text>
+<text x="662" y="396" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="state_hash" data-type="varchar(64)" data-nullable="false" data-keys="UQ">
+<text x="84" y="427" font-family="Consolas, monospace" font-size="16" fill="#205fc7" font-weight="400" text-anchor="start">state_hash</text>
+<text x="460" y="427" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">varchar(64)</text>
+<text x="606" y="427" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start">UQ</text>
+<text x="662" y="427" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="72" y="437" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="provider_verifier" data-type="varchar(64)" data-nullable="true" data-keys="">
+<text x="84" y="458" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">provider_verifier</text>
+<text x="460" y="458" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">varchar(64)</text>
+<text x="606" y="458" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="662" y="458" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="peer_hash" data-type="varchar(64)" data-nullable="false" data-keys="">
+<text x="84" y="489" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">peer_hash</text>
+<text x="460" y="489" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">varchar(64)</text>
+<text x="606" y="489" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="662" y="489" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="72" y="499" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="desktop_challenge" data-type="varchar(43)" data-nullable="false" data-keys="">
+<text x="84" y="520" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">desktop_challenge</text>
+<text x="460" y="520" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">varchar(43)</text>
+<text x="606" y="520" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="662" y="520" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="loopback_uri" data-type="text" data-nullable="false" data-keys="">
+<text x="84" y="551" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">loopback_uri</text>
+<text x="460" y="551" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">text</text>
+<text x="606" y="551" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="662" y="551" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="72" y="561" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="expires_at" data-type="timestamptz" data-nullable="false" data-keys="">
+<text x="84" y="582" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">expires_at</text>
+<text x="460" y="582" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="606" y="582" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="662" y="582" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="callback_claimed_at" data-type="timestamptz" data-nullable="true" data-keys="">
+<text x="84" y="613" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">callback_claimed_at</text>
+<text x="460" y="613" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="606" y="613" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="662" y="613" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="72" y="623" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="handoff_hash" data-type="varchar(64)" data-nullable="true" data-keys="UQ">
+<text x="84" y="644" font-family="Consolas, monospace" font-size="16" fill="#205fc7" font-weight="400" text-anchor="start">handoff_hash</text>
+<text x="460" y="644" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">varchar(64)</text>
+<text x="606" y="644" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start">UQ</text>
+<text x="662" y="644" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="handoff_expires_at" data-type="timestamptz" data-nullable="true" data-keys="">
+<text x="84" y="675" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">handoff_expires_at</text>
+<text x="460" y="675" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="606" y="675" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="662" y="675" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="72" y="685" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="consumed_at" data-type="timestamptz" data-nullable="true" data-keys="">
+<text x="84" y="706" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">consumed_at</text>
+<text x="460" y="706" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="606" y="706" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="662" y="706" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="user_id" data-type="uuid" data-nullable="true" data-keys="FK">
+<text x="84" y="737" font-family="Consolas, monospace" font-size="16" fill="#205fc7" font-weight="400" text-anchor="start">user_id</text>
+<text x="460" y="737" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">uuid</text>
+<text x="606" y="737" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start">FK</text>
+<text x="662" y="737" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="72" y="747" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="created_at" data-type="timestamptz" data-nullable="false" data-keys="">
+<text x="84" y="768" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">created_at</text>
+<text x="460" y="768" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="606" y="768" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="662" y="768" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<text x="84" y="797" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">FK user_id -&gt; users.id (nullable until verified)</text>
+<text x="84" y="822" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">Attempt: 5 min  |  native handoff: 60 sec</text>
+<text x="84" y="847" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">provider_verifier cleared when callback is claimed</text>
+</g>
+<g data-table="users">
+<rect x="860" y="260" width="540" height="432" rx="12" fill="white" stroke="#d5e0e7"/>
+<rect x="860" y="260" width="6" height="432" rx="0" fill="#087f73" stroke="none"/>
+<text x="884" y="294" font-family="Consolas, monospace" font-size="24" fill="#087f73" font-weight="700" text-anchor="start">users</text>
+<text x="1378" y="294" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="700" text-anchor="end">7 COLUMNS</text>
+<text x="884" y="322" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">Vaak account and verified Google identity</text>
+<rect x="872" y="342" width="516" height="29" rx="3" fill="#edf2f6" stroke="none"/>
+<text x="884" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">COLUMN</text>
+<text x="1160" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">TYPE</text>
+<text x="1306" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">KEY</text>
+<text x="1362" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="middle">NULL</text>
+<rect x="872" y="375" width="516" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="id" data-type="uuid" data-nullable="false" data-keys="PK">
+<text x="884" y="396" font-family="Consolas, monospace" font-size="16" fill="#087f73" font-weight="400" text-anchor="start">id</text>
+<text x="1160" y="396" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">uuid</text>
+<text x="1306" y="396" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start">PK</text>
+<text x="1362" y="396" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="google_sub" data-type="text" data-nullable="false" data-keys="UQ">
+<text x="884" y="427" font-family="Consolas, monospace" font-size="16" fill="#087f73" font-weight="400" text-anchor="start">google_sub</text>
+<text x="1160" y="427" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">text</text>
+<text x="1306" y="427" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start">UQ</text>
+<text x="1362" y="427" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="872" y="437" width="516" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="email" data-type="text" data-nullable="false" data-keys="">
+<text x="884" y="458" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">email</text>
+<text x="1160" y="458" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">text</text>
+<text x="1306" y="458" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1362" y="458" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="display_name" data-type="text" data-nullable="true" data-keys="">
+<text x="884" y="489" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">display_name</text>
+<text x="1160" y="489" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">text</text>
+<text x="1306" y="489" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1362" y="489" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="872" y="499" width="516" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="status" data-type="text" data-nullable="false" data-keys="">
+<text x="884" y="520" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">status</text>
+<text x="1160" y="520" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">text</text>
+<text x="1306" y="520" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1362" y="520" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="billing_hold" data-type="boolean" data-nullable="false" data-keys="">
+<text x="884" y="551" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">billing_hold</text>
+<text x="1160" y="551" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">boolean</text>
+<text x="1306" y="551" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1362" y="551" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="872" y="561" width="516" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="created_at" data-type="timestamptz" data-nullable="false" data-keys="">
+<text x="884" y="582" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">created_at</text>
+<text x="1160" y="582" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="1306" y="582" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1362" y="582" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<text x="884" y="611" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">status IN (active, disabled); default active</text>
+<text x="884" y="636" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">billing_hold defaults false; created_at defaults now()</text>
+<text x="884" y="661" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">email is not unique; google_sub is unique</text>
+</g>
+<g data-table="auth_sessions">
+<rect x="1560" y="260" width="640" height="556" rx="12" fill="white" stroke="#d5e0e7"/>
+<rect x="1560" y="260" width="6" height="556" rx="0" fill="#205fc7" stroke="none"/>
+<text x="1584" y="294" font-family="Consolas, monospace" font-size="24" fill="#205fc7" font-weight="700" text-anchor="start">auth_sessions</text>
+<text x="2178" y="294" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="700" text-anchor="end">11 COLUMNS</text>
+<text x="1584" y="322" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">Hashed, rotating Vaak access / refresh credentials</text>
+<rect x="1572" y="342" width="616" height="29" rx="3" fill="#edf2f6" stroke="none"/>
+<text x="1584" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">COLUMN</text>
+<text x="1960" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">TYPE</text>
+<text x="2106" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">KEY</text>
+<text x="2162" y="361" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="middle">NULL</text>
+<rect x="1572" y="375" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="id" data-type="uuid" data-nullable="false" data-keys="PK">
+<text x="1584" y="396" font-family="Consolas, monospace" font-size="16" fill="#205fc7" font-weight="400" text-anchor="start">id</text>
+<text x="1960" y="396" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">uuid</text>
+<text x="2106" y="396" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start">PK</text>
+<text x="2162" y="396" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="user_id" data-type="uuid" data-nullable="false" data-keys="FK">
+<text x="1584" y="427" font-family="Consolas, monospace" font-size="16" fill="#205fc7" font-weight="400" text-anchor="start">user_id</text>
+<text x="1960" y="427" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">uuid</text>
+<text x="2106" y="427" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start">FK</text>
+<text x="2162" y="427" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="1572" y="437" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="family_id" data-type="uuid" data-nullable="false" data-keys="">
+<text x="1584" y="458" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">family_id</text>
+<text x="1960" y="458" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">uuid</text>
+<text x="2106" y="458" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="2162" y="458" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="access_hash" data-type="varchar(64)" data-nullable="false" data-keys="UQ">
+<text x="1584" y="489" font-family="Consolas, monospace" font-size="16" fill="#205fc7" font-weight="400" text-anchor="start">access_hash</text>
+<text x="1960" y="489" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">varchar(64)</text>
+<text x="2106" y="489" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start">UQ</text>
+<text x="2162" y="489" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="1572" y="499" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="refresh_hash" data-type="varchar(64)" data-nullable="false" data-keys="UQ">
+<text x="1584" y="520" font-family="Consolas, monospace" font-size="16" fill="#205fc7" font-weight="400" text-anchor="start">refresh_hash</text>
+<text x="1960" y="520" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">varchar(64)</text>
+<text x="2106" y="520" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start">UQ</text>
+<text x="2162" y="520" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="access_expires_at" data-type="timestamptz" data-nullable="false" data-keys="">
+<text x="1584" y="551" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">access_expires_at</text>
+<text x="1960" y="551" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="2106" y="551" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="2162" y="551" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="1572" y="561" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="refresh_expires_at" data-type="timestamptz" data-nullable="false" data-keys="">
+<text x="1584" y="582" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">refresh_expires_at</text>
+<text x="1960" y="582" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="2106" y="582" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="2162" y="582" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="family_expires_at" data-type="timestamptz" data-nullable="false" data-keys="">
+<text x="1584" y="613" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">family_expires_at</text>
+<text x="1960" y="613" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="2106" y="613" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="2162" y="613" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="1572" y="623" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="rotated_at" data-type="timestamptz" data-nullable="true" data-keys="">
+<text x="1584" y="644" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">rotated_at</text>
+<text x="1960" y="644" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="2106" y="644" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="2162" y="644" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="revoked_at" data-type="timestamptz" data-nullable="true" data-keys="">
+<text x="1584" y="675" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">revoked_at</text>
+<text x="1960" y="675" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="2106" y="675" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="2162" y="675" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="1572" y="685" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="created_at" data-type="timestamptz" data-nullable="false" data-keys="">
+<text x="1584" y="706" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">created_at</text>
+<text x="1960" y="706" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="2106" y="706" font-family="Arial, sans-serif" font-size="12" fill="#205fc7" font-weight="700" text-anchor="start"></text>
+<text x="2162" y="706" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<text x="1584" y="735" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">FK user_id -&gt; users.id</text>
+<text x="1584" y="760" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">family_id groups rotations; it is not a foreign key</text>
+<text x="1584" y="785" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">Access: 15 min  |  absolute family lifetime: 30 days</text>
+</g>
+<g data-table="transcription_requests">
+<rect x="60" y="980" width="640" height="842" rx="12" fill="white" stroke="#d5e0e7"/>
+<rect x="60" y="980" width="6" height="842" rx="0" fill="#7552ac" stroke="none"/>
+<text x="84" y="1014" font-family="Consolas, monospace" font-size="24" fill="#7552ac" font-weight="700" text-anchor="start">transcription_requests</text>
+<text x="678" y="1014" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="700" text-anchor="end">17 COLUMNS</text>
+<text x="84" y="1042" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">Single dispatch, credit charge and short-lived transcript</text>
+<rect x="72" y="1062" width="616" height="29" rx="3" fill="#edf2f6" stroke="none"/>
+<text x="84" y="1081" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">COLUMN</text>
+<text x="460" y="1081" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">TYPE</text>
+<text x="606" y="1081" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">KEY</text>
+<text x="662" y="1081" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="middle">NULL</text>
+<rect x="72" y="1095" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="id" data-type="uuid" data-nullable="false" data-keys="PK">
+<text x="84" y="1116" font-family="Consolas, monospace" font-size="16" fill="#7552ac" font-weight="400" text-anchor="start">id</text>
+<text x="460" y="1116" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">uuid</text>
+<text x="606" y="1116" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start">PK</text>
+<text x="662" y="1116" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="user_id" data-type="uuid" data-nullable="false" data-keys="FK">
+<text x="84" y="1147" font-family="Consolas, monospace" font-size="16" fill="#7552ac" font-weight="400" text-anchor="start">user_id</text>
+<text x="460" y="1147" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">uuid</text>
+<text x="606" y="1147" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start">FK</text>
+<text x="662" y="1147" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="72" y="1157" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="idempotency_key" data-type="uuid" data-nullable="false" data-keys="">
+<text x="84" y="1178" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">idempotency_key</text>
+<text x="460" y="1178" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">uuid</text>
+<text x="606" y="1178" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="662" y="1178" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="fingerprint" data-type="varchar(64)" data-nullable="false" data-keys="">
+<text x="84" y="1209" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">fingerprint</text>
+<text x="460" y="1209" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">varchar(64)</text>
+<text x="606" y="1209" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="662" y="1209" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="72" y="1219" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="status" data-type="text" data-nullable="false" data-keys="">
+<text x="84" y="1240" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">status</text>
+<text x="460" y="1240" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">text</text>
+<text x="606" y="1240" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="662" y="1240" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="duration_ms" data-type="bigint" data-nullable="false" data-keys="">
+<text x="84" y="1271" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">duration_ms</text>
+<text x="460" y="1271" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">bigint</text>
+<text x="606" y="1271" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="662" y="1271" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="72" y="1281" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="planned_charge_ms" data-type="bigint" data-nullable="false" data-keys="">
+<text x="84" y="1302" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">planned_charge_ms</text>
+<text x="460" y="1302" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">bigint</text>
+<text x="606" y="1302" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="662" y="1302" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="charged_ms" data-type="bigint" data-nullable="false" data-keys="">
+<text x="84" y="1333" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">charged_ms</text>
+<text x="460" y="1333" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">bigint</text>
+<text x="606" y="1333" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="662" y="1333" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="72" y="1343" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="estimated_cost_usd" data-type="numeric(18,10)" data-nullable="false" data-keys="">
+<text x="84" y="1364" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">estimated_cost_usd</text>
+<text x="460" y="1364" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">numeric(18,10)</text>
+<text x="606" y="1364" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="662" y="1364" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="actual_cost_usd" data-type="numeric(18,10)" data-nullable="true" data-keys="">
+<text x="84" y="1395" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">actual_cost_usd</text>
+<text x="460" y="1395" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">numeric(18,10)</text>
+<text x="606" y="1395" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="662" y="1395" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="72" y="1405" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="dispatch_attempts" data-type="integer" data-nullable="false" data-keys="">
+<text x="84" y="1426" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">dispatch_attempts</text>
+<text x="460" y="1426" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">integer</text>
+<text x="606" y="1426" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="662" y="1426" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="deadline_at" data-type="timestamptz" data-nullable="false" data-keys="">
+<text x="84" y="1457" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">deadline_at</text>
+<text x="460" y="1457" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="606" y="1457" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="662" y="1457" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="72" y="1467" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="result" data-type="jsonb" data-nullable="true" data-keys="">
+<text x="84" y="1488" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">result</text>
+<text x="460" y="1488" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">jsonb</text>
+<text x="606" y="1488" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="662" y="1488" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="error_code" data-type="text" data-nullable="true" data-keys="">
+<text x="84" y="1519" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">error_code</text>
+<text x="460" y="1519" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">text</text>
+<text x="606" y="1519" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="662" y="1519" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="72" y="1529" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="cache_expires_at" data-type="timestamptz" data-nullable="true" data-keys="">
+<text x="84" y="1550" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">cache_expires_at</text>
+<text x="460" y="1550" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="606" y="1550" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="662" y="1550" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<g data-column="finished_at" data-type="timestamptz" data-nullable="true" data-keys="">
+<text x="84" y="1581" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">finished_at</text>
+<text x="460" y="1581" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="606" y="1581" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="662" y="1581" font-family="Arial, sans-serif" font-size="13" fill="#9d6400" font-weight="400" text-anchor="middle">yes</text>
+</g>
+<rect x="72" y="1591" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="created_at" data-type="timestamptz" data-nullable="false" data-keys="">
+<text x="84" y="1612" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">created_at</text>
+<text x="460" y="1612" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="606" y="1612" font-family="Arial, sans-serif" font-size="12" fill="#7552ac" font-weight="700" text-anchor="start"></text>
+<text x="662" y="1612" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<text x="84" y="1641" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">FK user_id -&gt; users.id</text>
+<text x="84" y="1666" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">UQ (user_id, idempotency_key); one processing row/user</text>
+<text x="84" y="1691" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">0 &lt; duration_ms &lt;= planned_charge_ms &lt;= 300000</text>
+<text x="84" y="1716" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">planned_charge_ms % 1000 = 0; dispatch_attempts = 1</text>
+<text x="84" y="1741" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">0 &lt;= charged_ms &lt;= planned_charge_ms; costs &gt;= 0</text>
+<text x="84" y="1766" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">status: processing / succeeded / failed / expired</text>
+<text x="84" y="1791" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">result cache: 15 min; result is JSON, not audio</text>
+</g>
+<g data-table="wallet_accounts">
+<rect x="860" y="880" width="540" height="339" rx="12" fill="white" stroke="#d5e0e7"/>
+<rect x="860" y="880" width="6" height="339" rx="0" fill="#087f73" stroke="none"/>
+<text x="884" y="914" font-family="Consolas, monospace" font-size="24" fill="#087f73" font-weight="700" text-anchor="start">wallet_accounts</text>
+<text x="1378" y="914" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="700" text-anchor="end">4 COLUMNS</text>
+<text x="884" y="942" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">One current credit snapshot per Vaak account</text>
+<rect x="872" y="962" width="516" height="29" rx="3" fill="#edf2f6" stroke="none"/>
+<text x="884" y="981" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">COLUMN</text>
+<text x="1160" y="981" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">TYPE</text>
+<text x="1306" y="981" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">KEY</text>
+<text x="1362" y="981" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="middle">NULL</text>
+<rect x="872" y="995" width="516" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="user_id" data-type="uuid" data-nullable="false" data-keys="PK, FK">
+<text x="884" y="1016" font-family="Consolas, monospace" font-size="16" fill="#087f73" font-weight="400" text-anchor="start">user_id</text>
+<text x="1160" y="1016" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">uuid</text>
+<text x="1306" y="1016" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start">PK/FK</text>
+<text x="1362" y="1016" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="balance_ms" data-type="bigint" data-nullable="false" data-keys="">
+<text x="884" y="1047" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">balance_ms</text>
+<text x="1160" y="1047" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">bigint</text>
+<text x="1306" y="1047" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1362" y="1047" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="872" y="1057" width="516" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="reserved_ms" data-type="bigint" data-nullable="false" data-keys="">
+<text x="884" y="1078" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">reserved_ms</text>
+<text x="1160" y="1078" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">bigint</text>
+<text x="1306" y="1078" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1362" y="1078" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="updated_at" data-type="timestamptz" data-nullable="false" data-keys="">
+<text x="884" y="1109" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">updated_at</text>
+<text x="1160" y="1109" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="1306" y="1109" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="1362" y="1109" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<text x="884" y="1138" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">PK/FK user_id -&gt; users.id; at most one wallet/user</text>
+<text x="884" y="1163" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">balance_ms = 0, reserved_ms = 0 by default</text>
+<text x="884" y="1188" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">CHECK reserved_ms &gt;= 0; balance may be signed</text>
+</g>
+<g data-table="wallet_entries">
+<rect x="1560" y="980" width="640" height="457" rx="12" fill="white" stroke="#d5e0e7"/>
+<rect x="1560" y="980" width="6" height="457" rx="0" fill="#087f73" stroke="none"/>
+<text x="1584" y="1014" font-family="Consolas, monospace" font-size="24" fill="#087f73" font-weight="700" text-anchor="start">wallet_entries</text>
+<text x="2178" y="1014" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="700" text-anchor="end">7 COLUMNS</text>
+<text x="1584" y="1042" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">Auditable credit and reservation deltas</text>
+<rect x="1572" y="1062" width="616" height="29" rx="3" fill="#edf2f6" stroke="none"/>
+<text x="1584" y="1081" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">COLUMN</text>
+<text x="1960" y="1081" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">TYPE</text>
+<text x="2106" y="1081" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">KEY</text>
+<text x="2162" y="1081" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="middle">NULL</text>
+<rect x="1572" y="1095" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="id" data-type="uuid" data-nullable="false" data-keys="PK">
+<text x="1584" y="1116" font-family="Consolas, monospace" font-size="16" fill="#087f73" font-weight="400" text-anchor="start">id</text>
+<text x="1960" y="1116" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">uuid</text>
+<text x="2106" y="1116" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start">PK</text>
+<text x="2162" y="1116" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="user_id" data-type="uuid" data-nullable="false" data-keys="FK">
+<text x="1584" y="1147" font-family="Consolas, monospace" font-size="16" fill="#087f73" font-weight="400" text-anchor="start">user_id</text>
+<text x="1960" y="1147" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">uuid</text>
+<text x="2106" y="1147" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start">FK</text>
+<text x="2162" y="1147" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="1572" y="1157" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="operation_key" data-type="text" data-nullable="false" data-keys="UQ">
+<text x="1584" y="1178" font-family="Consolas, monospace" font-size="16" fill="#087f73" font-weight="400" text-anchor="start">operation_key</text>
+<text x="1960" y="1178" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">text</text>
+<text x="2106" y="1178" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start">UQ</text>
+<text x="2162" y="1178" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="balance_delta_ms" data-type="bigint" data-nullable="false" data-keys="">
+<text x="1584" y="1209" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">balance_delta_ms</text>
+<text x="1960" y="1209" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">bigint</text>
+<text x="2106" y="1209" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="2162" y="1209" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="1572" y="1219" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="reserved_delta_ms" data-type="bigint" data-nullable="false" data-keys="">
+<text x="1584" y="1240" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">reserved_delta_ms</text>
+<text x="1960" y="1240" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">bigint</text>
+<text x="2106" y="1240" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="2162" y="1240" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<g data-column="reason" data-type="text" data-nullable="false" data-keys="">
+<text x="1584" y="1271" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">reason</text>
+<text x="1960" y="1271" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">text</text>
+<text x="2106" y="1271" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="2162" y="1271" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<rect x="1572" y="1281" width="616" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="created_at" data-type="timestamptz" data-nullable="false" data-keys="">
+<text x="1584" y="1302" font-family="Consolas, monospace" font-size="16" fill="#152d43" font-weight="400" text-anchor="start">created_at</text>
+<text x="1960" y="1302" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="2106" y="1302" font-family="Arial, sans-serif" font-size="12" fill="#087f73" font-weight="700" text-anchor="start"></text>
+<text x="2162" y="1302" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<text x="1584" y="1331" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">FK user_id -&gt; wallet_accounts.user_id</text>
+<text x="1584" y="1356" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">balance_delta_ms &lt;&gt; 0 OR reserved_delta_ms &lt;&gt; 0</text>
+<text x="1584" y="1381" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">operation_key is globally unique (idempotent writes)</text>
+<text x="1584" y="1406" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">Hosted API grants revoke UPDATE and DELETE</text>
+</g>
+<g data-table="alembic_version">
+<rect x="860" y="1390" width="540" height="196" rx="12" fill="white" stroke="#d5e0e7"/>
+<rect x="860" y="1390" width="6" height="196" rx="0" fill="#9d6400" stroke="none"/>
+<text x="884" y="1424" font-family="Consolas, monospace" font-size="24" fill="#9d6400" font-weight="700" text-anchor="start">alembic_version</text>
+<text x="1378" y="1424" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="700" text-anchor="end">1 COLUMNS</text>
+<text x="884" y="1452" font-family="Arial, sans-serif" font-size="16" fill="#526b80" font-weight="400" text-anchor="start">Migration bookkeeping; no application relationships</text>
+<rect x="872" y="1472" width="516" height="29" rx="3" fill="#edf2f6" stroke="none"/>
+<text x="884" y="1491" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">COLUMN</text>
+<text x="1160" y="1491" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">TYPE</text>
+<text x="1306" y="1491" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="start">KEY</text>
+<text x="1362" y="1491" font-family="Arial, sans-serif" font-size="11" fill="#526b80" font-weight="700" text-anchor="middle">NULL</text>
+<rect x="872" y="1505" width="516" height="31" rx="0" fill="#f7f9fb" stroke="none"/>
+<g data-column="version_num" data-type="varchar(32)" data-nullable="false" data-keys="PK">
+<text x="884" y="1526" font-family="Consolas, monospace" font-size="16" fill="#9d6400" font-weight="400" text-anchor="start">version_num</text>
+<text x="1160" y="1526" font-family="Consolas, monospace" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">varchar(32)</text>
+<text x="1306" y="1526" font-family="Arial, sans-serif" font-size="12" fill="#9d6400" font-weight="700" text-anchor="start">PK</text>
+<text x="1362" y="1526" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
+</g>
+<text x="884" y="1555" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">Source snapshot revision: 0002_supabase</text>
+</g>
+<path d="M 700 450 L 860 450" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#arrow)" data-fk="auth_attempts.user_id-&gt;users.id"/>
+<path d="M 1560 450 L 1400 450" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#arrow)" data-fk="auth_sessions.user_id-&gt;users.id"/>
+<path d="M 1130 880 L 1130 692" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#arrow)" data-fk="wallet_accounts.user_id-&gt;users.id"/>
+<path d="M 1560 1100 L 1400 1100" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#arrow)" data-fk="wallet_entries.user_id-&gt;wallet_accounts.user_id"/>
+<path d="M 380 980 L 380 920 L 790 920 L 790 610 L 860 610" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#arrow)" data-fk="transcription_requests.user_id-&gt;users.id"/>
+<rect x="720.3" y="404" width="119.39999999999999" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="780" y="420" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">0..N attempts</text>
+<rect x="704.7" y="425" width="150.6" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="780" y="441" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">0..1 user/attempt</text>
+<rect x="1420.3" y="404" width="119.39999999999999" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="1480" y="420" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">0..N sessions</text>
+<rect x="1416.4" y="425" width="127.2" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="1480" y="441" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">1 user/session</text>
+<rect x="1058.6" y="759" width="142.8" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="1130" y="775" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">0..1 wallet/user</text>
+<rect x="1070.3" y="780" width="119.39999999999999" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="1130" y="796" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">1 user/wallet</text>
+<rect x="1424.2" y="1049" width="111.6" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="1480" y="1065" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">0..N entries</text>
+<rect x="1416.4" y="1070" width="127.2" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="1480" y="1086" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">1 wallet/entry</text>
+<rect x="292.1" y="886" width="415.8" height="21" rx="4" fill="#f3f6f8" stroke="none"/>
+<text x="500" y="902" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="middle">0..N requests per user; exactly 1 owner per request</text>
+<rect x="860" y="1670" width="1340" height="141" rx="12" fill="white" stroke="#d5e0e7"/>
+<rect x="860" y="1670" width="5" height="141" rx="0" fill="#087f73" stroke="none"/>
+<text x="882" y="1702" font-family="Arial, sans-serif" font-size="20" fill="#087f73" font-weight="700" text-anchor="start">Two links are intentionally application-level</text>
+<text x="882" y="1736" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">reserve:&lt;request.id&gt; / finish:&lt;request.id&gt; in wallet_entries.operation_key identify request operations; no request FK.</text>
+<text x="882" y="1761" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">Desktop payload_json.managedRequestId matches the public idempotency_key; it does not match the internal request id.</text>
+<text x="882" y="1786" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">Available audio credit = max(0, balance_ms - reserved_ms). One minute = 60000 ms.</text>
+<path d="M 60 1936 L 2200 1936" fill="none" stroke="#526b80" stroke-width="1" stroke-linejoin="round"   />
+<text x="60" y="1968" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">All 59 application columns + Alembic version_num. UUIDs are application-generated; timestamps are timestamptz.</text>
+<text x="2200" y="1968" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="end">SOURCE SNAPSHOT  /  19 NOV 2026</text>
+</svg>

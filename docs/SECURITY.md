@@ -29,7 +29,8 @@ Local mode:
 
 - Audio is sent only to the selected transcription provider.
 - Transcript text is sent only to the selected rewrite provider.
-- Raw audio should not be retained by default.
+- Original captured audio and transcripts may be retained locally for activity
+  history and playback; they are not uploaded to a Vaak server in local mode.
 - Raw transcripts should not be synced by default.
 - Focused app context should be minimized.
 
@@ -40,6 +41,33 @@ Managed cloud mode:
 - Usage must be metered.
 - Provider keys are server-side and owned by Vaak.
 - Logs must redact user content unless explicit diagnostic mode exists.
+
+The managed pilot uses Google identity through Supabase Auth and separate,
+revocable Vaak sessions. Supabase verifies Google; the API exchanges a server-bound
+PKCE code and fetches the verified Google identity from Supabase Auth. Editable
+user metadata never links accounts. Provider tokens stay in server memory; a
+temporary PKCE verifier is erased when the callback is claimed.
+Vaak session revocation/account disabling remain local to the Vaak backend. Refresh tokens belong in the native OS keychain, not React storage.
+Server-side session tokens are stored as hashes. The OAuth browser handoff is
+short-lived, single-use and bound to a native challenge and loopback listener.
+
+Audio is validated and forwarded in memory; the backend does not intentionally
+retain audio files. Successful transcript responses are cached for 15 minutes so
+a lost response can be recovered without another speech call. The five-minute
+maintenance job clears expired text; backups retain historical data according to
+the configured backup schedule. This is not a zero-retention guarantee. Usage
+and credit-ledger records are retained separately for accounting and support.
+
+Never pass a renderer-selected destination to the authenticated HTTP client.
+The managed API URL is a public build configuration. Google OAuth secrets live
+in Supabase's provider settings; speech-provider keys stay on the Vaak server.
+Neither belongs in the `VITE_` namespace.
+
+Credit changes require one database transaction containing both the ledger entry
+and wallet update. A unique request ID protects against duplicate transcription
+and debit. An uncertain provider timeout must not trigger an automatic fresh
+billable request. PostgreSQL stays private in the Azure deployment, and the API
+does not receive schema-owner credentials.
 
 ## Logging
 

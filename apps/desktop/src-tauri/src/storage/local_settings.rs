@@ -434,7 +434,12 @@ impl LocalSettingsStore {
         let _guard = self.lock()?;
         let mut settings = self.load_unlocked()?;
         settings.onboarding.selected_mode = Some(mode.to_string());
-        settings.onboarding.current_step = "microphoneReadiness".to_string();
+        settings.onboarding.current_step = if mode == "managed" {
+            "providerSetup"
+        } else {
+            "microphoneReadiness"
+        }
+        .to_string();
         settings.onboarding.completed = false;
         self.save_unlocked(&settings)?;
         Ok(settings.onboarding)
@@ -931,6 +936,18 @@ mod tests {
             .unwrap();
 
         assert_eq!(loaded, Some(local_config));
+    }
+
+    #[test]
+    fn managed_onboarding_starts_with_account_setup() {
+        let dir = temp_config_dir("managed-onboarding-order");
+        let store = LocalSettingsStore::new(&dir);
+
+        let saved = store.save_onboarding_mode("managed").unwrap();
+        assert_eq!(saved.current_step, "providerSetup");
+        assert_eq!(saved.selected_mode.as_deref(), Some("managed"));
+        let reloaded = LocalSettingsStore::new(&dir).onboarding_state().unwrap();
+        assert_eq!(reloaded.current_step, "providerSetup");
     }
 
     #[test]

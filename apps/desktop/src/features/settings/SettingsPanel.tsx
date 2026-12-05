@@ -1,3 +1,4 @@
+import { ManagedAccount } from "./ManagedAccount";
 import { useEffect, useState } from "react";
 
 import { appScreenContentClassName } from "@/components/app";
@@ -97,7 +98,7 @@ function normalizeSettingsSection(
 function renderSettingsSection(section: SettingsSectionId) {
   switch (section) {
     case "speech-provider":
-      return <SpeechProviderSettings />;
+      return <><ManagedAccount /><SpeechProviderSettings /></>;
     case "microphone":
       return <MicrophoneSettingsCard />;
     case "keyboard-shortcut":
@@ -109,6 +110,6 @@ function renderSettingsSection(section: SettingsSectionId) {
     case "diagnostics":
       return <DiagnosticsSettingsCard />;
     default:
-      return <SpeechProviderSettings />;
+      return <><ManagedAccount /><SpeechProviderSettings /></>;
   }
 }

@@ -195,12 +195,19 @@ export function OnboardingGate({ children }: OnboardingGateProps) {
     );
   }
 
+  const managed = state.selectedMode === "managed";
+
   if (state.currentStep === "microphoneReadiness") {
     return (
       <MicrophoneReadinessStep
+        managed={managed}
         error={error}
-        onBack={() => void handleStepChange("modeChoice")}
-        onContinue={() => void handleStepChange("providerSetup")}
+        onBack={() =>
+          void handleStepChange(managed ? "providerSetup" : "modeChoice")
+        }
+        onContinue={() =>
+          void handleStepChange(managed ? "hotkeyReadiness" : "providerSetup")
+        }
       />
     );
   }
@@ -208,9 +215,14 @@ export function OnboardingGate({ children }: OnboardingGateProps) {
   if (state.currentStep === "providerSetup") {
     return (
       <ProviderSetupStep
+        managed={managed}
         error={error}
-        onBack={() => void handleStepChange("microphoneReadiness")}
-        onContinue={() => void handleStepChange("hotkeyReadiness")}
+        onBack={() =>
+          void handleStepChange(managed ? "modeChoice" : "microphoneReadiness")
+        }
+        onContinue={() =>
+          void handleStepChange(managed ? "microphoneReadiness" : "hotkeyReadiness")
+        }
       />
     );
   }
@@ -219,7 +231,9 @@ export function OnboardingGate({ children }: OnboardingGateProps) {
     return (
       <HotkeyReadinessStep
         error={error}
-        onBack={() => void handleStepChange("providerSetup")}
+        onBack={() =>
+          void handleStepChange(managed ? "microphoneReadiness" : "providerSetup")
+        }
         onContinue={() => void handleStepChange("analyticsConsent")}
       />
     );

@@ -2,7 +2,9 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
   "description": "Capability for the main Vaak desktop window",
-  "windows": ["main"],
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:default",
     "core:event:default",
@@ -94,6 +96,14 @@
     "allow-start-smallest-streaming-session",
     "allow-send-smallest-streaming-audio",
     "allow-stop-smallest-streaming-session",
-    "allow-cleanup-smallest-streaming-sessions"
+    "allow-cleanup-smallest-streaming-sessions",
+    "allow-cloud-capabilities",
+    "allow-cloud-account",
+    "allow-cloud-login",
+    "allow-cloud-logout",
+    "allow-cloud-wallet",
+    "allow-cloud-usage",
+    "allow-cloud-poll",
+    "allow-cloud-live"
   ]
 }

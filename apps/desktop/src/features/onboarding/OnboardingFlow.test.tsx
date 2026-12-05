@@ -470,6 +470,58 @@ describe("OnboardingGate", () => {
     expect(screen.queryByText("Voice app shell")).not.toBeInTheDocument();
   });
 
+  it("shows managed sign-in before microphone access and returns to mode choice", async () => {
+    const tauri = createTauriCommandHarness();
+    tauri.resolveCommand("get_onboarding_state", {
+      completed: false, currentStep: "providerSetup", selectedMode: "managed",
+    });
+    tauri.resolveCommand("cloud_capabilities", { loginEnabled: true, managedEnabled: false });
+    tauri.resolveCommand("cloud_account", null);
+    tauri.resolveCommand("get_selected_speech_provider", "openai");
+    tauri.resolveCommand("save_onboarding_step", {
+      completed: false, currentStep: "modeChoice", selectedMode: "managed",
+    });
+
+    renderApp(<OnboardingGate><div>Voice app shell</div></OnboardingGate>);
+
+    expect(await screen.findByRole("button", { name: "Sign in with Google" })).toBeEnabled();
+    expect(screen.getByText("Step 2 of 5")).toBeInTheDocument();
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Back" }));
+    expectTauriCommand(tauri, "save_onboarding_step", { step: "modeChoice" });
+    expect(await screen.findByRole("heading", { name: "Choose how to use Vaak" })).toBeInTheDocument();
+  });
+
+  it("checks microphone after managed provider readiness, then advances to hotkeys", async () => {
+    const tauri = createTauriCommandHarness();
+    tauri.resolveCommand("get_onboarding_state", {
+      completed: false, currentStep: "providerSetup", selectedMode: "managed",
+    });
+    tauri.resolveCommand("save_onboarding_step", (args: Record<string, unknown> | undefined) => ({
+      completed: false, currentStep: args?.step, selectedMode: "managed",
+    }));
+    tauri.resolveCommand("cloud_capabilities", { loginEnabled: true, managedEnabled: true });
+    tauri.resolveCommand("cloud_account", { id: "user-one", email: "test@example.com", status: "active" });
+    tauri.resolveCommand("cloud_wallet", { availableMs: 60000, reservedMs: 0, balanceMs: 60000 });
+    tauri.resolveCommand("cloud_usage", { items: [], nextCursor: null });
+    tauri.resolveCommand("get_selected_speech_provider", "vaak");
+    renderApp(<OnboardingGate><div>Voice app shell</div></OnboardingGate>);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Next" }));
+    expectTauriCommand(tauri, "save_onboarding_step", { step: "microphoneReadiness" });
+    expect(await screen.findByText("Step 3 of 5")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Allow microphone access" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expectTauriCommand(tauri, "save_onboarding_step", { step: "hotkeyReadiness" });
+    await user.click(await screen.findByRole("button", { name: "Back" }));
+    expect(await screen.findByRole("heading", { name: "Check microphone readiness" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expectTauriCommand(tauri, "save_onboarding_step", { step: "providerSetup" });
+    expect(await screen.findByRole("button", { name: "Next" })).toBeInTheDocument();
+  });
+
   it("resumes provider setup instead of dropping into the app shell", async () => {
     const tauri = createTauriCommandHarness();
     tauri.resolveCommand("get_onboarding_state", {
