@@ -1130,6 +1130,12 @@ fn apply_startup_launch_preference(
     {
         use tauri_plugin_autostart::ManagerExt;
 
+        if !startup_registration_allowed() {
+            startup_diagnostics
+                .record_backend_checkpoint("launch_on_startup_preference_skipped", None);
+            return;
+        }
+
         let Ok(system_settings) = settings_store.system_settings() else {
             startup_diagnostics
                 .record_backend_checkpoint("launch_on_startup_preference_failed_to_load", None);
@@ -1167,6 +1173,12 @@ fn apply_startup_launch_preference(
         let _ = (app, settings_store);
         startup_diagnostics.record_backend_checkpoint("launch_on_startup_preference_skipped", None);
     }
+}
+
+#[cfg(desktop)]
+pub(crate) fn startup_registration_allowed() -> bool {
+    // Development builds share the installed app's startup entry name.
+    !tauri::is_dev() && !cfg!(debug_assertions)
 }
 
 fn build_log_plugin(

@@ -1660,6 +1660,10 @@ fn apply_startup_launch_setting(
     {
         use tauri_plugin_autostart::ManagerExt;
 
+        if !crate::startup_registration_allowed() {
+            return Ok(());
+        }
+
         let autostart_manager = app.autolaunch();
         if launch_on_startup {
             autostart_manager
