@@ -443,6 +443,9 @@ export function useDictationLoop(
         }
         if (providerId === "vaak" && session.managedLive) {
           const result = await session.managedLive.finish();
+          if (result.providerEvents?.length) {
+            timeline.providerEvents?.push(...result.providerEvents);
+          }
           transcriptionContext = { providerId: result.providerId, modelId: result.model };
           text = result.text;
           const timing = providerRequestTimingFromResult(result, 0);

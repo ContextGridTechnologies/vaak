@@ -56,6 +56,7 @@ type ActiveMode = "idle" | "dictation" | "command";
 type DictationTrigger = "hotkey" | "manual" | null;
 
 const HOTKEY_STOP_TAIL_MS = 250;
+const MANAGED_STOP_TAIL_MS = 150;
 const DEFAULT_DICTATION_MODE: DictationMode = "streaming";
 const STREAMING_PROVIDER_PROFILES = {
   assemblyai: {
@@ -664,12 +665,16 @@ export function useDictationSession({
       setCompletedMode(mode);
       setActiveMode("idle");
       clearPendingHotkeyStop();
+      const tailMs =
+        mode === "dictation" && selectedSpeechProviderRef.current === "vaak"
+          ? MANAGED_STOP_TAIL_MS
+          : HOTKEY_STOP_TAIL_MS;
       hotkeyStopTimerRef.current = globalThis.setTimeout(() => {
         setRecordingEndedAt(new Date().toISOString());
         stop();
         void stopStreaming();
         hotkeyStopTimerRef.current = null;
-      }, HOTKEY_STOP_TAIL_MS);
+      }, tailMs);
     },
     [clearPendingHotkeyStop, enabled, stop, stopStreaming],
   );

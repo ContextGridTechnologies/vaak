@@ -560,7 +560,11 @@ describe("useDictationSession", () => {
     expect(result.current.activeMode).toBe("idle");
   });
 
-  it("stops recording 250ms after a dictation hotkey stop arrives", async () => {
+  it.each([
+    ["openai", 250],
+    ["vaak", 150],
+  ] as const)("stops %s dictation after a %i ms hotkey tail", async (provider, tailMs) => {
+    getSelectedSpeechProvider.mockResolvedValue(provider);
     vi.useFakeTimers();
     setWindowsPlatform();
     useAvailableMicrophone();
@@ -593,7 +597,7 @@ describe("useDictationSession", () => {
     expect(result.current.completedMode).toBe("dictation");
 
     await act(async () => {
-      vi.advanceTimersByTime(249);
+      vi.advanceTimersByTime(tailMs - 1);
     });
     expect(stopRecording).not.toHaveBeenCalled();
 

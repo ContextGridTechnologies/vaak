@@ -210,6 +210,12 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(response.status_code, 200, response.text)
             self.assertEqual(response.json()["chargedMs"], 2000)
+            last_audio, wait = response.json()["providerEvents"]
+            self.assertEqual(last_audio["eventType"], "backend_last_audio")
+            self.assertEqual(wait["eventType"], "provider_response_wait")
+            self.assertLessEqual(last_audio["completedAt"], wait["startedAt"])
+            self.assertEqual(wait["completedAt"], response.json()["providerResponseReceivedAt"])
+            self.assertGreaterEqual(wait["durationMs"], 0)
             repeated = await self.client.post(
                 "/v1/transcriptions/live", headers=headers, content=pcm
             )

@@ -24,6 +24,10 @@ export function createManagedLiveUpload() {
   let response: Promise<TranscriptResult> | undefined;
   let cancellation: Promise<void> | undefined;
   let bytes = 0;
+  // 100 ms of mono 16 kHz PCM16. Serial IPC per worklet quantum can lag behind capture.
+  const frame = new Uint8Array(3200);
+  let buffered = 0;
+  let frameCount = 0;
   let closed = false;
 
   function cancel(error: unknown) {
@@ -34,9 +38,13 @@ export function createManagedLiveUpload() {
     return cancellation;
   }
 
-  function enqueue(task: () => Promise<void>) {
+  function flushFrame() {
+    if (!buffered || failure) return;
+    const payload = Array.from(frame.subarray(0, buffered));
+    buffered = 0;
+    frameCount++;
     queue = queue.then(async () => {
-      if (!failure) await task();
+      if (!failure) await invoke({ action: "audio", bytes: payload });
     }).catch(cancel);
   }
 
@@ -49,17 +57,49 @@ export function createManagedLiveUpload() {
         void cancel(new Error("Managed dictation is limited to 60 seconds."));
         return;
       }
-      enqueue(async () => {
-        for (let offset = 0; offset < audio.length && !failure; offset += 32_000) {
-          await invoke({ action: "audio", bytes: Array.from(audio.subarray(offset, offset + 32_000)) });
-        }
-      });
+      for (let offset = 0; offset < audio.length;) {
+        const count = Math.min(frame.length - buffered, audio.length - offset);
+        frame.set(audio.subarray(offset, offset + count), buffered);
+        buffered += count;
+        offset += count;
+        if (buffered === frame.length) flushFrame();
+      }
     },
     finish() {
+      if (response) return response;
       closed = true;
-      response ??= queue.then(async () => {
+      const finishRequestedAt = new Date().toISOString();
+      const requested = performance.now();
+      flushFrame();
+      response = queue.then(async () => {
         if (failure) throw failure.error;
-        return invoke<TranscriptResult>({ action: "finish" });
+        const startedAt = new Date().toISOString();
+        const start = performance.now();
+        const result = await invoke<TranscriptResult>({ action: "finish" });
+        return {
+          ...result,
+          providerEvents: [
+            ...(result.providerEvents ?? []),
+            {
+              providerId: "vaak",
+              providerMode: "streaming" as const,
+              eventType: "desktop_audio_queue_drain",
+              startedAt: finishRequestedAt,
+              completedAt: startedAt,
+              durationMs: Math.round(start - requested),
+              frameCount,
+              bytesSent: bytes,
+            },
+            {
+              providerId: "vaak",
+              providerMode: "streaming" as const,
+              eventType: "desktop_finish_wait",
+              startedAt,
+              completedAt: new Date().toISOString(),
+              durationMs: Math.round(performance.now() - start),
+            },
+          ],
+        };
       });
       return response;
     },
