@@ -48,6 +48,23 @@ run "all_workloads_use_private_registry" {
   }
 }
 
+run "api_cold_start_probe_timing" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for c in azurerm_container_app.api.template[0].container : (
+        one(c.startup_probe).interval_seconds <= 2 &&
+        one(c.startup_probe).interval_seconds * one(c.startup_probe).failure_count_threshold >= 300 &&
+        one(c.readiness_probe).path == "/health/ready" &&
+        one(c.readiness_probe).success_count_threshold == 2 &&
+        one(c.readiness_probe).interval_seconds <= 2
+      )
+    ])
+    error_message = "Check startup promptly, retain the five-minute startup budget and verify database readiness twice."
+  }
+}
+
 run "new_postgres_admin_password_is_write_only" {
   command = plan
 

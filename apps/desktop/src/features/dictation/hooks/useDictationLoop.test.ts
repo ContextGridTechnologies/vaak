@@ -132,10 +132,12 @@ describe("useDictationLoop", () => {
   it("inserts the live result under the original request ID without uploading the saved clip", async () => {
     getSelectedSpeechProvider.mockResolvedValue("vaak");
     const requestId = "a4f7c2b6-7507-4fe8-a26e-45a590a3fc38";
+    const event = { providerId: "vaak", providerMode: "streaming", eventType: "provider_response_wait", durationMs: 175 };
     const finish = vi.fn().mockResolvedValue({
       providerId: "vaak",
       model: "managed-v1",
       text: "managed live",
+      providerEvents: [event],
       requestId,
     });
     saveDictationRecord.mockImplementation(async (draft) => ({
@@ -153,7 +155,10 @@ describe("useDictationLoop", () => {
     await waitFor(() => expect(updateDictationRecord).toHaveBeenCalledWith(
       "live-record",
       expect.objectContaining({
-        timeline: expect.objectContaining({ insertionCompletedAt: expect.any(String) }),
+        timeline: expect.objectContaining({
+          insertionCompletedAt: expect.any(String),
+          providerEvents: expect.arrayContaining([event]),
+        }),
       }),
     ));
   });

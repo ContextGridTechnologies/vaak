@@ -7,6 +7,8 @@ customer credit without retrying a potentially billable POST.
 import asyncio
 import hashlib
 import json
+import logging
+import time
 import uuid
 from datetime import timedelta
 from decimal import ROUND_CEILING, Decimal
@@ -28,6 +30,7 @@ from .wallet import WalletService
 LIVE_MAX_MS = 60_000
 LIVE_UPLOAD_IDLE_SECONDS = 8
 PCM_BYTES_PER_MS = 32
+logger = logging.getLogger("uvicorn.error")
 
 
 class TranscriptionService:
@@ -352,6 +355,9 @@ class TranscriptionService:
         limit = record["planned_charge_ms"] * PCM_BYTES_PER_MS
         size = 0
         measured_ms = None
+        last_audio_at = None
+        upload_finished_at = None
+        upload_finished_ns = None
         boundary = uuid.uuid4().hex
         config = json.dumps(
             {
@@ -362,7 +368,7 @@ class TranscriptionService:
         )
 
         async def multipart_body():
-            nonlocal size, measured_ms
+            nonlocal size, measured_ms, last_audio_at, upload_finished_at, upload_finished_ns
             yield (
                 f'--{boundary}\r\nContent-Disposition: form-data; name="config"\r\n'
                 f"Content-Type: application/json\r\n\r\n{config}\r\n"
@@ -387,6 +393,7 @@ class TranscriptionService:
                             413, "audio_too_long", "Recording exceeded its available time"
                         )
                     if chunk:
+                        last_audio_at = now()
                         yield chunk
             if size < 80 * PCM_BYTES_PER_MS or size % 2:
                 raise DomainError(
@@ -394,8 +401,22 @@ class TranscriptionService:
                 )
             measured_ms = (size + PCM_BYTES_PER_MS - 1) // PCM_BYTES_PER_MS
             yield f"\r\n--{boundary}--\r\n".encode()
+            # HTTPX resumed the iterator after writing the multipart trailer.
+            upload_finished_at = now()
+            upload_finished_ns = time.monotonic_ns()
 
         started = now()
+        dispatch_ns = time.monotonic_ns()
+
+        def log_failure(code: str) -> None:
+            logger.warning(
+                "managed_live_failure request=%s code=%s elapsed_ms=%d upload_complete=%s",
+                record["id"],
+                code,
+                (time.monotonic_ns() - dispatch_ns) // 1_000_000,
+                upload_finished_ns is not None,
+            )
+
         try:
             async with asyncio.timeout(85):
                 response = await self.http.post(
@@ -407,17 +428,29 @@ class TranscriptionService:
                     },
                     content=multipart_body(),
                 )
+            received_ns = time.monotonic_ns()
+            received_at = now()
             response.raise_for_status()
             text = response.json()["text"]
-            if measured_ms is None or not isinstance(text, str) or not text.strip():
+            if (
+                measured_ms is None
+                or last_audio_at is None
+                or upload_finished_at is None
+                or upload_finished_ns is None
+                or not isinstance(text, str)
+                or not text.strip()
+            ):
                 raise ValueError("Missing completed audio or transcript")
         except ClientDisconnect as exc:
+            log_failure("client_disconnected")
             await self.finish(record["id"], None, "client_disconnected")
             raise DomainError(400, "client_disconnected", "Recording upload disconnected") from exc
         except asyncio.CancelledError:
+            log_failure("cancelled")
             await self.finish(record["id"], None, "client_disconnected")
             raise
         except DomainError as exc:
+            log_failure(exc.code)
             await self.finish(record["id"], None, exc.code)
             raise
         except (httpx.HTTPError, TimeoutError, ValueError, KeyError, TypeError) as exc:
@@ -426,16 +459,43 @@ class TranscriptionService:
                 if isinstance(exc, (TimeoutError, httpx.TimeoutException))
                 else "provider_failed"
             )
+            log_failure(code)
             return self.result(await self.finish(record["id"], None, code))
 
+        wait_ms = (received_ns - upload_finished_ns) // 1_000_000
+        logger.info(
+            "managed_live_timing request=%s last_audio_at=%s upload_finished_at=%s "
+            "response_at=%s provider_wait_ms=%d",
+            record["id"],
+            last_audio_at.isoformat(),
+            upload_finished_at.isoformat(),
+            received_at.isoformat(),
+            wait_ms,
+        )
         result = {
             "providerId": "vaak",
             "model": MODEL,
             "text": text.strip(),
             "durationMs": measured_ms,
             "providerRequestStartedAt": started.isoformat(),
-            "providerResponseReceivedAt": now().isoformat(),
-            "providerEvents": [],
+            "providerResponseReceivedAt": received_at.isoformat(),
+            "providerEvents": [
+                {
+                    "providerId": "vaak",
+                    "providerMode": "streaming",
+                    "eventType": "backend_last_audio",
+                    "completedAt": last_audio_at.isoformat(),
+                },
+                {
+                    "providerId": "vaak",
+                    "providerMode": "streaming",
+                    "eventType": "provider_response_wait",
+                    "metadata": {"serverRequestId": str(record["id"])},
+                    "startedAt": upload_finished_at.isoformat(),
+                    "completedAt": received_at.isoformat(),
+                    "durationMs": wait_ms,
+                },
+            ],
         }
         return self.result(await self.finish(record["id"], result, None, measured_ms=measured_ms))
 

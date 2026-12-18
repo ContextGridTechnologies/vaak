@@ -100,15 +100,20 @@ resource "azurerm_container_app" "api" {
         path      = "/health/live"
       }
       readiness_probe {
-        transport = "HTTP"
-        port      = 8000
-        path      = "/health/ready"
-      }
-      startup_probe {
         transport               = "HTTP"
         port                    = 8000
-        path                    = "/health/live"
-        failure_count_threshold = 30
+        path                    = "/health/ready"
+        interval_seconds        = 2
+        success_count_threshold = 2
+        failure_count_threshold = 15
+      }
+      startup_probe {
+        transport = "HTTP"
+        port      = 8000
+        path      = "/health/live"
+        # Detect startup promptly without shortening the five-minute startup budget.
+        interval_seconds        = 2
+        failure_count_threshold = 150
       }
     }
     http_scale_rule {
