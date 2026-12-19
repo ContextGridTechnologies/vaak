@@ -8,6 +8,7 @@ import { getSelectedSpeechProvider, saveSelectedSpeechProvider } from "@/lib/tau
 
 export function ManagedAccount({onReady}:{onReady?:(ready:boolean)=>void}) {
   const [expanded,setExpanded] = useState(Boolean(onReady));
+  const [checking, setChecking] = useState(true);
   const [enabled,setEnabled] = useState(false);
   const [loginEnabled,setLoginEnabled] = useState(false);
   const [account,setAccount] = useState<CloudAccount | null>(null);
@@ -51,6 +52,8 @@ export function ManagedAccount({onReady}:{onReady?:(ready:boolean)=>void}) {
     let mounted = true;
     void load().catch(e => {
       if (mounted) showError(e);
+    }).finally(() => {
+      if (mounted) setChecking(false);
     });
     return () => { mounted = false; };
   }, [load, expanded, showError]);
@@ -70,6 +73,7 @@ export function ManagedAccount({onReady}:{onReady?:(ready:boolean)=>void}) {
     <CardHeader><CardTitle>Managed Vaak</CardTitle></CardHeader>
     <CardContent className="space-y-4">
       <p className="text-sm text-muted-foreground">Optional Google sign-in. Your audio is sent to Vaak for transcription. Local setup remains available without an account.</p>
+      {checking ? <p role="status">Connecting to Managed Vaak…</p> : <>
       {!enabled && <p role="status">{loginEnabled ? "Sign-in is available. Managed transcription is not enabled yet." : "Managed Vaak is unavailable. Check your connection or choose local setup."}</p>}
       {account ? <>
         <p>{account.displayName || account.email} · {account.email}</p>
@@ -84,6 +88,7 @@ export function ManagedAccount({onReady}:{onReady?:(ready:boolean)=>void}) {
       {!enabled && !account && <Button variant="outline" disabled={busy} onClick={() => void run(async () => {setAccount(null);setWallet(null);setUsage(null);setActive(false);onReady?.(false);await cloudLogout();})}>Sign out on this device</Button>}
       <div className="space-y-2"><Button variant="outline" disabled>Recharge unavailable</Button><p className="text-sm text-muted-foreground">$5 for 500 minutes ($1 per 100 minutes). Submitted processed audio is billed in whole seconds, rounded up for each recording. Payments are not enabled yet. Sign-in does not add credits; managed dictation requires an available balance.</p></div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      </>}
     </CardContent>
   </Card>;
 }

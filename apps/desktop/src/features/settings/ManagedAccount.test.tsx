@@ -19,6 +19,27 @@ describe("ManagedAccount", () => {
     expect(screen.queryByText("Sign in with Google")).not.toBeInTheDocument();
     expect(tauri.calls.some(call => call.command === "cloud_account")).toBe(false);
   });
+  it("waits for capabilities and the saved session before offering sign-in or sign-out", async () => {
+    const tauri = createTauriCommandHarness();
+    let connect!: () => void;
+    let signedOut!: () => void;
+    tauri.resolveCommand("cloud_capabilities", new Promise(resolve => {
+      connect = () => resolve({ managedEnabled: true });
+    }));
+    tauri.resolveCommand("cloud_account", new Promise(resolve => {
+      signedOut = () => resolve(null);
+    }));
+    tauri.resolveCommand("get_selected_speech_provider", "vaak");
+    renderApp(<ManagedAccount />);
+    expect(await screen.findByRole("status")).toHaveTextContent("Connecting to Managed Vaak");
+    expect(screen.queryByRole("button", { name: /sign out/i })).not.toBeInTheDocument();
+    connect();
+    await waitFor(() => expect(tauri.calls.some(call => call.command === "cloud_account")).toBe(true));
+    expect(screen.queryByRole("button", { name: "Sign in with Google" })).not.toBeInTheDocument();
+    signedOut();
+    expect(await screen.findByRole("button", { name: "Sign in with Google" })).toBeEnabled();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
   it("shows an unavailable notice and local sign-out when a configured server cannot be reached", async () => {
     environment.cloudBaseUrl="https://api.vaak.dev";
     const tauri = createTauriCommandHarness();
