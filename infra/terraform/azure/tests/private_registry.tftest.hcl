@@ -52,6 +52,11 @@ run "api_cold_start_probe_timing" {
   command = plan
 
   assert {
+    condition     = azurerm_container_app.api.template[0].min_replicas == 0 && azurerm_container_app.api.template[0].max_replicas == 2
+    error_message = "Stacks without an explicit warm replica must still scale to zero."
+  }
+
+  assert {
     condition = alltrue([
       for c in azurerm_container_app.api.template[0].container : (
         one(c.startup_probe).interval_seconds <= 2 &&
@@ -62,6 +67,19 @@ run "api_cold_start_probe_timing" {
       )
     ])
     error_message = "Check startup promptly, retain the five-minute startup budget and verify database readiness twice."
+  }
+}
+
+run "api_keeps_one_replica_when_requested" {
+  command = plan
+
+  variables {
+    keep_api_warm = true
+  }
+
+  assert {
+    condition     = azurerm_container_app.api.template[0].min_replicas == 1 && azurerm_container_app.api.template[0].max_replicas == 2
+    error_message = "A warm API must keep one replica after idle and retain the existing maximum."
   }
 }
 
