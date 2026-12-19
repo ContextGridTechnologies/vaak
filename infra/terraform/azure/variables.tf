@@ -1,4 +1,9 @@
 variable "subscription_id" { type = string }
+variable "keep_api_warm" {
+  type        = bool
+  default     = false
+  description = "Keep one API replica running between requests. This can incur idle charges."
+}
 variable "environment" {
   type    = string
   default = "pilot"
