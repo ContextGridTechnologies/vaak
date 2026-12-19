@@ -287,7 +287,7 @@ export function HomePanel() {
   }, [isLoadingMore, records.length]);
 
   const retryActivityTranscription = async (activity: HomeActivity) => {
-    if (!activity.audio || !activity.sourceRecord.provider) {
+    if (activity.transcriptPreview || !activity.sourceRecord.provider) {
       return;
     }
 
@@ -306,6 +306,7 @@ export function HomePanel() {
         setRecords(current => replaceRecord(current, recovered));
         return;
       }
+      if (!activity.audio) return;
       const retryCapturedAt = new Date().toISOString();
       const savedAudio = await loadSavedDictationAudio(activity.audio.relativePath);
       const originalAudioBlob = new Blob([savedAudio.audioBytes], {
@@ -514,9 +515,13 @@ function ActivityFeedItem({
       : null;
   const canExpandTranscript =
     activity.transcriptPreview.length > COLLAPSED_TRANSCRIPT_LIMIT;
+  const isManaged = activity.sourceRecord.provider?.providerId === "vaak";
+  const insertionFailed =
+    activity.status === "failed" && Boolean(activity.transcriptPreview);
   const canRetryTranscription =
     activity.status === "failed" &&
-    Boolean((activity.processedAudio ?? activity.audio) && activity.sourceRecord.provider);
+    !activity.transcriptPreview &&
+    (isManaged || Boolean(activity.audio && activity.sourceRecord.provider));
 
   useEffect(() => {
     return () => {
@@ -708,7 +713,9 @@ function ActivityFeedItem({
                   className="px-2.5 normal-case tracking-normal"
                 >
                   <ActivityStatusIcon data-icon="inline-start" />
-                  {statusMeta[activity.status].label}
+                  {insertionFailed
+                    ? "Transcript saved · insertion failed"
+                    : statusMeta[activity.status].label}
                 </StatusBadge>
               )}
               <span className="min-w-[4.75rem] text-right text-xs font-medium text-muted-foreground">
@@ -729,7 +736,7 @@ function ActivityFeedItem({
                       "line-clamp-3",
                   )}
                 >
-                  {activity.transcriptPreview}
+                  {activity.transcriptPreview || "(empty transcript)"}
                 </p>
                 {canExpandTranscript ? (
                   <Button
@@ -819,7 +826,7 @@ function ActivityFeedItem({
                         onRetryTranscription(activity);
                       }}
                       disabled={isRetrying}
-                      aria-label={`Retry transcription for ${activity.appName}`}
+                      aria-label={`${isManaged ? "Check original request" : "Retry transcription"} for ${activity.appName}`}
                     >
                       {isRetrying ? (
                         <LoaderCircleIcon
@@ -829,7 +836,9 @@ function ActivityFeedItem({
                       ) : (
                         <RotateCcwIcon data-icon="inline-start" />
                       )}
-                      {isRetrying ? "Retrying" : activity.sourceRecord.provider?.providerId === "vaak" ? "Check original request" : "Retry"}
+                      {isManaged
+                        ? (isRetrying ? "Checking" : "Check original request")
+                        : (isRetrying ? "Retrying" : "Retry")}
                     </Button>
                   ) : null}
                 </div>
@@ -842,30 +851,34 @@ function ActivityFeedItem({
                   </div>
                 ) : null}
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                className="shrink-0 rounded-md px-2 text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/activity:opacity-100"
-                onClick={() => {
-                  void handleCopyTranscript();
-                }}
-                aria-label={`Copy transcript for ${activity.appName}`}
-                title={copyState === "copied" ? "Copied" : "Copy transcript"}
-              >
-                {copyState === "copied" ? (
-                  <CheckIcon className="text-success" aria-hidden="true" />
-                ) : (
-                  <CopyIcon aria-hidden="true" />
-                )}
-                <span className="sr-only">
-                  {copyState === "copied"
-                    ? "Copied"
-                    : copyState === "error"
-                      ? "Retry copy"
-                      : "Copy transcript"}
-                </span>
-              </Button>
+              {activity.transcriptPreview ? (
+                <Button
+                  type="button"
+                  variant={insertionFailed ? "outline" : "ghost"}
+                  size="xs"
+                  className={cn(
+                    "shrink-0 rounded-md px-2",
+                    !insertionFailed &&
+                      "text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/activity:opacity-100",
+                  )}
+                  onClick={() => void handleCopyTranscript()}
+                  aria-label={`Copy transcript for ${activity.appName}`}
+                  title={copyState === "copied" ? "Copied" : "Copy transcript"}
+                >
+                  {copyState === "copied" ? (
+                    <CheckIcon className="text-success" aria-hidden="true" />
+                  ) : (
+                    <CopyIcon aria-hidden="true" />
+                  )}
+                  <span className={insertionFailed ? undefined : "sr-only"} aria-live="polite">
+                    {copyState === "copied"
+                      ? "Copied"
+                      : copyState === "error"
+                        ? "Retry copy"
+                        : "Copy transcript"}
+                  </span>
+                </Button>
+              ) : null}
             </div>
             {/*
               Timing metadata is intentionally hidden for now.
@@ -977,7 +990,8 @@ function mapRecordToActivity(
     }),
     inputKindLabel: formatInputKind(record.target.inputKind),
     transcriptPreview:
-      record.transcript.finalText.trim() || "(empty transcript)",
+      record.transcript.finalText.trim() ||
+      (record.insertion.status === "failed" ? record.transcript.rawText.trim() : ""),
     providerLabel: formatProviderLabel(record),
     capturedAt: record.capturedAt,
     isLatest: index === 0,
