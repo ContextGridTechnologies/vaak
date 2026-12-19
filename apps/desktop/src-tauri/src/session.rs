@@ -12,7 +12,8 @@ use std::thread;
 use std::{thread, time::Duration};
 #[cfg(windows)]
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+    GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP,
+    VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
 };
 
 const HOTKEY_EVENT: &str = "vaak://session-hotkey";
@@ -238,13 +239,60 @@ pub fn start_hotkey_monitor<R: Runtime + 'static>(app: &AppHandle<R>, store: &Se
 }
 
 #[cfg(windows)]
+fn win_menu_mask(
+    armed: &mut Option<VIRTUAL_KEY>,
+    binding: &ModifierHotkey,
+    next: ActiveMode,
+    held: Option<VIRTUAL_KEY>,
+) -> Option<INPUT> {
+    let previous = armed.take();
+    if !binding.win || held.is_none() {
+        return None;
+    }
+    if next == ActiveMode::Idle {
+        if previous != held {
+            return None;
+        }
+    } else {
+        *armed = held;
+    }
+
+    // As in PowerToys, an unmapped key-up marks Win as part of a shortcut.
+    // Never release a real modifier or take focus back from another window.
+    Some(INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: VIRTUAL_KEY(0xff),
+                dwFlags: KEYEVENTF_KEYUP,
+                ..Default::default()
+            },
+        },
+    })
+}
+
+#[cfg(windows)]
 fn monitor_loop<R: Runtime>(app: AppHandle<R>) {
     let mut current_mode = ActiveMode::Idle;
+    let mut armed_win = None;
 
     loop {
         let session = app.state::<SessionStore>();
-        let desired_mode = detect_mode(&session.dictation_hotkey());
+        let binding = parse_hotkey(&session.dictation_hotkey(), false).ok();
+        let desired_mode = binding
+            .as_ref()
+            .map(detect_mode)
+            .unwrap_or(ActiveMode::Idle);
         if desired_mode != current_mode {
+            if let Some(binding) = binding {
+                if let Some(mask) =
+                    win_menu_mask(&mut armed_win, &binding, desired_mode, held_win_key())
+                {
+                    if unsafe { SendInput(&[mask], std::mem::size_of::<INPUT>() as i32) } != 1 {
+                        log::warn!("Windows did not accept the shortcut menu mask");
+                    }
+                }
+            }
             transition_mode(&app, current_mode, desired_mode);
             current_mode = desired_mode;
         }
@@ -253,11 +301,7 @@ fn monitor_loop<R: Runtime>(app: AppHandle<R>) {
 }
 
 #[cfg(windows)]
-fn detect_mode(dictation: &str) -> ActiveMode {
-    let dictation_hotkey = match parse_hotkey(dictation, false) {
-        Ok(hotkey) => hotkey,
-        Err(_) => return ActiveMode::Idle,
-    };
+fn detect_mode(dictation_hotkey: &ModifierHotkey) -> ActiveMode {
     let command_hotkey = dictation_hotkey.command_variant();
 
     if command_hotkey.is_down() {
@@ -342,7 +386,19 @@ fn is_shift_down() -> bool {
 
 #[cfg(windows)]
 fn is_win_down() -> bool {
-    is_key_down(VK_LWIN.0 as i32) || is_key_down(VK_RWIN.0 as i32)
+    held_win_key().is_some()
+}
+
+#[cfg(windows)]
+fn held_win_key() -> Option<VIRTUAL_KEY> {
+    [VK_LWIN, VK_RWIN]
+        .into_iter()
+        .find(|key| is_key_down(key.0 as i32))
+}
+
+#[cfg(windows)]
+pub(crate) fn modifier_held() -> bool {
+    is_win_down() || is_ctrl_down() || is_shift_down() || is_alt_down()
 }
 
 #[cfg(windows)]
@@ -442,6 +498,44 @@ fn emit_hotkey_event<R: Runtime>(app: &AppHandle<R>, payload: HotkeySessionEvent
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn win_shortcut_masks_start_on_both_sides_and_only_rearms_for_the_same_key() {
+        let binding = parse_hotkey("Ctrl+Win", false).unwrap();
+        for key in [VK_LWIN, VK_RWIN] {
+            for mode in [ActiveMode::Dictation, ActiveMode::Command] {
+                let mut armed = None;
+                let event = win_menu_mask(&mut armed, &binding, mode, Some(key)).unwrap();
+                let input = unsafe { event.Anonymous.ki };
+                assert_eq!(input.wVk, VIRTUAL_KEY(0xff));
+                assert_eq!(input.dwFlags, KEYEVENTF_KEYUP);
+                assert_eq!(input.wScan, 0);
+                // Ctrl released first. Mask once more while the original Win key is held.
+                assert!(win_menu_mask(&mut armed, &binding, ActiveMode::Idle, Some(key)).is_some());
+                assert!(win_menu_mask(&mut armed, &binding, ActiveMode::Idle, Some(key)).is_none());
+                // Win released first. Do not send a late event.
+                assert!(win_menu_mask(&mut armed, &binding, mode, Some(key)).is_some());
+                assert!(win_menu_mask(&mut armed, &binding, ActiveMode::Idle, None).is_none());
+                assert_eq!(armed, None);
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn win_shortcut_leaves_unrelated_keys_alone() {
+        let binding = parse_hotkey("Ctrl+Win", false).unwrap();
+        let mut armed = None;
+        assert!(win_menu_mask(&mut armed, &binding, ActiveMode::Idle, Some(VK_LWIN)).is_none());
+        assert!(win_menu_mask(&mut armed, &binding, ActiveMode::Dictation, None).is_none());
+        armed = Some(VK_LWIN);
+        assert!(win_menu_mask(&mut armed, &binding, ActiveMode::Idle, Some(VK_RWIN)).is_none());
+        let binding = parse_hotkey("Ctrl+Shift", false).unwrap();
+        assert!(
+            win_menu_mask(&mut armed, &binding, ActiveMode::Dictation, Some(VK_LWIN)).is_none()
+        );
+    }
 
     #[test]
     fn normalizes_modifier_only_dictation_hotkeys() {

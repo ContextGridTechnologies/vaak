@@ -67,10 +67,26 @@ pub(crate) fn capture_and_insert(text: &str) -> Result<CaptureInsertResult, Plat
     Ok(CaptureInsertResult { field, insert })
 }
 
+fn wait_for_modifier_release(mut held: impl FnMut() -> bool) -> Result<(), PlatformError> {
+    // The stop event fires on the first key-up. Avoid turning Ctrl+V into Win+V.
+    let deadline = Instant::now() + Duration::from_millis(250);
+    while held() {
+        if Instant::now() >= deadline {
+            return Err(PlatformError::new(
+                "modifier_held",
+                "Release the shortcut keys before pasting the saved transcript",
+            ));
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    Ok(())
+}
+
 pub(crate) fn insert_text_for_captured_target(
     text: &str,
     captured: &crate::platform::common::FocusedFieldInfo,
 ) -> Result<TextInsertResult, PlatformError> {
+    wait_for_modifier_release(crate::session::modifier_held)?;
     let _com = ComInit::new()?;
     let automation = create_automation()?;
     let operation_id = next_operation_id("insert");
@@ -105,7 +121,21 @@ fn insert_text_for_target(
     unsafe { target.element.SetFocus() }
         .map_err(|err| windows_error("IUIAutomationElement::SetFocus", err))?;
 
-    for strategy in insertion_plan(&target.diagnostics) {
+    for (attempt, strategy) in insertion_plan(&target.diagnostics).into_iter().enumerate() {
+        if attempt != 0 {
+            // Clipboard verification can take 350 ms. Re-check the exact element
+            // before falling back to simulated typing in the foreground window.
+            let automation = create_automation()?;
+            let current = resolve_focused_target(&automation, operation_id)?;
+            if !unsafe { automation.CompareElements(&target.element, &current.element) }
+                .is_ok_and(|same| same.as_bool())
+            {
+                return Err(PlatformError::new(
+                    "target_changed",
+                    "Focused field changed before fallback",
+                ));
+            }
+        }
         let planned = with_strategy(&target.diagnostics, strategy);
         log::info!(
             target: LOG_TARGET,
@@ -810,6 +840,30 @@ mod tests {
         assert_eq!(json["capturedStableId"], "captured");
         assert_eq!(json["stableId"], "current");
         assert_eq!(json["windowTitle"], "Visual Studio Code");
+    }
+
+    #[test]
+    fn win_shortcut_waits_for_key_up_and_blocks_paste_if_a_modifier_stays_held() {
+        let mut checks = 0;
+        wait_for_modifier_release(|| {
+            checks += 1;
+            checks < 2
+        })
+        .unwrap();
+        assert_eq!(checks, 2);
+        assert_eq!(
+            wait_for_modifier_release(|| true).unwrap_err().code,
+            "modifier_held"
+        );
+    }
+
+    #[test]
+    fn win_shortcut_blocks_chrome_to_xaml_focus_change() {
+        let mut captured = focused_field("0:ComposerLayoutBody:50004");
+        captured.framework_id = "Chrome".to_string();
+        let mut current = focused_field("42:SearchBox");
+        current.framework_id = "XAML".to_string();
+        assert!(!captured_target_matches(&captured, &current));
     }
 
     #[test]

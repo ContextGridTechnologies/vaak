@@ -429,7 +429,8 @@ describe("HomePanel", () => {
     expect(screen.queryByText("Skipped transcript")).not.toBeInTheDocument();
     expect(screen.queryByText("0 skipped")).not.toBeInTheDocument();
     expect(screen.getByText("1 inserted")).toBeInTheDocument();
-    expect(screen.getByText(/^Failed$/)).toBeInTheDocument();
+    expect(screen.getByText("Transcript saved · insertion failed")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Retry transcription/ })).not.toBeInTheDocument();
   });
 
   it("shows skipped activity rows when the application setting is enabled", async () => {
@@ -457,13 +458,52 @@ describe("HomePanel", () => {
     expect(screen.getByText("Skipped transcript")).toBeInTheDocument();
   });
 
-  it("recovers a managed capture after restart by its saved request UUID without uploading audio again", async () => {
+  it.each([
+    ["insertion_failed", "Final transcript", "Final transcript"],
+    ["target_changed", "", "Raw transcript"],
+    ["no_focused_target", "  ", "Raw transcript"],
+  ])("offers a visible local copy after %s without another request", async (errorCode, finalText, expected) => {
+    const user = userEvent.setup();
+    await navigator.clipboard.writeText("Previous clipboard contents");
+    const record = makeRecord({
+      recordId: "managed-record",
+      capturedAt: "2025-05-19T10:23:31Z",
+      finalText,
+      insertionStatus: "failed",
+    });
+    getRecentDictationRecords.mockResolvedValue([
+      {
+        ...record,
+        provider: { providerId: "vaak", modelId: "managed-v1" },
+        transcript: { ...record.transcript, rawText: "Raw transcript" },
+        insertion: { ...record.insertion, method: null, errorCode },
+      },
+    ]);
+    renderApp(<HomePanel />);
+
+    const copy = await screen.findByRole("button", { name: "Copy transcript for Windows Terminal" });
+    expect(copy).not.toHaveClass("opacity-0");
+    expect(screen.getByText("Copy transcript")).not.toHaveClass("sr-only");
+    expect(screen.getByText(expected)).toBeVisible();
+    expect(screen.queryByText("Check original request")).not.toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toBe("Previous clipboard contents");
+    await user.click(copy);
+    expect(await navigator.clipboard.readText()).toBe(expected);
+    expect(copy).toHaveTextContent("Copied");
+    expect(cloudPoll).not.toHaveBeenCalled();
+    expect(transcribeRecording).not.toHaveBeenCalled();
+    expect(updateDictationRecord).not.toHaveBeenCalled();
+  });
+
+  it("recovers a managed capture by its original UUID even without local audio", async () => {
     const user = userEvent.setup();
     const record = {...makeRecord({recordId:"managed-record",capturedAt:"2025-05-19T10:23:31Z",finalText:"",insertionStatus:"failed"}),managedRequestId:"a4f7c2b6-7507-4fe8-a26e-45a590a3fc38",provider:{providerId:"vaak",modelId:"managed-v1"}};
-    getRecentDictationRecords.mockResolvedValue([record]);
+    getRecentDictationRecords.mockResolvedValue([{ ...record, audio: null }]);
     cloudPoll.mockResolvedValue({providerId:"vaak",model:"managed-v1",text:"Recovered transcript"});
     renderApp(<HomePanel />);
-    await user.click(await screen.findByRole("button",{name:"Retry transcription for Windows Terminal"}));
+    expect(await screen.findByText("(empty transcript)")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Copy transcript/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Check original request for Windows Terminal" }));
     await waitFor(() => expect(cloudPoll).toHaveBeenCalledWith(record.managedRequestId));
     expect(transcribeRecording).not.toHaveBeenCalled();
     expect(loadSavedDictationAudio).not.toHaveBeenCalled();
@@ -496,7 +536,7 @@ describe("HomePanel", () => {
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
       await user.click(await screen.findByRole("button", {
-        name: "Retry transcription for Windows Terminal",
+        name: "Check original request for Windows Terminal",
       }));
       expect(await screen.findByRole("alert")).toHaveTextContent(`Retry failed: ${message}`);
       expect(screen.queryByRole("button", {
