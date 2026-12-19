@@ -370,6 +370,31 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.wallet.wallet(self.user))["balanceMs"], 100000)
         self.assertEqual(await self.wallet.reconcile(), [])
 
+    async def test_session_failures_identify_the_stage_without_logging_credentials(self):
+        """Distinguish a refused refresh from a refused upload without request contents."""
+        refresh = self.token["refreshToken"]
+        rotated = await self.client.post("/v1/auth/refresh", json={"refreshToken": refresh})
+        self.assertEqual(rotated.status_code, 200)
+        with self.assertLogs("uvicorn.error", level="WARNING") as logs:
+            upload = await self.client.post(
+                "/v1/transcriptions/live?language=private-query",
+                headers=self.headers,
+                content=b"private-audio",
+            )
+            replay = await self.client.post("/v1/auth/refresh", json={"refreshToken": refresh})
+        self.assertEqual((upload.status_code, replay.status_code), (401, 401))
+        self.assertEqual(self.calls, 0)
+        for response, stage, message in zip(
+            (upload, replay), ("access", "refresh"), logs.output, strict=True
+        ):
+            self.assertEqual(response.json()["error"]["code"], "invalid_session")
+            self.assertIn(f"managed_auth_failure stage={stage}", message)
+            if stage == "refresh":
+                self.assertIn("reason=reused", message)
+            self.assertIn(response.headers["X-Request-ID"], message)
+            for private in (refresh, self.token["accessToken"], "private-query", "private-audio"):
+                self.assertNotIn(private, message)
+
     async def test_refresh_replay_revokes_entire_family(self):
         """Invalidate newly rotated credentials when an old refresh token is replayed."""
         body = {"refreshToken": self.token["refreshToken"]}

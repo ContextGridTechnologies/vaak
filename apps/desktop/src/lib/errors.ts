@@ -1,4 +1,12 @@
+export function isManagedSessionError(err: unknown): boolean {
+  return !!err && typeof err === "object" && "code" in err &&
+    (err.code === "invalid_session" || err.code === "cloud_sign_in_required");
+}
+
 export function normalizeError(err: unknown): string {
+  if (isManagedSessionError(err)) {
+    return "Sign in to Managed Vaak again in Settings → Speech provider.";
+  }
   if (typeof err === "string") {
     return err;
   }

@@ -2,7 +2,7 @@ import { appEnvironment } from "@/config/app-env";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { normalizeError } from "@/lib/errors";
+import { isManagedSessionError, normalizeError } from "@/lib/errors";
 import { cloudAccount, cloudCapabilities, cloudLogin, cloudLogout, cloudUsage, cloudWallet, type CloudAccount, type CloudUsage, type CloudWallet } from "@/lib/tauri/cloud";
 import { getSelectedSpeechProvider, saveSelectedSpeechProvider } from "@/lib/tauri/providers";
 
@@ -16,6 +16,15 @@ export function ManagedAccount({onReady}:{onReady?:(ready:boolean)=>void}) {
   const [busy,setBusy] = useState(false);
   const [active,setActive] = useState(false);
   const [error,setError] = useState("");
+  const showError = useCallback((err: unknown) => {
+    if (isManagedSessionError(err)) {
+      setAccount(null);
+      setWallet(null);
+      setUsage(null);
+    }
+    onReady?.(false);
+    setError(normalizeError(err));
+  }, [onReady]);
   const load = useCallback(async () => {
     const capabilities = await cloudCapabilities();
     setEnabled(capabilities.managedEnabled);
@@ -37,10 +46,17 @@ export function ManagedAccount({onReady}:{onReady?:(ready:boolean)=>void}) {
       if (selected === "vaak") setExpanded(true);
     }).catch(() => {});
   }, []);
-  useEffect(() => {if (!expanded) return; let mounted = true; void load().catch(e => {if(mounted) {setError(normalizeError(e));onReady?.(false);}});return () => {mounted=false;};},[load,expanded]);
+  useEffect(() => {
+    if (!expanded) return;
+    let mounted = true;
+    void load().catch(e => {
+      if (mounted) showError(e);
+    });
+    return () => { mounted = false; };
+  }, [load, expanded, showError]);
   async function run(action:()=>Promise<unknown>) {
     setBusy(true);setError("");
-    try {await action();await load();} catch(e) {setError(normalizeError(e));} finally {setBusy(false);}
+    try {await action();await load();} catch(e) {showError(e);} finally {setBusy(false);}
   }
   if (!expanded && !active && !onReady && !appEnvironment.cloudBaseUrl) return null;
   if (!expanded) return <Card className="mb-4">

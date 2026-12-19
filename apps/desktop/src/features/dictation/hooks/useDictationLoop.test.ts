@@ -163,6 +163,29 @@ describe("useDictationLoop", () => {
     ));
   });
 
+  it("preserves an expired managed recording with sign-in guidance and no audio replay", async () => {
+    getSelectedSpeechProvider.mockResolvedValue("vaak");
+    const finish = vi.fn().mockRejectedValue({ code: "invalid_session", message: "Expired" });
+    saveDictationRecord.mockImplementation(async draft => ({
+      ...draft, recordId: "live-record", sessionId: "capture-one",
+    }));
+    renderHook(() => useDictationLoop(analyzedSession({
+      audioBlob: recordingBlob(),
+      managedLive: { requestId: crypto.randomUUID(), finish, cancel: vi.fn() },
+    })));
+    await waitFor(() => expect(updateDictationRecord).toHaveBeenCalledWith(
+      "live-record",
+      expect.objectContaining({
+        insertion: expect.objectContaining({
+          errorCode: "invalid_session", errorMessage: expect.stringMatching(/sign in.*speech provider/i),
+        }),
+      }),
+    ));
+    expect(finish).toHaveBeenCalledTimes(1);
+    expect(transcribeRecording).not.toHaveBeenCalled();
+    expect(insertIntoActiveTarget).not.toHaveBeenCalled();
+  });
+
   it("cancels the upload when it cannot save the request ID locally", async () => {
     getSelectedSpeechProvider.mockResolvedValue("vaak");
     saveDictationRecord.mockResolvedValue(undefined);

@@ -67,6 +67,25 @@ describe("ManagedAccount", () => {
     expect(tauri.calls.filter(call => call.command === "cloud_login")).toHaveLength(1);
     expect(tauri.calls.some(call => /transcribe_recording|provider_key/.test(call.command))).toBe(false);
   });
+  it("clears a stale balance and offers Google sign-in after session rejection", async () => {
+    const tauri = createTauriCommandHarness();
+    tauri.resolveCommand("cloud_capabilities", { managedEnabled: true });
+    tauri.resolveCommand("cloud_account", { email: "pilot@example.com", status: "active" });
+    tauri.resolveCommand("cloud_wallet", { availableMs: 60000, reservedMs: 0 });
+    tauri.resolveCommand("cloud_usage", { items: [] });
+    tauri.resolveCommand("get_selected_speech_provider", "vaak");
+    const ready = vi.fn();
+    renderApp(<ManagedAccount onReady={ready} />);
+    const user = userEvent.setup();
+    const refresh = await screen.findByRole("button", { name: "Refresh balance" });
+    await waitFor(() => expect(ready).toHaveBeenLastCalledWith(true));
+    tauri.rejectCommand("cloud_wallet", { code: "invalid_session", message: "Expired" });
+    await user.click(refresh);
+    expect(await screen.findByRole("button", { name: "Sign in with Google" })).toBeEnabled();
+    expect(screen.queryByText(/minutes available/)).not.toBeInTheDocument();
+    expect(ready).toHaveBeenLastCalledWith(false);
+    expect(tauri.calls.some(call => call.command === "cloud_logout")).toBe(false);
+  });
   it("requires credits before onboarding can continue", async () => {
     const tauri = createTauriCommandHarness();
     tauri.resolveCommand("cloud_capabilities",{managedEnabled:true});

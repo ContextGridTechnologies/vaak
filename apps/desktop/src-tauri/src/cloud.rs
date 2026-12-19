@@ -75,9 +75,10 @@ pub async fn live(id: String, action: LiveAction) -> Result<Value> {
             let http = client()?;
             let key = id.clone();
             let response = tokio::spawn(async move {
+                let token = access().await?;
                 let response = http
                     .post(url)
-                    .bearer_auth(access().await?)
+                    .bearer_auth(&token)
                     .header("Content-Type", "application/octet-stream")
                     .header("Idempotency-Key", &key)
                     .body(body)
@@ -85,7 +86,7 @@ pub async fn live(id: String, action: LiveAction) -> Result<Value> {
                     .await;
                 match response {
                     Ok(response) if response.status() == 202 => poll(&key).await,
-                    Ok(response) => decode(response).await,
+                    Ok(response) => decode_authenticated(response, &token).await,
                     Err(_) => poll(&key).await,
                 }
             });
@@ -260,61 +261,113 @@ where
     drop(session);
     result
 }
-async fn remember(value: Value) -> Result<()> {
+fn save_session(credential: &keyring::Entry, value: Value) -> Result<Session> {
     let tokens: Tokens = serde_json::from_value(value).map_err(network)?;
     if tokens.access_token.is_empty() || tokens.refresh_token.is_empty() || tokens.expires_in == 0 {
         return Err(error("cloud_session", "Invalid account session"));
     }
-    // A keychain write before this lock could restore credentials after concurrent sign-out.
-    let mut session = SESSION.lock().await;
-    entry()?.set_password(&tokens.refresh_token).map_err(|_| {
-        error(
-            "cloud_keychain",
-            "Unable to securely save the account session",
-        )
-    })?;
-    *session = Some(Session {
+    credential
+        .set_password(&tokens.refresh_token)
+        .map_err(|_| {
+            error(
+                "cloud_keychain",
+                "Unable to securely save the account session",
+            )
+        })?;
+    Ok(Session {
         access: tokens.access_token,
         expires: Instant::now() + Duration::from_secs(tokens.expires_in.saturating_sub(30)),
-    });
+    })
+}
+async fn remember(value: Value) -> Result<()> {
+    // A keychain write before this lock could restore credentials after concurrent sign-out.
+    let mut session = SESSION.lock().await;
+    *session = Some(save_session(&entry()?, value)?);
     Ok(())
 }
 async fn access() -> Result<String> {
-    let mut session = SESSION.lock().await;
+    access_with(&SESSION, refresh_session()).await
+}
+async fn access_with(
+    store: &'static Mutex<Option<Session>>,
+    refresh: impl std::future::Future<Output = Result<Session>> + Send + 'static,
+) -> Result<String> {
+    let mut session = store.lock().await;
     if let Some(current) = cached_access(&session, Instant::now()) {
         return Ok(current);
     }
-    let refresh = entry()?.get_password().map_err(|_| {
-        error(
+    // Refresh rotates a single-use credential. If the upload is cancelled, the
+    // task still owns the guard until the keychain and cache are both updated.
+    tokio::spawn(async move {
+        let next = refresh.await?;
+        let access = next.access.clone();
+        *session = Some(next);
+        Ok(access)
+    })
+    .await
+    .map_err(network)?
+}
+async fn refresh_session() -> Result<Session> {
+    let credential = entry()?;
+    let refresh = credential.get_password().map_err(|e| match e {
+        keyring::Error::NoEntry => error(
             "cloud_sign_in_required",
             "Sign in to Managed Vaak in Settings",
-        )
+        ),
+        _ => error("cloud_keychain", "Could not read the saved session"),
     })?;
-    let value = public_post("/v1/auth/refresh", json!({"refreshToken":refresh})).await?;
-    let tokens: Tokens = serde_json::from_value(value).map_err(network)?;
-    entry()?.set_password(&tokens.refresh_token).map_err(|_| {
-        error(
-            "cloud_keychain",
-            "Unable to securely refresh the account session",
-        )
-    })?;
-    let access = tokens.access_token.clone();
-    *session = Some(Session {
-        access: tokens.access_token,
-        expires: Instant::now() + Duration::from_secs(tokens.expires_in.saturating_sub(30)),
-    });
-    Ok(access)
+    let result = public_post("/v1/auth/refresh", json!({"refreshToken":refresh})).await;
+    finish_refresh(&credential, &refresh, result)
+}
+fn finish_refresh(
+    credential: &keyring::Entry,
+    previous: &str,
+    result: Result<Value>,
+) -> Result<Session> {
+    // A rejected refresh must not be replayed on every recording. A network
+    // failure alone says nothing about the validity of a saved credential.
+    if matches!(&result, Err(e) if e.code == "invalid_session")
+        && credential
+            .get_password()
+            .is_ok_and(|stored| stored == previous)
+    {
+        credential
+            .delete_credential()
+            .map_err(|_| error("cloud_keychain", "Could not remove the rejected session"))?;
+    }
+    save_session(credential, result?)
+}
+async fn decode_authenticated(response: reqwest::Response, token: &str) -> Result<Value> {
+    let unauthorized = response.status() == 401;
+    let result = decode(response).await;
+    if unauthorized && matches!(&result, Err(e) if e.code == "invalid_session") {
+        let mut session = SESSION.lock().await;
+        if session
+            .as_ref()
+            .is_some_and(|current| current.access == token)
+        {
+            *session = None;
+        }
+    }
+    result
 }
 pub async fn get(path: &str) -> Result<Value> {
-    decode(
-        client()?
+    let read = |token: String| async move {
+        let response = client()?
             .request(Method::GET, format!("{}{path}", base()?))
-            .bearer_auth(access().await?)
+            .bearer_auth(&token)
             .send()
             .await
-            .map_err(network)?,
-    )
-    .await
+            .map_err(network)?;
+        decode_authenticated(response, &token).await
+    };
+    // Retry only a read rejected by the API. Never replay a failed rotation
+    // or a potentially billable upload.
+    let result = read(access().await?).await;
+    if matches!(&result, Err(e) if e.code == "invalid_session") {
+        return read(access().await?).await;
+    }
+    result
 }
 pub async fn capabilities() -> Result<Value> {
     if base().is_err() {
@@ -596,10 +649,11 @@ pub async fn transcribe(
         ));
     }
     // Exactly one billable POST. A lost response is recovered only by GET on this persisted UUID.
+    let token = access().await?;
     let response = client()?
         .post(format!("{}/v1/transcriptions", base()?))
         .query(&[("language", language)])
-        .bearer_auth(access().await?)
+        .bearer_auth(&token)
         .header("Content-Type", "audio/wav")
         .header("Idempotency-Key", id)
         .body(audio)
@@ -611,7 +665,7 @@ pub async fn transcribe(
             Err(e) if e.code == "request_in_progress" => poll(id).await,
             other => other,
         },
-        Ok(response) => match decode(response).await {
+        Ok(response) => match decode_authenticated(response, &token).await {
             Err(e) if recover_by_polling(&e.code) => poll(id).await,
             other => other,
         },
@@ -622,6 +676,76 @@ pub async fn transcribe(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_definitively_rejected_refresh_retires_the_same_credential() {
+        let credential =
+            keyring::Entry::new_with_credential(Box::new(keyring::mock::MockCredential::default()));
+        credential.set_password("saved").unwrap();
+        for (code, attempted) in [("cloud_network", "saved"), ("invalid_session", "old")] {
+            assert!(finish_refresh(&credential, attempted, Err(error(code, ""))).is_err());
+            assert_eq!(credential.get_password().unwrap(), "saved");
+        }
+        let rejected = Err(error("invalid_session", ""));
+        assert!(finish_refresh(&credential, "saved", rejected).is_err());
+        assert!(matches!(
+            credential.get_password(),
+            Err(keyring::Error::NoEntry)
+        ));
+    }
+
+    #[test]
+    fn a_late_401_cannot_discard_a_newer_login() {
+        tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap()
+            .block_on(async {
+                *SESSION.lock().await = Some(Session {
+                    access: "current".into(),
+                    expires: Instant::now() + Duration::from_secs(60),
+                });
+                for token in ["older", "current"] {
+                    let response = tauri::http::Response::builder()
+                        .status(401)
+                        .body(r#"{"error":{"code":"invalid_session"}}"#)
+                        .unwrap();
+                    let err = decode_authenticated(response.into(), token)
+                        .await
+                        .unwrap_err();
+                    assert_eq!(err.code, "invalid_session");
+                    assert_eq!(SESSION.lock().await.is_some(), token == "older");
+                }
+            });
+    }
+
+    #[test]
+    fn cancelling_upload_during_rotation_does_not_lose_the_new_session() {
+        static STORE: Mutex<Option<Session>> = Mutex::const_new(None);
+        tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let (rotated, server) = tokio::sync::oneshot::channel();
+                let (release, delayed_response) = tokio::sync::oneshot::channel();
+                let upload = tokio::spawn(access_with(&STORE, async move {
+                    rotated.send(()).unwrap();
+                    delayed_response.await.unwrap();
+                    Ok(Session {
+                        access: "new-access".into(),
+                        expires: Instant::now() + Duration::from_secs(60),
+                    })
+                }));
+                server.await.unwrap();
+                upload.abort();
+                assert!(upload.await.unwrap_err().is_cancelled());
+                assert!(
+                    release.send(()).is_ok(),
+                    "refresh was cancelled with the upload"
+                );
+                let next = access_with(&STORE, async { panic!("replayed refresh token") }).await;
+                assert_eq!(next.unwrap(), "new-access");
+            });
+    }
 
     #[test]
     fn only_explicit_finish_ends_the_live_body_cleanly() {

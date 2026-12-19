@@ -4,6 +4,7 @@ Provider clients and the PostgreSQL engine are closed on shutdown. No access
 logging is enabled here because OAuth query strings contain short-lived secrets.
 """
 
+import logging
 import uuid
 from contextlib import asynccontextmanager
 
@@ -13,7 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from vaak_backend.domain.errors import DomainError
+from vaak_backend.domain.errors import DomainError, InvalidSessionError
 from vaak_backend.infra.config import Settings
 from vaak_backend.infra.database import Database
 
@@ -22,6 +23,14 @@ from .routers import account, auth, system, transcription
 
 async def domain_error(request: Request, exc: DomainError):
     """Render stable public errors without reflecting submitted or provider bodies."""
+    if isinstance(exc, InvalidSessionError):
+        logging.getLogger("uvicorn.error").warning(
+            "managed_auth_failure stage=%s reason=%s request=%s endpoint=%s",
+            exc.stage,
+            exc.reason,
+            request.state.request_id,
+            request.scope["route"].name,
+        )
     headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
     return JSONResponse(
         status_code=exc.status,
