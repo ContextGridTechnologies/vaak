@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 import { appEnvironment } from "@/config/app-env";
 import { analytics } from "@/lib/analytics/browser";
-import { normalizeError } from "@/lib/errors";
+import { isManagedSessionError, normalizeError } from "@/lib/errors";
 import {
   getSelectedSpeechProvider,
   getSystemSettings,
@@ -604,7 +604,7 @@ export function useDictationLoop(
             rawText: "",
           },
           insertion: {
-            errorCode: "transcription_failed",
+            errorCode: providerId === "vaak" && isManagedSessionError(err) ? errorCode : "transcription_failed",
             errorMessage: `${label}: ${normalizeError(err)}`,
             method: null,
             status: "failed",

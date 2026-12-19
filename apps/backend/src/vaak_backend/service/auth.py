@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
 from vaak_backend.domain.clock import now
-from vaak_backend.domain.errors import DomainError
+from vaak_backend.domain.errors import DomainError, InvalidSessionError
 from vaak_backend.domain.models import attempts, sessions, users
 from vaak_backend.infra.database import Database
 from vaak_backend.infra.security import digest
@@ -59,6 +59,7 @@ class AuthService:
     async def refresh(self, token):
         """Rotate once; replay permanently revokes every credential in the family."""
         response = None
+        rejection = "unknown"
         async with self.engine.begin() as conn:
             # Serialize all rotations/logout in a family, including concurrent replay.
             row = (
@@ -86,12 +87,17 @@ class AuthService:
                 user_status = await conn.scalar(
                     sa.select(users.c.status).where(users.c.id == row["user_id"])
                 )
-                if (
-                    row["rotated_at"]
-                    or row["revoked_at"]
-                    or row["refresh_expires_at"] <= now()
-                    or user_status != "active"
-                ):
+                if row["rotated_at"]:
+                    rejection = "reused"
+                elif row["revoked_at"]:
+                    rejection = "revoked"
+                elif row["refresh_expires_at"] <= now():
+                    rejection = "expired"
+                elif user_status != "active":
+                    rejection = "inactive"
+                else:
+                    rejection = None
+                if rejection:
                     await conn.execute(
                         sa.update(sessions)
                         .where(sessions.c.family_id == row["family_id"])
@@ -108,7 +114,7 @@ class AuthService:
                     )
         # Raise after commit so replay revocation is durable, not rolled back.
         if response is None:
-            raise DomainError(401, "invalid_session", "Session expired or was revoked")
+            raise InvalidSessionError("refresh", rejection)
         return response
 
     async def authenticate(self, token):
@@ -132,7 +138,7 @@ class AuthService:
                 .first()
             )
             if row is None:
-                raise DomainError(401, "invalid_session", "Session expired or was revoked")
+                raise InvalidSessionError("access", "invalid")
             return dict(row)
 
     async def logout(self, user):
