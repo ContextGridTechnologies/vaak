@@ -364,7 +364,7 @@ describe("SpeechProviderSettings", () => {
     await waitFor(() => {
       expect(modelCombobox).toHaveTextContent("GPT-4o Transcribe");
     });
-    expect(screen.getByText("Provider")).toBeInTheDocument();
+    expect(screen.getByText("Use your own API key")).toBeInTheDocument();
     expect(
       screen.queryByText("Choose the transcription provider Vaak uses for dictation."),
     ).not.toBeInTheDocument();
@@ -558,7 +558,7 @@ describe("SpeechProviderSettings", () => {
       screen.queryByText("Smallest AI provider is ready."),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByText("Default provider: Smallest AI"),
+      screen.getByText("Default provider: OpenAI"),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Retry provider test" }),

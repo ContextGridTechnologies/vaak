@@ -21,6 +21,11 @@ export const primarySections: readonly AppSectionConfig[] = [
     icon: AudioLinesIcon,
   },
   {
+    value: "analytics",
+    label: "Analytics",
+    icon: ChartNoAxesCombinedIcon,
+  },
+  {
     value: "voiceAgent",
     label: "Voice Agent",
     icon: BotIcon,
@@ -29,11 +34,6 @@ export const primarySections: readonly AppSectionConfig[] = [
     value: "mcps",
     label: "MCPs",
     icon: BlocksIcon,
-  },
-  {
-    value: "analytics",
-    label: "Analytics",
-    icon: ChartNoAxesCombinedIcon,
   },
 ] as const;
 
@@ -58,4 +58,4 @@ export function getAppSections(environment?: unknown): readonly AppSectionConfig
 
 export const appSections = getAppSections();
 
-export type AppSection = (typeof appSections)[number]["value"];
+export type AppSection = (typeof appSections)[number]["value"] | "account";

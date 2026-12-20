@@ -1,6 +1,6 @@
 export {
   AnalyticsPanel,
-  TimeSavedHero,
+  formatSavedTime,
   buildAnalyticsSummary,
   refreshAnalyticsSnapshot,
   useAnalyticsSnapshot,

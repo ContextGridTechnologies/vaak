@@ -66,7 +66,10 @@ pub fn run() {
         )
     );
 
+    // A webview can request onboarding before Tauri has even entered setup.
+    let (startup_ready, startup) = tokio::sync::watch::channel(false);
     let mut builder = tauri::Builder::default()
+        .manage(commands::StartupReady(startup))
         .manage(session::SessionStore::default())
         .manage(agent::AgentToolBroker::default())
         .manage(Arc::new(
@@ -131,7 +134,7 @@ pub fn run() {
                 }
             }
         })
-        .setup(|app| {
+        .setup(move |app| {
             let startup_diagnostics = app.state::<stability::StartupDiagnostics>().inner().clone();
             startup_diagnostics.record_backend_checkpoint("setup_started", None);
             log_startup_app_paths(app.handle(), &startup_diagnostics);
@@ -274,6 +277,7 @@ pub fn run() {
             startup_diagnostics.record_backend_checkpoint("hotkey_monitor_started", None);
             stability::start_renderer_watchdog(app.handle().clone());
             startup_diagnostics.record_backend_checkpoint("renderer_watchdog_started", None);
+            startup_ready.send_replace(true);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

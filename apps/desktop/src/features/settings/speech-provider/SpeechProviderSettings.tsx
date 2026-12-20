@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { CheckCircle2Icon, RotateCcwIcon } from "lucide-react";
+import { CheckCircle2Icon, ChevronRightIcon, CloudIcon, RotateCcwIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -19,6 +19,8 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { appEnvironment } from "@/config/app-env";
+import { useOpenAccount } from "@/features/account/openAccount";
 import { analytics } from "@/lib/analytics/browser";
 import { normalizeError } from "@/lib/errors";
 import {
@@ -101,6 +103,8 @@ export function SpeechProviderSettings({
   const [azureAiSpeechEndpoint, setAzureAiSpeechEndpoint] = useState("");
   const [selectedProviderId, setSelectedProviderId] =
     useState<SpeechProviderId>("openai");
+  const [activeProvider, setActiveProvider] = useState<SpeechProviderId | null>(null);
+  const openAccount = useOpenAccount();
   const [providerStatuses, setProviderStatuses] = useState<ProviderStatuses>(
     {},
   );
@@ -116,7 +120,9 @@ export function SpeechProviderSettings({
   const [globalError, setGlobalError] = useState<string | null>(null);
   const selectedProviderError = providerErrors[selectedProviderId];
   const selectedProviderReadyMessage = providerTestResults[selectedProviderId];
-  const selectedProviderMeta = `Default provider: ${providerLabels[selectedProviderId]}`;
+  const selectedProviderMeta = activeProvider
+    ? `Default provider: ${providerLabels[activeProvider]}`
+    : undefined;
   const azureHasSavedKey = Boolean(providerStatuses["azure-openai"]?.configured);
   const azureAiSpeechHasSavedKey = Boolean(
     providerStatuses["azure-ai-speech"]?.configured,
@@ -130,6 +136,7 @@ export function SpeechProviderSettings({
         : undefined;
 
   useEffect(() => {
+    if (isLoading || selectedProviderId === "vaak") return;
     let disposed = false;
 
     void getTranscriptionPromptSupport(selectedProviderId, selectedModel).then(
@@ -141,7 +148,7 @@ export function SpeechProviderSettings({
     return () => {
       disposed = true;
     };
-  }, [selectedModel, selectedProviderId]);
+  }, [isLoading, selectedModel, selectedProviderId]);
 
   useEffect(() => {
     let disposed = false;
@@ -214,8 +221,9 @@ export function SpeechProviderSettings({
             elevenLabsConfig?.model ?? DEFAULT_ELEVENLABS_MODEL,
           );
           setSmallestModel(smallestConfig?.model ?? DEFAULT_SMALLEST_MODEL);
+          setActiveProvider(selectedProvider);
           setSelectedProviderId(
-            selectedProvider === "vaak" || (isOnboarding && selectedProvider === "azure-ai-speech")
+            isOnboarding && (selectedProvider === "vaak" || selectedProvider === "azure-ai-speech")
               ? "openai"
               : selectedProvider,
           );
@@ -247,6 +255,12 @@ export function SpeechProviderSettings({
       setProviderTestResults({});
     }
     setSelectedProviderId(providerId);
+  };
+
+  const activateSavedProvider = (providerId: SpeechProviderId) => {
+    setActiveProvider(providerId);
+    setSelectedProviderId(providerId);
+    captureProviderConfigured(providerId, variant);
   };
 
   const clearOnboardingVerification = (providerId?: SpeechProviderId) => {
@@ -377,8 +391,7 @@ export function SpeechProviderSettings({
       });
       setProviderStatuses((current) => ({ ...current, openai: status }));
       setApiKey("");
-      setSelectedProviderId("openai");
-      captureProviderConfigured("openai", variant);
+      activateSavedProvider("openai");
       if (isOnboarding) {
         await verifySavedProvider("openai");
       } else {
@@ -428,9 +441,8 @@ export function SpeechProviderSettings({
         ...current,
         "azure-openai": status,
       }));
-      setSelectedProviderId("azure-openai");
+      activateSavedProvider("azure-openai");
       setAzureApiKey("");
-      captureProviderConfigured("azure-openai", variant);
       if (isOnboarding) {
         await verifySavedProvider("azure-openai");
       } else {
@@ -481,9 +493,8 @@ export function SpeechProviderSettings({
         ...current,
         "azure-ai-speech": status,
       }));
-      setSelectedProviderId("azure-ai-speech");
+      activateSavedProvider("azure-ai-speech");
       setAzureAiSpeechApiKey("");
-      captureProviderConfigured("azure-ai-speech", variant);
       if (isOnboarding) {
         await verifySavedProvider("azure-ai-speech");
       } else {
@@ -520,8 +531,7 @@ export function SpeechProviderSettings({
       });
       setProviderStatuses((current) => ({ ...current, assemblyai: status }));
       setAssemblyAiApiKey("");
-      setSelectedProviderId("assemblyai");
-      captureProviderConfigured("assemblyai", variant);
+      activateSavedProvider("assemblyai");
       if (isOnboarding) {
         await verifySavedProvider("assemblyai");
       } else {
@@ -558,8 +568,7 @@ export function SpeechProviderSettings({
       });
       setProviderStatuses((current) => ({ ...current, deepgram: status }));
       setDeepgramApiKey("");
-      setSelectedProviderId("deepgram");
-      captureProviderConfigured("deepgram", variant);
+      activateSavedProvider("deepgram");
       if (isOnboarding) {
         await verifySavedProvider("deepgram");
       } else {
@@ -596,8 +605,7 @@ export function SpeechProviderSettings({
       });
       setProviderStatuses((current) => ({ ...current, elevenlabs: status }));
       setElevenLabsApiKey("");
-      setSelectedProviderId("elevenlabs");
-      captureProviderConfigured("elevenlabs", variant);
+      activateSavedProvider("elevenlabs");
       if (isOnboarding) {
         await verifySavedProvider("elevenlabs");
       } else {
@@ -634,8 +642,7 @@ export function SpeechProviderSettings({
       });
       setProviderStatuses((current) => ({ ...current, smallest: status }));
       setSmallestApiKey("");
-      setSelectedProviderId("smallest");
-      captureProviderConfigured("smallest", variant);
+      activateSavedProvider("smallest");
       if (isOnboarding) {
         await verifySavedProvider("smallest");
       } else {
@@ -749,6 +756,14 @@ export function SpeechProviderSettings({
     }
   };
 
+  const selector = (
+    <ProviderSelector
+      selectedProviderId={selectedProviderId}
+      showKeySetup={!isOnboarding}
+      onSelectProvider={selectProvider}
+    />
+  );
+
   const providerSetup = (
     <>
       {globalError ? (
@@ -757,12 +772,7 @@ export function SpeechProviderSettings({
         </p>
       ) : null}
 
-      <ProviderSelector
-        selectedProviderId={selectedProviderId}
-        onSelectProvider={selectProvider}
-      />
-
-      <Separator className="bg-border/70" />
+      {!isOnboarding && selector}
 
       {isOnboarding && selectedProviderReadyMessage ? (
         <Alert className="border-success/30 bg-success/5 text-foreground">
@@ -774,7 +784,7 @@ export function SpeechProviderSettings({
         </Alert>
       ) : null}
 
-      {selectedProviderId === "openai" ? (
+      {selectedProviderId === "vaak" ? null : selectedProviderId === "openai" ? (
         <OpenAiProviderPanel
           apiKey={apiKey}
           error={providerErrors.openai}
@@ -907,7 +917,7 @@ export function SpeechProviderSettings({
         </div>
       ) : null}
 
-      {!isOnboarding && sendsTranscriptionPrompt ? (
+      {!isOnboarding && selectedProviderId !== "vaak" && sendsTranscriptionPrompt ? (
         <>
           <Separator className="bg-border/70" />
           <Card size="sm">
@@ -985,20 +995,36 @@ export function SpeechProviderSettings({
 
   if (isOnboarding) {
     return (
-      <div className="flex flex-col gap-4">
-        {providerSetup}
+      <div className="grid gap-5 sm:grid-cols-[13rem_minmax(0,1fr)]">
+        <div className="sm:border-r sm:pr-5">{selector}</div>
+        <div className="flex min-w-0 flex-col gap-4">{providerSetup}</div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <Card size="sm" className="rounded-lg bg-transparent py-0 shadow-none ring-0">
-        <CardContent className="flex flex-col gap-6 px-0">
-          <Separator className="bg-border/70" />
-          {providerSetup}
-        </CardContent>
-      </Card>
+    <div className="flex flex-col gap-6">
+      {(appEnvironment.cloudBaseUrl || activeProvider === "vaak") && (
+        <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-4">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <CloudIcon className="size-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-[14px] font-semibold">Managed Vaak</h3>
+            <p className="text-[13px] text-muted-foreground">
+              {activeProvider === "vaak"
+                ? "Current provider. View your balance and usage."
+                : "Dictate with your Vaak account and prepaid credits."}
+            </p>
+          </div>
+          <Button variant="outline" size="sm" onClick={openAccount}>
+            Manage account <ChevronRightIcon aria-hidden="true" />
+          </Button>
+        </div>
+      )}
+      {isLoading ? (
+        <p role="status" className="text-sm text-muted-foreground">Loading providers…</p>
+      ) : providerSetup}
     </div>
   );
 }

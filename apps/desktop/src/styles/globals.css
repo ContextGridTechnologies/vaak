@@ -12,26 +12,26 @@
   font-weight: 400;
   color: var(--foreground);
   background-color: var(--background);
-  --background: #F8FAFC;
+  --background: #FFFFFF;
   --foreground: oklch(0.22 0.012 255);
   --card: #FFFFFF;
   --card-foreground: oklch(0.24 0.006 255);
   --popover: #FFFFFF;
   --popover-foreground: oklch(0.24 0.006 255);
-  --primary: #DD6040;
+  --primary: #B94328;
   --primary-foreground: #FFFFFF;
   --secondary: oklch(0.955 0.004 250);
   --secondary-foreground: oklch(0.24 0.006 255);
   --muted: oklch(0.945 0.005 250);
-  --muted-foreground: oklch(0.42 0.014 255);
+  --muted-foreground: #626A77;
   --accent: oklch(0.935 0.008 250);
   --accent-foreground: oklch(0.24 0.006 255);
   --destructive: oklch(0.58 0.2 25);
   --destructive-foreground: oklch(0.98 0.006 95);
-  --border: oklch(0.875 0.008 250);
+  --border: #E4E6EB;
   --input: oklch(0.875 0.008 250);
   --ring: #DD6040;
-  --success: oklch(0.58 0.12 155);
+  --success: #147654;
   --success-foreground: oklch(0.98 0.006 95);
   --warning: oklch(0.78 0.14 78);
   --warning-foreground: oklch(0.18 0.02 70);
@@ -48,7 +48,7 @@
   --chart-3: oklch(0.54 0.08 255);
   --chart-4: oklch(0.78 0.14 78);
   --chart-5: oklch(0.58 0.2 25);
-  --sidebar: #F8FAFC;
+  --sidebar: #F6F7F9;
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
@@ -234,14 +234,16 @@ body[data-window="voice-capsule"] #root {
 }
 
 .dark {
-  --background: #0F141B;
+  --success: #6AD8AC;
+  --warning-foreground: #FBD592;
+  --background: #14171C;
   --foreground: oklch(0.94 0.006 250);
-  --card: #111820;
+  --card: #191D23;
   --card-foreground: oklch(0.94 0.006 250);
   --popover: #111820;
   --popover-foreground: oklch(0.94 0.006 250);
-  --primary: #DD6040;
-  --primary-foreground: #FFFFFF;
+  --primary: #FF977D;
+  --primary-foreground: #29120C;
   --secondary: oklch(0.24 0.012 250);
   --secondary-foreground: oklch(0.94 0.006 250);
   --muted: oklch(0.22 0.012 250);
@@ -257,7 +259,7 @@ body[data-window="voice-capsule"] #root {
   --chart-3: oklch(0.64 0.08 255);
   --chart-4: var(--warning);
   --chart-5: var(--destructive);
-  --sidebar: #0F141B;
+  --sidebar: #101318;
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);

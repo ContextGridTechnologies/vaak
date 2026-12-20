@@ -16,27 +16,31 @@ export type OnboardingModeCardConfig = {
   future?: boolean;
 };
 
-export const onboardingModeCards: OnboardingModeCardConfig[] = [
-  {
+export function onboardingModeCards(managedEnabled: boolean): OnboardingModeCardConfig[] {
+  const local: OnboardingModeCardConfig = {
     id: "local",
     icon: LaptopMinimalCheckIcon,
     title: "Local setup",
+    description: "Send audio directly to your provider.",
     points: [
-      "No account required",
       "Bring your own provider key",
+      "No Vaak account required",
       "Settings stay on this device",
     ],
     actionLabel: "Continue locally",
-    selected: true,
-  },
-  {
+    selected: !managedEnabled,
+  };
+  const managed: OnboardingModeCardConfig = {
     id: "managed",
     icon: CloudCogIcon,
     title: "Managed Vaak",
-    badge: "Coming soon",
-    description:
-      "Use Vaak without provider setup when managed plans are available.",
-    actionLabel: "Coming soon",
-    future: true,
-  },
-];
+    description: managedEnabled
+      ? "Send audio to Vaak for transcription."
+      : "Managed Vaak is unavailable in this build.",
+    points: ["Sign in with Google", "No API key needed", "Uses prepaid Vaak credits"],
+    actionLabel: managedEnabled ? "Continue with Managed Vaak" : "Unavailable",
+    selected: managedEnabled,
+    future: !managedEnabled,
+  };
+  return managedEnabled ? [managed, local] : [local, managed];
+}

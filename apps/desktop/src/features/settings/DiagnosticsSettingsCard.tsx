@@ -1,16 +1,9 @@
 import { useState } from "react";
-import { ExternalLinkIcon, FolderOpenIcon, ShieldAlertIcon } from "lucide-react";
+import { FolderOpenIcon, ShieldAlertIcon } from "lucide-react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 
 import { PermissionCallout } from "@/components/app";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { normalizeError } from "@/lib/errors";
 import {
   getDiagnosticsLocations,
@@ -19,22 +12,6 @@ import {
 } from "@/lib/tauri";
 
 export function DiagnosticsSettingsCard() {
-  return (
-    <Card size="sm" className="rounded-lg bg-transparent py-0 shadow-none ring-0">
-      <CardHeader className="px-0">
-        <CardTitle>Diagnostics</CardTitle>
-        <CardDescription>
-          Review local logs and support files before sharing them.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="px-0">
-        <DiagnosticsSettingsBlock />
-      </CardContent>
-    </Card>
-  );
-}
-
-export function DiagnosticsSettingsBlock() {
   const [locations, setLocations] = useState<DiagnosticsLocations | null>(null);
   const [isOpening, setIsOpening] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,62 +35,41 @@ export function DiagnosticsSettingsBlock() {
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-end">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!isTauriRuntime() || isOpening}
-          onClick={() => void handleOpenLogs()}
-        >
-          <FolderOpenIcon data-icon="inline-start" />
-          {isOpening ? "Opening..." : "Open logs"}
-        </Button>
-      </div>
-
-      <div className="grid gap-2">
-        <div
-          data-testid="diagnostics-local-logs-row"
-          className="flex items-start gap-3 rounded-lg bg-muted/45 p-3"
-        >
-          <ExternalLinkIcon
-            data-icon="inline-start"
-            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <div className="flex min-w-0 flex-col gap-1">
-            <p className="text-sm font-medium text-foreground">
-              Local logs are not sent automatically
-            </p>
-            <p className="text-xs leading-5 text-muted-foreground">
-              Vaak keeps diagnostics on this computer. If you choose to share
-              them, review the files first, then attach the relevant logs to a
-              GitHub issue or support thread.
+    <section aria-labelledby="system-diagnostics">
+      <h3 id="system-diagnostics" className="mb-2 font-semibold">Diagnostics</h3>
+      <div className="divide-y divide-border rounded-xl border border-border bg-card px-4">
+        <div data-testid="diagnostics-local-logs-row" className="flex items-center justify-between gap-4 py-3.5">
+          <div>
+            <p className="text-[14px] font-medium">Local logs are not sent automatically</p>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">
+              Review local logs and support files before sharing them.
             </p>
           </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!isTauriRuntime() || isOpening}
+            onClick={() => void handleOpenLogs()}
+          >
+            <FolderOpenIcon data-icon="inline-start" />
+            {isOpening ? "Opening…" : "Open logs"}
+          </Button>
         </div>
 
         <div
           data-testid="diagnostics-sensitive-context-row"
-          className="flex items-start gap-3 rounded-lg bg-muted/45 p-3"
+          className="flex items-start gap-2 py-3 text-[13px] text-muted-foreground"
         >
           <ShieldAlertIcon
             data-icon="inline-start"
             className="mt-0.5 size-4 shrink-0 text-muted-foreground"
             aria-hidden="true"
           />
-          <div className="flex min-w-0 flex-col gap-1">
-            <p className="text-sm font-medium text-foreground">
-              Logs may contain sensitive context
-            </p>
-            <p className="text-xs leading-5 text-muted-foreground">
-              Diagnostics can include app version, operating system details,
-              error messages, stack traces, provider names, device state, and
-              recent app actions. They should not include audio, transcripts,
-              API keys, or provider credentials.
-            </p>
-          </div>
+          <p>
+            Logs may include device details, app activity and error messages.
+            Only attach the relevant logs to a GitHub issue or support thread.
+          </p>
         </div>
       </div>
 
@@ -128,6 +84,6 @@ export function DiagnosticsSettingsBlock() {
           {error}
         </PermissionCallout>
       ) : null}
-    </div>
+    </section>
   );
 }

@@ -11,6 +11,8 @@ import {
   CopyIcon,
   CheckIcon,
   LoaderCircleIcon,
+  ListFilterIcon,
+  MonitorIcon,
   RotateCcwIcon,
   type LucideIcon,
   MessageSquareTextIcon,
@@ -21,6 +23,7 @@ import {
   StickyNoteIcon,
 } from "lucide-react";
 
+import { VoiceRibbon } from "@/components/app/VoiceRibbon";
 import { StatusBadge } from "@/components/app";
 import { appScreenContentClassName } from "@/components/app/AppScreen";
 import {
@@ -29,12 +32,9 @@ import {
   AlertTitle,
 } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-} from "@/components/ui/card";
 import { appEnvironment } from "@/config/app-env";
 import {
-  TimeSavedHero,
+  formatSavedTime,
   refreshAnalyticsSnapshot,
   useAnalyticsSnapshot,
 } from "@/features/analytics";
@@ -48,6 +48,7 @@ import {
 } from "@/components/ui/empty";
 import {
   getRecentDictationRecords,
+  getHotkeyBindings,
   getSystemSettings,
   isTauriRuntime,
   loadSavedDictationAudio,
@@ -75,7 +76,6 @@ type HomeActivity = {
   transcriptPreview: string;
   providerLabel: string;
   capturedAt: string;
-  isLatest: boolean;
   audio: DictationRecord["audio"] | null | undefined;
   processedAudio: DictationRecord["processedAudio"] | null | undefined;
   processingSummary: string | null;
@@ -132,8 +132,9 @@ export function HomePanel() {
   );
   const [retryErrors, setRetryErrors] = useState<Record<string, string>>({});
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
-  const hasLoadedInitialActivityRef = useRef(false);
-  const { summary: productivitySummary } = useAnalyticsSnapshot();
+  const [shortcut, setShortcut] = useState("");
+  const [failedOnly, setFailedOnly] = useState(false);
+  const { summary: productivitySummary, status } = useAnalyticsSnapshot();
 
   useEffect(() => {
     if (!isTauriRuntime()) {
@@ -141,6 +142,11 @@ export function HomePanel() {
     }
 
     let disposed = false;
+    let previousPage: DictationRecord[] | undefined;
+
+    void getHotkeyBindings().then(({ dictation }) => {
+      if (!disposed) setShortcut(dictation);
+    }).catch(() => {});
 
     getSystemSettings()
       .then((settings) => {
@@ -161,17 +167,15 @@ export function HomePanel() {
           return;
         }
 
-        setRecords((current) => {
-          const nextRecords = mergeRecentRecords(current, recent);
-          if (
-            hasLoadedInitialActivityRef.current &&
-            hasRecordSetChanged(current, nextRecords)
-          ) {
-            void refreshAnalyticsSnapshot();
+        if (previousPage && hasRecordSetChanged(previousPage, recent)) {
+          void refreshAnalyticsSnapshot();
+          const known = new Set(previousPage.map((record) => record.recordId));
+          if (recent.some((record) => !known.has(record.recordId) && record.provider?.providerId === "vaak")) {
+            window.dispatchEvent(new Event("vaak:managed-usage-changed"));
           }
-          hasLoadedInitialActivityRef.current = true;
-          return nextRecords;
-        });
+        }
+        previousPage = recent;
+        setRecords((current) => mergeRecentRecords(current, recent));
         setActivityLoadError(null);
         setHasLoadedAllRecords((current) =>
           current || recent.length < INITIAL_VISIBLE_COUNT,
@@ -206,23 +210,21 @@ export function HomePanel() {
           (record) =>
             showSkippedTranscripts || record.insertion.status !== "skipped",
         )
-        .map((record, index) => mapRecordToActivity(record, index)),
+        .map(mapRecordToActivity),
     [records, showSkippedTranscripts],
   );
 
-  const activityOverview = useMemo(
-    () => buildActivityOverview(activities),
-    [activities],
-  );
-  const visibleActivities = activities;
-  const hasMoreActivities =
-    !hasLoadedAllRecords && activities.length >= INITIAL_VISIBLE_COUNT;
+  const visibleActivities = failedOnly
+    ? activities.filter((activity) => activity.status === "failed")
+    : activities;
+  const hasMoreActivities = !hasLoadedAllRecords && records.length >= INITIAL_VISIBLE_COUNT;
 
   useEffect(() => {
     const sentinel = loadMoreRef.current;
     if (
       !sentinel ||
       !hasMoreActivities ||
+      failedOnly ||
       isLoadingMore ||
       typeof IntersectionObserver === "undefined"
     ) {
@@ -246,7 +248,7 @@ export function HomePanel() {
     return () => {
       observer.disconnect();
     };
-  }, [hasMoreActivities, isLoadingMore]);
+  }, [hasMoreActivities, isLoadingMore, failedOnly]);
 
   useEffect(() => {
     if (!isLoadingMore) {
@@ -304,6 +306,8 @@ export function HomePanel() {
           insertion: {status:"recovered",method:null,errorCode:null,errorMessage:null},
         });
         setRecords(current => replaceRecord(current, recovered));
+        window.dispatchEvent(new Event("vaak:managed-usage-changed"));
+        void refreshAnalyticsSnapshot();
         return;
       }
       if (!activity.audio) return;
@@ -371,55 +375,62 @@ export function HomePanel() {
 
   return (
     <div className="min-h-full text-foreground">
-      <main
-        data-testid="app-screen-content"
-        className={cn(
-          appScreenContentClassName,
-          "max-w-[86rem] gap-4",
-        )}
-      >
+      <main data-testid="app-screen-content" className={cn(appScreenContentClassName, "gap-6")}>
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-[26px] font-semibold tracking-tight">Dictation</h1>
+          {shortcut && (
+            <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              Hold
+              {shortcut.split("+").map((part) => (
+                <kbd key={part} className="rounded-md border border-b-2 bg-sidebar px-2 py-0.5 font-sans text-[13px] font-medium text-foreground">
+                  {part}
+                </kbd>
+              ))}
+              to dictate
+            </div>
+          )}
+        </header>
         <section
           data-testid="voice-productivity-hero"
-          className="w-full"
+          aria-label="Last 7 days"
+          className="relative isolate overflow-hidden rounded-2xl bg-[#FFF3EE] px-6 py-5 dark:bg-[#30221F]"
         >
-          <TimeSavedHero summary={productivitySummary} />
+          <VoiceRibbon />
+          <p className="mb-3 text-sm font-medium text-primary">Last 7 days</p>
+          {status === "error" ? <p role="alert">Your summary is unavailable.</p> : (
+            <dl className="flex w-[68%] flex-wrap gap-x-[10%] gap-y-2 tabular-nums">
+              {[
+                ["Words", productivitySummary.words.toLocaleString()],
+                ["Dictations", productivitySummary.dictations.toLocaleString()],
+                ["Est. time saved", formatSavedTime(productivitySummary.timeSavedMs)],
+              ].map(([label, value]) => (
+                <div key={label} className="flex flex-col-reverse gap-1">
+                  <dt className="text-sm text-muted-foreground">{label}</dt>
+                  <dd className="text-[26px] font-semibold leading-tight tracking-tight">
+                    {status === "idle" || status === "loading" ? "–" : value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
         </section>
 
-        <section
-          data-testid="voice-activity-shell"
-          className="mt-2 w-full lg:mt-4"
-        >
-          <div className="flex flex-col gap-2.5">
-          <div className="flex flex-col gap-2 pb-2 lg:flex-row lg:items-end lg:justify-between">
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-2">
-                <span aria-hidden="true" className="h-4 w-1 rounded-full bg-primary/85" />
-                <h2 className="text-[1.55rem] font-semibold leading-tight tracking-tight text-foreground">
-                  Voice Activity
-                </h2>
-              </div>
-              <p className="text-[0.9rem] text-muted-foreground">
-                Recent local dictation captures from this desktop.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-              <StatusBadge
-                tone="success"
-                className="border-success/30 bg-success/12 px-2.5 normal-case tracking-normal"
+        <section data-testid="voice-activity-shell" className="w-full">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+            <h2 className="text-lg font-semibold tracking-tight">Recent dictations</h2>
+            <div className="flex items-center gap-4">
+              <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                <MonitorIcon className="size-4" />On this device
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                aria-pressed={failedOnly}
+                onClick={() => setFailedOnly((current) => !current)}
+                className="rounded-lg border-border shadow-none aria-pressed:border-primary/30 aria-pressed:bg-primary/10 aria-pressed:text-primary"
               >
-                {activityOverview.insertedCount} inserted
-              </StatusBadge>
-              {showSkippedTranscripts ? (
-                <StatusBadge
-                  tone="warning"
-                  className="border-warning/45 bg-warning/18 px-2.5 normal-case tracking-normal"
-                >
-                  {activityOverview.skippedCount} skipped
-                </StatusBadge>
-              ) : null}
-              <StatusBadge tone="error" className="border-destructive/30 bg-destructive/12 px-2.5 normal-case tracking-normal">
-                {activityOverview.failedCount} failed
-              </StatusBadge>
+                <ListFilterIcon /> Failed only
+              </Button>
             </div>
           </div>
 
@@ -430,53 +441,40 @@ export function HomePanel() {
             </Alert>
           ) : null}
 
-          {activities.length > 0 ? (
-            <div className="overflow-hidden rounded-lg border-y border-border/80 bg-card shadow-xs">
-              {visibleActivities.map((activity) => (
-                <ActivityFeedItem
-                  key={activity.recordId}
-                  activity={activity}
-                  isRetrying={retryingRecordIds.has(activity.recordId)}
-                  retryError={retryErrors[activity.recordId]}
-                  onRetryTranscription={retryActivityTranscription}
-                />
-              ))}
-              {hasMoreActivities ? (
-                <div
-                  ref={loadMoreRef}
-                  aria-hidden="true"
-                  className="h-4 w-full"
-                />
-              ) : null}
-            </div>
-          ) : activityLoadError ? null : (
-            <Card className="border-border/70 bg-card shadow-sm">
-              <Empty className="min-h-[24rem] rounded-xl border-0">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <Clock3Icon />
-                  </EmptyMedia>
-                  <EmptyTitle>Recent activity will appear here</EmptyTitle>
+          {visibleActivities.map((activity) => (
+            <ActivityFeedItem
+              key={activity.recordId}
+              activity={activity}
+              isRetrying={retryingRecordIds.has(activity.recordId)}
+              retryError={retryErrors[activity.recordId]}
+              onRetryTranscription={retryActivityTranscription}
+            />
+          ))}
+          {visibleActivities.length === 0 && !hasMoreActivities && !activityLoadError && (
+            <Empty className="min-h-52 border-0">
+              <EmptyHeader>
+                <EmptyMedia variant="icon"><Clock3Icon /></EmptyMedia>
+                <EmptyTitle>{failedOnly ? "No failed dictations" : "Recent activity will appear here"}</EmptyTitle>
+                {failedOnly ? (
+                  <Button variant="link" onClick={() => setFailedOnly(false)}>Show all dictations</Button>
+                ) : (
                   <EmptyDescription>
-                    Start dictation once and Vaak will keep a local-first trail
-                    of recent insertions, skips, and failures.
+                    Place your cursor in a text field, hold your shortcut and speak. Release to insert the text.
                   </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            </Card>
+                )}
+              </EmptyHeader>
+            </Empty>
           )}
-
-          <div className="flex flex-col gap-1 border-t border-border/70 px-1 pt-3 text-xs font-medium text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-            <span>
-              Showing {visibleActivities.length} of {activities.length} captures on this device
-            </span>
-            <span>
-              {activities[0]
-                ? `Latest ${formatRelativeTime(activities[0].capturedAt)}`
-                : "Waiting for the first capture"}
-            </span>
-          </div>
-          </div>
+          {failedOnly && visibleActivities.length === 0 && hasMoreActivities && (
+            <p role="status" className="pt-4 text-center text-sm text-muted-foreground">No failures in the loaded history.</p>
+          )}
+          {hasMoreActivities && (
+            <div ref={loadMoreRef} className="flex justify-center py-2">
+              <Button variant="ghost" size="sm" disabled={isLoadingMore} onClick={() => setIsLoadingMore(true)}>
+                {isLoadingMore ? "Loading…" : "Load more"}
+              </Button>
+            </div>
+          )}
         </section>
       </main>
     </div>
@@ -679,16 +677,9 @@ function ActivityFeedItem({
   };
 
   return (
-    <article
-      className={cn(
-        "group/activity relative flex flex-col gap-2 border-l-2 border-l-transparent border-b border-border/65 bg-card px-3.5 py-2 transition-colors last:border-b-0 hover:bg-muted/20 sm:px-4",
-        activity.status === "failed" && "border-l-destructive/70 bg-destructive/[0.025]",
-        activity.status === "skipped" && "border-l-warning/65 bg-warning/[0.012]",
-        activity.isLatest && "bg-background/70",
-      )}
-    >
+    <article className="border-b py-4 last:border-none">
       <div className="flex min-w-0 items-start gap-3">
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border/75 bg-muted/35 text-muted-foreground">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground">
           {activity.iconMark ? (
             <span className="text-[0.68rem] font-semibold uppercase tracking-[0.08em] text-foreground/75">
               {activity.iconMark}
@@ -699,9 +690,9 @@ function ActivityFeedItem({
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <div className="flex flex-col gap-1.5 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start lg:gap-4">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
             <div className="min-w-0 flex-1">
-              <div className="text-[0.98rem] font-semibold leading-tight text-foreground">
+              <div className="truncate text-[14px] font-semibold text-foreground">
                 {activity.appName}
               </div>
             </div>
@@ -710,7 +701,7 @@ function ActivityFeedItem({
               {activity.status === "inserted" ? null : (
                 <StatusBadge
                   tone={statusMeta[activity.status].tone}
-                  className="px-2.5 normal-case tracking-normal"
+                  className="px-2.5 text-xs normal-case tracking-normal"
                 >
                   <ActivityStatusIcon data-icon="inline-start" />
                   {insertionFailed
@@ -730,13 +721,13 @@ function ActivityFeedItem({
                 <p
                   data-testid={`activity-transcript-${activity.recordId}`}
                   className={cn(
-                    "max-w-full whitespace-pre-wrap break-words text-[0.92rem] leading-5 text-foreground/72 [overflow-wrap:anywhere]",
+                    "max-w-full whitespace-pre-wrap break-words text-[14px] leading-[1.55] text-foreground/90 [overflow-wrap:anywhere]",
                     canExpandTranscript &&
                       !isTranscriptExpanded &&
                       "line-clamp-3",
                   )}
                 >
-                  {activity.transcriptPreview || "(empty transcript)"}
+                  {activity.transcriptPreview || "No transcript available"}
                 </p>
                 {canExpandTranscript ? (
                   <Button
@@ -761,7 +752,7 @@ function ActivityFeedItem({
                   data-testid={`activity-metadata-${activity.recordId}`}
                   className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5"
                 >
-                  <span className="min-w-0 truncate rounded-md border border-border/55 bg-muted/30 px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
+                  <span className="min-w-0 max-w-full truncate text-[12px] text-muted-foreground">
                     {activity.providerLabel}
                   </span>
                   {activity.audio ? (
@@ -786,8 +777,7 @@ function ActivityFeedItem({
                       ) : (
                         <PlayIcon data-icon="inline-start" />
                       )}
-                      {isOriginalAudioOpen ? "Pause" : "Play"}{" "}
-                      {Math.max(1, Math.round(activity.audio.byteLength / 1024))} KB
+                      {isOriginalAudioOpen ? "Pause" : "Play"}
                     </Button>
                   ) : null}
                   {processedAudio ? (
@@ -859,7 +849,7 @@ function ActivityFeedItem({
                   className={cn(
                     "shrink-0 rounded-md px-2",
                     !insertionFailed &&
-                      "text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/activity:opacity-100",
+                      "text-muted-foreground hover:text-foreground",
                   )}
                   onClick={() => void handleCopyTranscript()}
                   aria-label={`Copy transcript for ${activity.appName}`}
@@ -890,24 +880,6 @@ function ActivityFeedItem({
       </div>
     </article>
   );
-}
-
-function buildActivityOverview(activities: HomeActivity[]) {
-  const insertedCount = activities.filter(
-    (activity) => activity.status === "inserted",
-  ).length;
-  const skippedCount = activities.filter(
-    (activity) => activity.status === "skipped",
-  ).length;
-  const failedCount = activities.filter(
-    (activity) => activity.status === "failed",
-  ).length;
-
-  return {
-    insertedCount,
-    skippedCount,
-    failedCount,
-  };
 }
 
 function mergeRecentRecords(
@@ -971,7 +943,6 @@ function hasRecordSetChanged(
 
 function mapRecordToActivity(
   record: DictationRecord,
-  index: number,
 ): HomeActivity {
   const appName = deriveAppName(record);
 
@@ -994,7 +965,6 @@ function mapRecordToActivity(
       (record.insertion.status === "failed" ? record.transcript.rawText.trim() : ""),
     providerLabel: formatProviderLabel(record),
     capturedAt: record.capturedAt,
-    isLatest: index === 0,
     audio: record.audio,
     processedAudio: record.processedAudio,
     processingSummary: formatProcessingSummary(record),
@@ -1213,7 +1183,7 @@ function formatProviderLabel(record: DictationRecord) {
   const providerName = providerDisplayName[record.provider.providerId];
   const label = providerName || capitalize(record.provider.providerId);
 
-  if (!record.provider.modelId) {
+  if (record.provider.providerId === "vaak" || !record.provider.modelId) {
     return label;
   }
 
@@ -1250,6 +1220,7 @@ function formatProcessingSummary(record: DictationRecord) {
 }
 
 const providerDisplayName: Record<string, string> = {
+  vaak: "Managed Vaak",
   openai: "OpenAI",
   assemblyai: "AssemblyAI",
   deepgram: "Deepgram",

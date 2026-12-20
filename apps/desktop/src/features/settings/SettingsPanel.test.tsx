@@ -7,6 +7,9 @@ import { renderApp } from "@/test/render";
 
 import { SettingsPanel } from "./SettingsPanel";
 
+const openAccount = vi.hoisted(() => vi.fn());
+vi.mock("@/features/account/openAccount", () => ({ useOpenAccount: () => openAccount }));
+
 const providerApi = vi.hoisted(() => ({
   getProviderStatus: vi.fn(),
   getProviderConfig: vi.fn(),
@@ -190,6 +193,23 @@ describe("SettingsPanel provider setup", () => {
     HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
   });
 
+  it("links to the account and keeps the saved managed provider distinct from a setup draft", async () => {
+    const user = userEvent.setup();
+    providerApi.getSelectedSpeechProvider.mockResolvedValue("vaak");
+    renderApp(<SettingsPanel />);
+
+    expect(await screen.findByText("Current provider. View your balance and usage.")).toBeInTheDocument();
+    expect(providerApi.getTranscriptionPromptSupport).not.toHaveBeenCalled();
+    expect(screen.queryByText("Recent usage")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "OpenAI" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Manage account" }));
+    expect(openAccount).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole("button", { name: "OpenAI" }));
+    expect(screen.getByRole("heading", { name: "OpenAI" })).toBeInTheDocument();
+    expect(screen.queryByText("Default provider: OpenAI")).not.toBeInTheDocument();
+    expect(providerApi.saveSpeechProviderSetup).not.toHaveBeenCalled();
+  });
+
   it("loads the active Azure provider without showing the OpenAI form", async () => {
     renderApp(<SettingsPanel />);
 
@@ -319,7 +339,7 @@ describe("SettingsPanel provider setup", () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.queryByText("Change the hold-to-talk shortcut used by the voice capsule."),
+      screen.queryByText("Hold these keys while you speak, then release to insert text."),
     ).not.toBeInTheDocument();
   });
 
@@ -336,14 +356,11 @@ describe("SettingsPanel provider setup", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("keeps optional telemetry controls inside the system setting card", async () => {
+  it("groups optional telemetry controls under Privacy", async () => {
     const user = userEvent.setup();
     renderApp(<SettingsPanel activeSection="system" />);
 
-    const systemCard = (await screen.findByText("System setting")).closest(
-      '[data-slot="card"]',
-    ) as HTMLElement | null;
-    expect(systemCard).not.toBeNull();
+    const systemCard = await screen.findByRole("region", { name: "Privacy" });
     expect(within(systemCard!).getByText("Usage analytics")).toBeInTheDocument();
 
     const toggle = within(systemCard!).getByRole("switch", {
@@ -381,23 +398,20 @@ describe("SettingsPanel provider setup", () => {
         setting_id: "error_diagnostics",
       },
     );
-    expect(screen.getAllByText("System setting")).toHaveLength(1);
+    expect(screen.getAllByRole("region", { name: "Privacy" })).toHaveLength(1);
   });
 
   it("lets users control whether Vaak starts on startup", async () => {
     const user = userEvent.setup();
     renderApp(<SettingsPanel activeSection="system" />);
 
-    const systemCard = (await screen.findByText("System setting")).closest(
-      '[data-slot="card"]',
-    ) as HTMLElement | null;
-    expect(systemCard).not.toBeNull();
+    const systemCard = await screen.findByRole("region", { name: "Startup and history" });
     expect(
-      within(systemCard!).getByText("Control how Vaak integrates with your desktop session."),
+      within(systemCard).getByText("Launch at startup"),
     ).toBeInTheDocument();
 
     const toggle = within(systemCard!).getByRole("switch", {
-      name: "Start Vaak on startup",
+      name: "Launch at startup",
     });
     expect(toggle).toBeChecked();
 
@@ -428,14 +442,11 @@ describe("SettingsPanel provider setup", () => {
     const user = userEvent.setup();
     renderApp(<SettingsPanel activeSection="system" />);
 
-    const systemCard = (await screen.findByText("System setting")).closest(
-      '[data-slot="card"]',
-    ) as HTMLElement | null;
-    expect(systemCard).not.toBeNull();
+    const systemCard = await screen.findByRole("region", { name: "Startup and history" });
 
     await user.click(
       within(systemCard!).getByRole("switch", {
-        name: "Start Vaak on startup",
+        name: "Launch at startup",
       }),
     );
 
@@ -461,14 +472,11 @@ describe("SettingsPanel provider setup", () => {
     const user = userEvent.setup();
     renderApp(<SettingsPanel activeSection="system" />);
 
-    const systemCard = (await screen.findByText("System setting")).closest(
-      '[data-slot="card"]',
-    ) as HTMLElement | null;
-    expect(systemCard).not.toBeNull();
+    const systemCard = await screen.findByRole("region", { name: "Startup and history" });
     expect(within(systemCard!).getByText("Skipped transcripts")).toBeInTheDocument();
 
     const toggle = within(systemCard!).getByRole("switch", {
-      name: "Show skipped transcripts in Voice Activity",
+      name: "Show skipped transcripts in recent dictations",
     });
     expect(toggle).not.toBeChecked();
 
@@ -496,15 +504,11 @@ describe("SettingsPanel provider setup", () => {
     renderApp(<SettingsPanel activeSection="keyboard-shortcut" />);
 
     const shortcutCard = (
-      await screen.findByRole("heading", { name: "Shortcut" })
+      await screen.findByRole("heading", { name: "Hold to talk" })
     ).closest('[data-slot="card"]') as HTMLElement | null;
     expect(shortcutCard).not.toBeNull();
-    expect(within(shortcutCard!).getByText("Shortcut")).toBeInTheDocument();
-    expect(
-      within(shortcutCard!).getByText(
-        "Choose the key combination used for hold-to-talk.",
-      ),
-    ).toBeInTheDocument();
+    expect(within(shortcutCard!).getByText("Ctrl")).toBeInTheDocument();
+    expect(within(shortcutCard!).getByText("Win")).toBeInTheDocument();
     expect(within(shortcutCard!).queryByText("Behavior")).not.toBeInTheDocument();
     expect(
       within(shortcutCard!).queryByText("Shortcut mode"),

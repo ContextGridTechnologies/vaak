@@ -713,11 +713,19 @@ pub async fn test_speech_provider(
     ensure_provider_ready(status)
 }
 
+pub struct StartupReady(pub tokio::sync::watch::Receiver<bool>);
+
 #[tauri::command]
-pub fn get_onboarding_state(
-    settings: State<'_, LocalSettingsStore>,
+pub async fn get_onboarding_state(
+    app: AppHandle,
+    startup: State<'_, StartupReady>,
 ) -> Result<OnboardingState, ProviderError> {
-    settings.onboarding_state()
+    let mut ready = startup.0.clone();
+    ready
+        .wait_for(|initialized| *initialized)
+        .await
+        .map_err(|_| ProviderFailure::SettingsStore("Startup was interrupted".to_string()))?;
+    app.state::<LocalSettingsStore>().onboarding_state()
 }
 
 #[tauri::command]

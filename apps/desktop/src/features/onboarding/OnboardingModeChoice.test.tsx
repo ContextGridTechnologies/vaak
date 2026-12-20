@@ -18,6 +18,9 @@ describe("OnboardingModeChoice", () => {
     const choose = vi.fn();
     renderApp(<OnboardingModeChoice error={null} savingMode={null} onSelectMode={choose} />);
     expect(capability).not.toHaveBeenCalled();
+    expect(screen.getByText("Sign in with Google")).toBeVisible();
+    expect(screen.getByText("Uses prepaid Vaak credits")).toBeVisible();
+    expect(screen.queryByText(/coming soon|when managed plans/i)).not.toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button",{name:/Continue with Managed Vaak/}));
     await waitFor(() => expect(choose).toHaveBeenCalledWith("managed"));
     expect(capability).toHaveBeenCalledTimes(1);
@@ -31,6 +34,18 @@ describe("OnboardingModeChoice", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: /Continue with Managed Vaak/ }));
     await waitFor(() => expect(choose).toHaveBeenCalledWith("managed"));
   });
+  it("keeps provider setup available when the managed check fails", async () => {
+    environment.cloudBaseUrl = "https://api.vaak.dev";
+    capability.mockRejectedValue(new Error("offline"));
+    const choose = vi.fn();
+    renderApp(<OnboardingModeChoice error={null} savingMode={null} onSelectMode={choose} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Continue with Managed Vaak" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/unable to reach/i);
+    await user.click(screen.getByRole("button", { name: "Continue locally" }));
+    expect(choose).toHaveBeenCalledWith("local");
+  });
+
   it("uses the compact onboarding shell spacing", () => {
     renderApp(
       <OnboardingModeChoice
@@ -41,10 +56,10 @@ describe("OnboardingModeChoice", () => {
     );
 
     expect(screen.getByTestId("app-screen-content")).toHaveClass(
-      "max-w-[64rem]",
-      "gap-6",
-      "px-4",
-      "py-10",
+      "max-w-[56rem]",
+      "gap-5",
+      "px-6",
+      "py-6",
     );
   });
 
@@ -64,7 +79,7 @@ describe("OnboardingModeChoice", () => {
       "w-full",
       "max-w-[56rem]",
       "justify-center",
-      "grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),23.75rem))]",
+      "grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))]",
     );
     expect(grid).not.toHaveClass("md:grid-cols-3");
     expect(grid).not.toHaveClass("md:grid-cols-2");
@@ -80,7 +95,7 @@ describe("OnboardingModeChoice", () => {
       />,
     );
 
-    expect(screen.getByText("VAAK SETUP")).toBeInTheDocument();
+    expect(screen.getByText("Vaak")).toBeVisible();
     expect(screen.getByText("Step 1 of 5")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Choose how to use Vaak" }),

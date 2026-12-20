@@ -110,6 +110,20 @@ describe("OnboardingGate", () => {
     globalThis.fetch = originalFetch;
   });
 
+  it("waits for native startup before offering setup without showing an error", async () => {
+    const tauri = createTauriCommandHarness();
+    let ready!: () => void;
+    tauri.resolveCommand("get_onboarding_state", new Promise(resolve => {
+      ready = () => resolve({ completed: false, currentStep: "modeChoice", selectedMode: null });
+    }));
+    renderApp(<OnboardingGate><div>Voice app shell</div></OnboardingGate>);
+    expect(screen.getByRole("status")).toHaveTextContent("Opening Vaak");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText("Voice app shell")).not.toBeInTheDocument();
+    ready();
+    expect(await screen.findByRole("heading", { name: "Choose how to use Vaak" })).toBeVisible();
+  });
+
   it("shows the first-run mode choice before the app shell when onboarding starts", async () => {
     const tauri = createTauriCommandHarness();
     tauri.resolveCommand("get_onboarding_state", {
@@ -128,16 +142,16 @@ describe("OnboardingGate", () => {
       await screen.findByRole("heading", { name: "Choose how to use Vaak" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Local setup")).toBeInTheDocument();
-    expect(screen.getByText("No account required")).toBeInTheDocument();
+    expect(screen.getByText("No Vaak account required")).toBeInTheDocument();
     expect(screen.getByText("Bring your own provider key")).toBeInTheDocument();
     expect(screen.getByText("Settings stay on this device")).toBeInTheDocument();
     expect(screen.getByText("Managed Vaak")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Use Vaak without provider setup when managed plans are available.",
+        "Managed Vaak is unavailable in this build.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getAllByText("Coming soon")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Unavailable" })).toBeDisabled();
     expect(screen.queryByText("Coming later")).not.toBeInTheDocument();
     expect(screen.queryByText("Available now")).not.toBeInTheDocument();
     expect(screen.queryByText("Optional account path")).not.toBeInTheDocument();
@@ -180,7 +194,7 @@ describe("OnboardingGate", () => {
 
     expect(
       await screen.findByRole("heading", {
-        name: "Check microphone readiness",
+        name: "Choose your microphone",
       }),
     ).toBeInTheDocument();
     expect(analyticsState.analytics.capture).toHaveBeenCalledWith(
@@ -200,7 +214,7 @@ describe("OnboardingGate", () => {
       expect(screen.getByText("Microphone ready")).toBeInTheDocument();
       expect(
         screen.getByText(
-          "Vaak verified the selected input and can continue to provider setup.",
+          "Next, connect your speech provider.",
         ),
       ).toBeInTheDocument();
       expect(screen.getByRole("combobox")).toBeInTheDocument();
@@ -308,7 +322,7 @@ describe("OnboardingGate", () => {
       step: "analyticsConsent",
     });
     expect(
-      await screen.findByRole("heading", { name: "Optional usage analytics" }),
+      await screen.findByRole("heading", { name: "You’re ready to dictate" }),
     ).toBeInTheDocument();
     expect(screen.queryByText("Voice app shell")).not.toBeInTheDocument();
   });
@@ -334,17 +348,17 @@ describe("OnboardingGate", () => {
     );
 
     expect(
-      await screen.findByRole("heading", { name: "Optional usage analytics" }),
+      await screen.findByRole("heading", { name: "You’re ready to dictate" }),
     ).toBeInTheDocument();
     expect(screen.getByTestId("analytics-consent-card")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Allow Vaak to send anonymous product-usage events when you use the app?",
+        "Share usage analytics with Vaak?",
       ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "This helps us understand feature usage and reliability.",
+        "Shared events exclude audio, transcripts and API keys.",
       ),
     ).toBeInTheDocument();
     expect(
@@ -358,9 +372,11 @@ describe("OnboardingGate", () => {
     expect(screen.queryByTestId("onboarding-split-layout")).not.toBeInTheDocument();
     expect(screen.queryByText("How consent works")).not.toBeInTheDocument();
 
-    await user.click(
-      screen.getByRole("button", { name: "Enable analytics" }),
-    );
+    const sharing = screen.getByRole("switch", { name: "Share usage analytics with Vaak?" });
+    expect(sharing).not.toBeChecked();
+    await user.click(sharing);
+    expect(analyticsState.analytics.setUsageAnalyticsEnabled).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Finish setup" }));
 
     expect(analyticsState.analytics.setUsageAnalyticsEnabled).toHaveBeenCalledWith(
       true,
@@ -372,6 +388,24 @@ describe("OnboardingGate", () => {
       { mode: "local" },
     );
     expect(await screen.findByText("Voice app shell")).toBeInTheDocument();
+  });
+
+  it("keeps consent pending until setup saves and lets the user retry", async () => {
+    const tauri = createTauriCommandHarness();
+    tauri.resolveCommand("get_onboarding_state", {
+      completed: false, currentStep: "analyticsConsent", selectedMode: "managed",
+    });
+    tauri.resolveCommand("get_hotkey_bindings", { dictation: "Ctrl+Shift" });
+    tauri.rejectCommand("complete_onboarding", new Error("Unable to finish setup."));
+    renderApp(<OnboardingGate><div>Voice app shell</div></OnboardingGate>);
+    const user = userEvent.setup();
+    expect(await screen.findByText("Shift")).toBeVisible();
+    await user.click(screen.getByRole("switch"));
+    await user.click(screen.getByRole("button", { name: "Finish setup" }));
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(analyticsState.analytics.setUsageAnalyticsEnabled).not.toHaveBeenCalled();
+    expect(screen.getByRole("switch")).toBeChecked();
+    expect(screen.getByRole("button", { name: "Finish setup" })).toBeEnabled();
   });
 
   it("can finish setup without enabling usage analytics", async () => {
@@ -395,10 +429,10 @@ describe("OnboardingGate", () => {
     );
 
     expect(
-      await screen.findByRole("heading", { name: "Optional usage analytics" }),
+      await screen.findByRole("heading", { name: "You’re ready to dictate" }),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Not now" }));
+    await user.click(screen.getByRole("button", { name: "Finish setup" }));
 
     expect(analyticsState.analytics.setUsageAnalyticsEnabled).toHaveBeenCalledWith(
       false,
@@ -464,7 +498,7 @@ describe("OnboardingGate", () => {
 
     expect(
       await screen.findByRole("heading", {
-        name: "Check microphone readiness",
+        name: "Choose your microphone",
       }),
     ).toBeInTheDocument();
     expect(screen.queryByText("Voice app shell")).not.toBeInTheDocument();
@@ -516,7 +550,7 @@ describe("OnboardingGate", () => {
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expectTauriCommand(tauri, "save_onboarding_step", { step: "hotkeyReadiness" });
     await user.click(await screen.findByRole("button", { name: "Back" }));
-    expect(await screen.findByRole("heading", { name: "Check microphone readiness" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Choose your microphone" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Back" }));
     expectTauriCommand(tauri, "save_onboarding_step", { step: "providerSetup" });
     expect(await screen.findByRole("button", { name: "Next" })).toBeInTheDocument();
@@ -549,7 +583,7 @@ describe("OnboardingGate", () => {
       }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Vaak sends audio only to the provider you choose."),
+      screen.getByText("Saving your key sends a short test clip to your chosen provider."),
     ).toBeInTheDocument();
     expect(screen.getByText("Provider keys stay on this device.")).toBeInTheDocument();
     expect(screen.queryByText("Voice app shell")).not.toBeInTheDocument();
@@ -589,7 +623,7 @@ describe("OnboardingGate", () => {
     });
     expect(
       await screen.findByRole("heading", {
-        name: "Check microphone readiness",
+        name: "Choose your microphone",
       }),
     ).toBeInTheDocument();
   });

@@ -34,27 +34,29 @@ describe("globals.css", () => {
   });
 
   it("uses a clean white desktop palette with a branded content surface", () => {
-    expect(globalsCss).toContain("--background: #F8FAFC;");
+    expect(globalsCss).toContain("--background: #FFFFFF;");
     expect(globalsCss).toContain("--card: #FFFFFF;");
     expect(globalsCss).toContain("--muted: oklch(0.945 0.005 250);");
-    expect(globalsCss).toContain("--border: oklch(0.875 0.008 250);");
-    expect(globalsCss).toContain("--sidebar: #F8FAFC;");
+    expect(globalsCss).toContain("--border: #E4E6EB;");
+    expect(globalsCss).toContain("--sidebar: #F6F7F9;");
     expect(readCssBlock(".vaak-content-surface")).toContain(
       "background: var(--background);",
     );
   });
 
-  it("preserves the primary brand color in dark mode", () => {
-    expect(readToken(":root", "--primary")).toBe("#DD6040");
-    expect(readToken(".dark", "--primary")).toBe("#DD6040");
+  it("uses coral accents with contrasting foregrounds for each theme", () => {
+    expect(readToken(":root", "--primary")).toBe("#B94328");
+    expect(readToken(":root", "--primary-foreground")).toBe("#FFFFFF");
+    expect(readToken(".dark", "--primary")).toBe("#FF977D");
+    expect(readToken(".dark", "--primary-foreground")).toBe("#29120C");
   });
 
   it("defines a dark neutral shell that follows the dark background token", () => {
     const darkSurface = readCssBlock(".dark .vaak-content-surface");
 
-    expect(globalsCss).toContain("--background: #0F141B;");
-    expect(globalsCss).toContain("--card: #111820;");
-    expect(globalsCss).toContain("--sidebar: #0F141B;");
+    expect(globalsCss).toContain("--background: #14171C;");
+    expect(globalsCss).toContain("--card: #191D23;");
+    expect(globalsCss).toContain("--sidebar: #101318;");
     expect(darkSurface).toContain("background: var(--background);");
     expect(darkSurface).not.toContain("#ffffff");
     expect(darkSurface).not.toContain("#f8fafc");

@@ -50,7 +50,7 @@ describe("AppLayout", () => {
       "cursor-pointer",
     );
     expect(
-      within(screen.getByTestId("app-sidebar-primary")).getByRole("button", {
+      within(screen.getByLabelText("App options")).getByRole("button", {
         name: "Settings",
       }),
     ).toBeInTheDocument();
@@ -61,7 +61,7 @@ describe("AppLayout", () => {
       "cursor-pointer",
     );
     expect(screen.queryByTestId("app-sidebar-utility")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Account/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Voice" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByText("Home content")).toBeInTheDocument();
   });
 
@@ -134,10 +134,10 @@ describe("AppLayout", () => {
     expect(sidebarMenu.getByRole("button", { name: "Microphone" })).toBeInTheDocument();
     expect(sidebarMenu.queryByRole("button", { name: "Diagnostics" })).not.toBeInTheDocument();
     expect(screen.getByTestId("app-shell")).toHaveStyle({
-      "--sidebar-width": "14.5rem",
+      "--sidebar-width": "14rem",
     });
-    expect(screen.getByTestId("app-sidebar-brand-mark")).toHaveClass("size-7");
-    expect(screen.getByRole("button", { name: "Back to Voice" })).toBeInTheDocument();
+    expect(screen.getByTestId("app-sidebar-brand-mark")).toHaveClass("size-8");
+    expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
   });
 
   it("returns to the previous top-level section from settings mode", async () => {
@@ -151,7 +151,7 @@ describe("AppLayout", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Analytics" }));
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    fireEvent.click(screen.getByRole("button", { name: "Back to Voice" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
 
     expect(screen.getByText("Analytics content")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Analytics" })).toHaveAttribute(
@@ -195,7 +195,7 @@ describe("AppLayout", () => {
       "icon",
     );
     expect(screen.getByTestId("app-shell")).toHaveStyle({
-      "--sidebar-width": "11.75rem",
+      "--sidebar-width": "14rem",
     });
     expect(within(screen.getByTestId("app-sidebar")).getByText("Vaak")).toBeInTheDocument();
     expect(screen.getByTestId("app-sidebar-brand-mark")).toHaveAttribute(
@@ -205,8 +205,8 @@ describe("AppLayout", () => {
     expect(screen.queryByText("Workspace")).not.toBeInTheDocument();
     expect(screen.queryByTestId("app-sidebar-utility")).not.toBeInTheDocument();
     expect(screen.queryByText("User")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Voice" })).toHaveClass("h-8");
-    expect(screen.getByRole("button", { name: "Settings" })).toHaveClass("h-8");
+    expect(screen.getByRole("button", { name: "Voice" })).toHaveClass("h-10");
+    expect(screen.getByRole("button", { name: "Settings" })).toHaveClass("h-10");
     expect(screen.getByTestId("app-sidebar-nav-icon-home")).toHaveClass(
       "lucide-audio-lines",
     );
@@ -216,12 +216,7 @@ describe("AppLayout", () => {
     expect(screen.getByTestId("app-sidebar-nav-icon-info")).toHaveClass(
       "lucide-info",
     );
-    expect(screen.getByTestId("app-sidebar-dock-toggle")).toHaveClass(
-      "right-0",
-      "translate-x-1/2",
-      "size-7",
-      "bottom-3",
-    );
+    expect(screen.getByTestId("app-sidebar-dock-toggle")).toHaveAttribute("aria-expanded", "true");
   });
 
   it("uses an independent main scroll region so the sidebar stays static", () => {

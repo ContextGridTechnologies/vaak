@@ -1,4 +1,5 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderApp } from "@/test/render";
@@ -89,13 +90,13 @@ describe("AnalyticsPanel", () => {
     renderApp(<AnalyticsPanel />);
 
     await waitFor(() =>
-      expect(screen.getByText("Time saved")).toBeInTheDocument(),
+      expect(screen.getByText("Est. time saved")).toBeInTheDocument(),
     );
     expect(screen.getByText("Words dictated")).toBeInTheDocument();
     expect(screen.getByText("Dictations")).toBeInTheDocument();
     expect(screen.getByText("Active days")).toBeInTheDocument();
     expect(
-      screen.getByRole("img", { name: /^Productivity this week:/ }),
+      screen.getByRole("img", { name: /^Words dictated:.*Fri 11/ }),
     ).toBeInTheDocument();
     expect(screen.getByText("Most used apps")).toBeInTheDocument();
     expect(screen.getByText("VS Code")).toBeInTheDocument();
@@ -122,12 +123,12 @@ describe("AnalyticsPanel", () => {
     renderApp(<AnalyticsPanel />);
 
     await waitFor(() => expect(screen.getByText("VS Code")).toBeInTheDocument());
-    expect(
-      screen.getByRole("img", { name: /^Seven-day trend:.*Fri 0 minutes/ }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("img", { name: /^Productivity this week:.*Fri 0 minutes/ }),
-    ).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("radio", { name: /Dictations/ }));
+    expect(screen.getByRole("img", { name: /^Dictations:.*Fri 1/ })).toBeInTheDocument();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("img", { name: /^Est. time saved:.*Fri 1 sec/ })).toBeInTheDocument();
+    expect(screen.getByText(/40 words per minute/)).toBeInTheDocument();
     expect(
       screen.getByRole("img", {
         name: "App usage: VS Code 100%, 1 dictation.",
@@ -136,7 +137,7 @@ describe("AnalyticsPanel", () => {
   });
 
   it("reuses the loaded analytics snapshot across remounts", async () => {
-    getAllRecentDictationRecords.mockResolvedValue([
+    const records = [
       createRecord({
         recordId: "record-1",
         status: "inserted",
@@ -147,7 +148,9 @@ describe("AnalyticsPanel", () => {
         endedAt: "2026-06-12T09:00:02.000Z",
         windowTitle: "Visual Studio Code",
       }),
-    ]);
+    ];
+    getAllRecentDictationRecords.mockResolvedValue(records);
+    getRecentDictationRecords.mockResolvedValue(records);
 
     const { unmount } = renderApp(<AnalyticsPanel />);
 
@@ -159,6 +162,27 @@ describe("AnalyticsPanel", () => {
 
     expect(await screen.findByText("1 of 7")).toBeInTheDocument();
     expect(getAllRecentDictationRecords).toHaveBeenCalledTimes(1);
+  });
+
+  it("updates on focus after a new dictation and after midnight", async () => {
+    const first = createRecord({
+      recordId: "first", status: "inserted", providerId: "vaak", modelId: "",
+      capturedAt: "2026-06-06T09:00:00Z", startedAt: "2026-06-06T09:00:00Z",
+      endedAt: "2026-06-06T09:00:01Z", windowTitle: "Notepad",
+    });
+    getAllRecentDictationRecords.mockResolvedValue([first]);
+    renderApp(<AnalyticsPanel />);
+    expect(await screen.findByText("1 of 7")).toBeInTheDocument();
+
+    const latest = { ...first, recordId: "second", capturedAt: "2026-06-12T09:00:00Z" };
+    getRecentDictationRecords.mockResolvedValue([latest]);
+    getAllRecentDictationRecords.mockResolvedValue([latest, first]);
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    expect(await screen.findByText("2 of 7")).toBeInTheDocument();
+
+    vi.spyOn(Date, "now").mockReturnValue(new Date("2026-06-13T12:00:00Z").getTime());
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    expect(await screen.findByText("1 of 7")).toBeInTheDocument();
   });
 
   it("shows a desktop-runtime error outside Tauri", async () => {
@@ -231,6 +255,51 @@ describe("AnalyticsPanel", () => {
     await waitFor(() => expect(screen.getByText("7 of 7")).toBeInTheDocument());
     expect(screen.queryByText("8 of 7")).not.toBeInTheDocument();
     expect(screen.queryByText("Legacy Editor")).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("radio", { name: "30 days" }));
+    expect(screen.getByText("8 of 30")).toBeInTheDocument();
+    expect(screen.getByText("Other")).toBeInTheDocument();
+    expect(screen.queryByText("Legacy Editor")).not.toBeInTheDocument();
+    expect(getAllRecentDictationRecords).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers a longer range for quiet weeks without showing misleading totals", async () => {
+    getAllRecentDictationRecords.mockResolvedValue([
+      createRecord({
+        recordId: "old", status: "inserted", providerId: "vaak", modelId: "",
+        capturedAt: "2026-06-03T09:00:00Z", startedAt: "2026-06-03T09:00:00Z",
+        endedAt: "2026-06-03T09:00:01Z", windowTitle: "Private meeting",
+      }),
+    ]);
+    renderApp(<AnalyticsPanel />);
+    expect(await screen.findByText("No completed dictations in the last 7 days")).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("radio", { name: "30 days" }));
+    expect(screen.getByText("1 of 30")).toBeInTheDocument();
+    expect(screen.queryByText("Private meeting")).not.toBeInTheDocument();
+  });
+
+  it("measures median stop-to-insert only for timed insertions on this device", () => {
+    const record = createRecord({
+      recordId: "base", status: "inserted", providerId: "vaak", modelId: "",
+      capturedAt: "2026-06-12T09:00:00Z", startedAt: "2026-06-12T09:00:00Z",
+      endedAt: "2026-06-12T09:00:01Z", windowTitle: "Notepad",
+    });
+    const timed = (ms: number) => ({
+      ...record,
+      timeline: {
+        recordingStoppedAt: record.endedAt,
+        insertionCompletedAt: new Date(Date.parse(record.endedAt!) + ms).toISOString(),
+        providerRequests: [],
+      },
+    });
+    const summary = buildAnalyticsSummary([
+      record, timed(500), timed(1500), timed(-100),
+      { ...timed(9000), insertion: { ...record.insertion, status: "recovered" } },
+      { ...timed(9000), mode: "command" },
+      { ...timed(9000), capturedAt: "2030-12-01T00:00:00Z" },
+    ]);
+    expect(summary.medianInsertionMs).toBe(1000);
+    expect(summary.dictations).toBe(5);
+    expect(buildAnalyticsSummary([record]).medianInsertionMs).toBeNull();
   });
 
   it("calculates time saved against the full speak-to-insert duration", () => {

@@ -122,14 +122,12 @@ export function VoiceCapsuleSettingsCard() {
   }
 
   return (
-    <Card size="sm" className="rounded-lg bg-transparent py-0 shadow-none ring-0">
+    <Card className="overflow-visible rounded-none bg-transparent py-0 shadow-none ring-0">
       <CardContent className="px-0">
-        <FieldGroup className="gap-0">
-          <Separator className="mb-6 bg-border/70" />
-
+        <FieldGroup className="gap-6">
           <section
             aria-labelledby="voice-capsule-visibility-heading"
-            className="flex flex-col gap-4"
+            className="flex flex-col gap-2"
           >
             <div>
               <h3
@@ -138,24 +136,18 @@ export function VoiceCapsuleSettingsCard() {
               >
                 Visibility
               </h3>
-              <p className="text-sm text-muted-foreground">
-                Manage whether the floating dictation control is shown.
-              </p>
             </div>
 
-            <div className="flex flex-col gap-3 rounded-md border border-border/70 bg-background/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-foreground">
+                <p className="text-[14px] font-medium">
                   Show voice capsule
                 </p>
-                <p className="text-sm text-muted-foreground">
-                  Keep the floating control available after setup.
+                <p className="text-[13px] text-muted-foreground">
+                  Keep the dictation control visible over other apps.
                 </p>
               </div>
               <div className="flex items-center gap-3 sm:shrink-0">
-                <span className="text-sm font-medium text-foreground">
-                  {enabled ? "Enabled" : "Disabled"}
-                </span>
                 <Switch
                   aria-label="Show voice capsule"
                   checked={enabled}
@@ -168,25 +160,20 @@ export function VoiceCapsuleSettingsCard() {
             </div>
           </section>
 
-          <Separator className="my-6 bg-border/70" />
-
           <section
             aria-labelledby="voice-capsule-controls-heading"
-            className="flex flex-col gap-4"
+            className="flex flex-col gap-2"
           >
             <div>
               <h3
                 id="voice-capsule-controls-heading"
                 className="text-base font-semibold text-foreground"
               >
-                Controls
+                Troubleshooting
               </h3>
-              <p className="text-sm text-muted-foreground">
-                Manage the floating dictation control behavior.
-              </p>
             </div>
 
-            <div className="overflow-hidden rounded-md border border-border/70 bg-background/70">
+            <div className="rounded-xl border border-border bg-card">
               <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 flex-1 gap-3">
                   <RefreshCcwIcon
@@ -194,11 +181,11 @@ export function VoiceCapsuleSettingsCard() {
                     aria-hidden="true"
                   />
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-foreground">
-                      Restart capsule
+                    <p className="text-[14px] font-medium">
+                      Capsule unresponsive?
                     </p>
-                    <p className="text-sm text-muted-foreground">
-                      Restart the floating control.
+                    <p className="text-[13px] text-muted-foreground">
+                      Restarting turns the capsule on again.
                     </p>
                   </div>
                 </div>
@@ -210,7 +197,6 @@ export function VoiceCapsuleSettingsCard() {
                   disabled={!runningInTauri || busyAction !== null}
                   onClick={() => void handleRestart()}
                 >
-                  <RefreshCcwIcon data-icon="inline-start" aria-hidden="true" />
                   {busyAction === "restart" ? "Restarting..." : "Restart capsule"}
                 </Button>
               </div>
@@ -224,11 +210,11 @@ export function VoiceCapsuleSettingsCard() {
                     aria-hidden="true"
                   />
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-foreground">
-                      Reset position
+                    <p className="text-[14px] font-medium">
+                      Capsule off screen?
                     </p>
-                    <p className="text-sm text-muted-foreground">
-                      Return the floating control to its default screen position.
+                    <p className="text-[13px] text-muted-foreground">
+                      Return it to its original position.
                     </p>
                   </div>
                 </div>
@@ -240,7 +226,6 @@ export function VoiceCapsuleSettingsCard() {
                   disabled={!runningInTauri || busyAction !== null}
                   onClick={() => void handleResetPosition()}
                 >
-                  <MapPinIcon data-icon="inline-start" aria-hidden="true" />
                   {busyAction === "reset" ? "Resetting..." : "Reset position"}
                 </Button>
               </div>

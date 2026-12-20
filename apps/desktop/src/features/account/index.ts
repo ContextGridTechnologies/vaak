@@ -1,1 +1,2 @@
-export { AccountPanel } from "./AccountPanel";
+export { AccountPanel, SidebarAccount } from "./AccountPanel";
+export { AccountProvider } from "./AccountProvider";

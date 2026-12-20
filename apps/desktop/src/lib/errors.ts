@@ -5,7 +5,7 @@ export function isManagedSessionError(err: unknown): boolean {
 
 export function normalizeError(err: unknown): string {
   if (isManagedSessionError(err)) {
-    return "Sign in to Managed Vaak again in Settings → Speech provider.";
+    return "Open Account and sign in to Managed Vaak again.";
   }
   if (typeof err === "string") {
     return err;

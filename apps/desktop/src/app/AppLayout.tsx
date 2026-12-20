@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ChevronLeftIcon,
-  ChevronRightIcon,
+  PanelLeftIcon,
 } from "lucide-react";
 
 import {
@@ -21,7 +21,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs } from "@/components/ui/tabs";
-import { cn } from "@/lib/utils";
 import {
   getAppShellPreferences,
   isTauriRuntime,
@@ -30,7 +29,9 @@ import {
   type AppShellPreferences,
 } from "@/lib/tauri";
 import appIconUrl from "../../src-tauri/icons/32x32.png?url";
-import { appSections, type AppSection } from "./navigation";
+import { AccountProvider, SidebarAccount } from "@/features/account";
+import { OpenAccountContext } from "@/features/account/openAccount";
+import { primarySections, utilitySections, type AppSection } from "./navigation";
 import {
   defaultSettingsSection,
   settingsSections,
@@ -142,7 +143,10 @@ export function AppLayout({ notice, children }: AppLayoutProps) {
   }, [appShellPreferences, compactViewport]);
 
   const settingsMode = activeSection === "settings";
-  const displayedSidebarSections = settingsMode ? settingsSections : appSections;
+  const content = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (content.current) content.current.scrollTop = 0;
+  }, [activeSection, settingsActiveSection]);
 
   const activateAppSection = useCallback((section: AppSection) => {
     if (section === "settings") {
@@ -166,161 +170,113 @@ export function AppLayout({ notice, children }: AppLayoutProps) {
     );
   }, [previousSectionBeforeSettings]);
 
+  const openAccount = useCallback(() => setActiveSection("account"), []);
+
   return (
     <Tabs
       value={activeSection}
       onValueChange={handleTabsValueChange}
       className="h-full min-h-full"
     >
-      <SidebarProvider
-        open={sidebarOpen}
-        onOpenChange={handleSidebarOpenChange}
-        data-testid="app-shell"
-        className="vaak-content-surface h-full min-h-full overflow-hidden text-foreground"
-        style={
-          {
-            "--sidebar-width": settingsMode ? "14.5rem" : "11.75rem",
-          } as React.CSSProperties
-        }
-      >
-        <Sidebar
-          data-testid="app-sidebar"
-          data-collapsible="icon"
-          collapsible="icon"
-          className="relative border-r border-sidebar-border/60 [&_[data-sidebar=sidebar]]:bg-sidebar [&_[data-sidebar=sidebar]]:shadow-[inset_-1px_0_0_rgb(15_23_42/0.035)]"
+      <AccountProvider>
+        <SidebarProvider
+          open={sidebarOpen}
+          onOpenChange={handleSidebarOpenChange}
+          data-testid="app-shell"
+          className="vaak-content-surface h-full min-h-full overflow-hidden text-foreground"
+          style={
+            {
+              "--sidebar-width": "14rem",
+              "--sidebar-width-icon": "4rem",
+            } as React.CSSProperties
+          }
         >
-          <SidebarHeader className={cn("px-3", settingsMode ? "py-2.5" : "py-3.5")}>
-            <div className="flex min-w-0 items-center gap-2">
-              <img
-                src={appIconUrl}
-                alt=""
-                aria-hidden="true"
-                data-testid="app-sidebar-brand-mark"
-                className={cn(
-                  "shrink-0 rounded-md border border-sidebar-border bg-background shadow-xs",
-                  settingsMode ? "size-7" : "size-8",
-                )}
-              />
-              <span
-                className={cn(
-                  "truncate font-semibold tracking-tight text-sidebar-foreground group-data-[collapsible=icon]:group-data-[state=collapsed]:hidden",
-                  settingsMode ? "text-base" : "text-[1.3rem]",
-                )}
-              >
-                Vaak
-              </span>
-            </div>
-          </SidebarHeader>
-          <SidebarContent>
-            <SidebarGroup className="px-2 py-1" data-testid="app-sidebar-primary">
-              <SidebarGroupContent>
-                <SidebarMenu
-                  aria-label={settingsMode ? "Settings navigation" : "Primary navigation"}
-                  className="gap-1"
-                >
-                  {displayedSidebarSections.map((section) => {
-                    const Icon = section.icon;
-                    const isActive = settingsMode
-                      ? settingsActiveSection === section.value
-                      : activeSection === section.value;
-
-                    return (
-                      <SidebarMenuItem key={section.value}>
-                        {isActive ? (
-                          <span
-                            aria-hidden="true"
-                            className="absolute top-3 bottom-3 left-1 w-0.5 rounded-full bg-primary"
-                          />
-                        ) : null}
-                        <SidebarMenuButton
-                          type="button"
-                          isActive={isActive}
-                          tooltip={section.label}
-                          aria-label={section.label}
-                          className={cn(
-                            "h-8 rounded-md px-2.5 text-sm text-sidebar-foreground/78 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground data-[active=true]:bg-background data-[active=true]:text-sidebar-foreground data-[active=true]:shadow-xs",
-                            settingsMode
-                              ? "font-normal [&>span:last-child]:overflow-visible [&>span:last-child]:text-clip [&>span:last-child]:whitespace-normal"
-                              : "font-medium",
-                          )}
-                          onClick={() => {
-                            if (settingsMode) {
-                              setSettingsActiveSection(section.value as SettingsSectionId);
-                              return;
-                            }
-
-                            activateAppSection(section.value as AppSection);
-                          }}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="flex size-6 shrink-0 items-center justify-center rounded-md text-sidebar-foreground/62 group-data-[state=collapsed]/sidebar-wrapper:size-4 group-data-[active=true]/menu-button:bg-primary/10 group-data-[active=true]/menu-button:text-primary"
-                          >
-                            <Icon
-                              data-icon="inline-start"
-                              data-testid={
-                                settingsMode
-                                  ? `app-sidebar-settings-icon-${section.value}`
-                                  : `app-sidebar-nav-icon-${section.value}`
-                              }
-                            />
-                          </span>
-                          <span>{section.label}</span>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    );
-                  })}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          </SidebarContent>
-          {settingsMode ? (
-            <SidebarFooter className="mt-auto px-2 py-3">
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    type="button"
-                    tooltip="Back to Voice"
-                    aria-label="Back to Voice"
-                    className="h-8 rounded-md px-2.5 text-sm font-medium text-sidebar-foreground/78 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
-                    onClick={leaveSettings}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="flex size-6 shrink-0 items-center justify-center rounded-md text-sidebar-foreground/62 group-data-[state=collapsed]/sidebar-wrapper:size-4"
-                    >
-                      <ChevronLeftIcon data-icon="inline-start" />
-                    </span>
-                    <span>Back to Voice</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            </SidebarFooter>
-          ) : null}
-          <SidebarDockToggle />
-        </Sidebar>
-        <SidebarInset className="min-w-0 overflow-hidden bg-transparent">
-          <ScrollArea
-            data-testid="app-content-scroll-region"
-            className="flex-1 p-0"
+          <Sidebar
+            data-testid="app-sidebar"
+            data-collapsible="icon"
+            collapsible="icon"
+            className="relative border-sidebar-border"
           >
-            {notice ? (
-              <div
-                data-testid="app-shell-notice"
-                className="mx-auto w-full max-w-[68rem] px-4 pt-4 sm:px-6"
-              >
-                {notice}
+            <SidebarHeader className="flex-row items-center justify-between px-4 py-5 group-data-[state=collapsed]:flex-col group-data-[state=collapsed]:px-0">
+              <div className="flex items-center gap-2.5">
+                <img
+                  src={appIconUrl}
+                  alt=""
+                  data-testid="app-sidebar-brand-mark"
+                  className="size-8 rounded-lg"
+                />
+                <span className="text-xl font-semibold tracking-tight group-data-[state=collapsed]:hidden">
+                  Vaak
+                </span>
               </div>
-            ) : null}
-            <SettingsNavigationProvider
-              activeSection={settingsActiveSection}
-              setActiveSection={setSettingsActiveSection}
+              {!compactViewport && <SidebarDockToggle />}
+            </SidebarHeader>
+            <SidebarContent>
+              <SidebarGroup className="px-3 py-1" data-testid="app-sidebar-primary">
+                <SidebarGroupContent>
+                  {settingsMode && (
+                    <SidebarMenuButton
+                      type="button"
+                      tooltip="Back"
+                      aria-label="Back"
+                      className="mb-4 h-9 text-muted-foreground"
+                      onClick={leaveSettings}
+                    >
+                      <ChevronLeftIcon />
+                      <span className="group-data-[state=collapsed]:hidden">Back</span>
+                    </SidebarMenuButton>
+                  )}
+                  <NavigationItems
+                    label={settingsMode ? "Settings navigation" : "Primary navigation"}
+                    sections={settingsMode ? settingsSections : primarySections}
+                    selected={settingsMode ? settingsActiveSection : activeSection}
+                    onSelect={(section) => {
+                      if (settingsMode) setSettingsActiveSection(section as SettingsSectionId);
+                      else activateAppSection(section as AppSection);
+                    }}
+                  />
+                </SidebarGroupContent>
+              </SidebarGroup>
+            </SidebarContent>
+            <SidebarFooter className="gap-3 px-3 pb-4">
+              {!settingsMode && (
+                <NavigationItems
+                  label="App options"
+                  sections={utilitySections}
+                  selected={activeSection}
+                  onSelect={activateAppSection}
+                />
+              )}
+              <SidebarAccount active={activeSection === "account"} onOpen={openAccount} />
+            </SidebarFooter>
+          </Sidebar>
+          <SidebarInset className="min-w-0 overflow-hidden bg-transparent">
+            <ScrollArea
+              ref={content}
+              data-testid="app-content-scroll-region"
+              className="flex-1 p-0"
             >
-              {children}
-            </SettingsNavigationProvider>
-          </ScrollArea>
-        </SidebarInset>
-      </SidebarProvider>
+              {notice ? (
+                <div
+                  data-testid="app-shell-notice"
+                  className="mx-auto w-full max-w-[68rem] px-4 pt-4 sm:px-6"
+                >
+                  {notice}
+                </div>
+              ) : null}
+              <SettingsNavigationProvider
+                activeSection={settingsActiveSection}
+                setActiveSection={setSettingsActiveSection}
+                openSpeechProvider={() => activateAppSection("settings")}
+              >
+                <OpenAccountContext.Provider value={openAccount}>
+                  {children}
+                </OpenAccountContext.Provider>
+              </SettingsNavigationProvider>
+            </ScrollArea>
+          </SidebarInset>
+        </SidebarProvider>
+      </AccountProvider>
     </Tabs>
   );
 }
@@ -348,20 +304,51 @@ function normalizeAppShellPreferences(
   };
 }
 
+function NavigationItems<T extends string>({
+  label, sections, selected, onSelect,
+}: {
+  label: string;
+  sections: readonly { value: T; label: string; icon: typeof PanelLeftIcon }[];
+  selected: T;
+  onSelect: (section: T) => void;
+}) {
+  return (
+    <SidebarMenu aria-label={label} className="gap-1 group-data-[state=collapsed]:items-center">
+      {sections.map(({ value, label: title, icon: Icon }) => (
+        <SidebarMenuItem key={value} className={value === "voiceAgent" ? "mt-3 border-t pt-4" : undefined}>
+          <SidebarMenuButton
+            type="button"
+            isActive={selected === value}
+            aria-current={selected === value ? "page" : undefined}
+            tooltip={title}
+            aria-label={title}
+            className="h-10 gap-3 rounded-lg px-3 text-[14px] font-medium text-sidebar-foreground/75 data-[active=true]:bg-primary/10 data-[active=true]:text-primary [&_svg]:size-[18px]"
+            onClick={() => onSelect(value)}
+          >
+            <Icon data-testid={`app-sidebar-nav-icon-${value}`} />
+            <span className="group-data-[state=collapsed]:hidden">{title}</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      ))}
+    </SidebarMenu>
+  );
+}
+
 function SidebarDockToggle() {
   const { open, toggleSidebar } = useSidebar();
 
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       size="icon-sm"
       aria-label="Toggle Sidebar"
+      aria-expanded={open}
       data-testid="app-sidebar-dock-toggle"
-      className="absolute right-0 bottom-3 z-10 size-7 translate-x-1/2 rounded-md border-sidebar-border bg-card shadow-sm"
+      className="size-7 text-muted-foreground"
       onClick={toggleSidebar}
     >
-      {open ? <ChevronLeftIcon data-icon="icon" /> : <ChevronRightIcon data-icon="icon" />}
+      <PanelLeftIcon />
     </Button>
   );
 }

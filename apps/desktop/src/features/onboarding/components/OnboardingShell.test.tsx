@@ -31,10 +31,10 @@ describe("OnboardingShell", () => {
       "overflow-auto",
     );
     expect(screen.getByTestId("app-screen-content")).toHaveClass(
-      "max-w-[64rem]",
-      "gap-6",
-      "px-4",
-      "py-10",
+      "max-w-[56rem]",
+      "gap-5",
+      "px-6",
+      "py-6",
     );
   });
 });

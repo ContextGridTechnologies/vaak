@@ -1,11 +1,14 @@
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
   CheckCircle2Icon,
   KeyboardIcon,
-  MicIcon,
   RefreshCcwIcon,
 } from "lucide-react";
 
+import { ShortcutKeys } from "./components/ShortcutKeys";
+import { InputMeter } from "./components/InputMeter";
 import { PermissionCallout } from "@/components/app";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,18 +31,21 @@ import {
 } from "./components";
 
 type HotkeyReadinessStepProps = {
+  managed?: boolean;
   error: string | null;
   onBack: () => void;
   onContinue: () => void;
 };
 
 export function HotkeyReadinessStep({
+  managed = false,
   error,
   onBack,
   onContinue,
 }: HotkeyReadinessStepProps) {
   const {
     activeMode,
+    audioLevel = 0,
     deviceError,
     desktopHotkeysSupported,
     focusedFieldError,
@@ -94,6 +100,7 @@ export function HotkeyReadinessStep({
     }
 
     if (hasSeenRecording && status === "stopped") {
+      setTestArmed(false);
       setHotkeyVerified(true);
     }
   }, [activeMode, hasSeenRecording, hotkeyVerified, status, testArmed]);
@@ -101,6 +108,7 @@ export function HotkeyReadinessStep({
   const openEditor = () => {
     setDraftShortcut(bindings.dictation);
     setEditorError(null);
+    setTestArmed(false);
     setIsEditing(true);
   };
 
@@ -147,38 +155,28 @@ export function HotkeyReadinessStep({
         <OnboardingProgressHeader
           step={4}
           totalSteps={5}
+          managed={managed}
           title="Set your hold-to-talk shortcut"
-          description="Pick the shortcut you want to hold when you speak, then verify it once."
+          description="Hold the keys together to speak. Release them when you’re done."
         />
       }
-      footerHint="Shortcut settings can be changed later in Settings."
-      contentClassName="max-w-[44rem]"
+      footerHint="This test checks your shortcut and microphone without transcribing or inserting text."
     >
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 rounded-[1.75rem] border border-border/70 bg-card/85 p-4 shadow-sm sm:p-5">
-        <div className="rounded-[1.25rem] border border-border/70 bg-background/85 p-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                Current shortcut
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                <ShortcutKeys shortcut={bindings.dictation} />
-              </div>
+      <div className="overflow-hidden rounded-2xl border bg-card">
+        <div className="p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-4">
+              <p className="text-sm font-medium text-muted-foreground">Your shortcut</p>
+              <ShortcutKeys shortcut={bindings.dictation} />
             </div>
-
-            <Button
-              type="button"
-              variant="link"
-              size="sm"
-              className="h-auto px-0 text-sm text-muted-foreground"
-              onClick={openEditor}
-            >
-              Change shortcut
-            </Button>
+            {!isEditing && (
+              <Button type="button" variant="outline" size="sm" className="h-9" disabled={isListening} onClick={openEditor}>
+                Change shortcut
+              </Button>
+            )}
           </div>
-
           {isEditing ? (
-            <div className="mt-4 rounded-[1rem] border border-border/70 bg-card/70 p-4">
+            <div className="mt-5 border-t pt-5">
               <div className="space-y-1">
                 <p className="text-sm font-medium text-foreground">
                   Press a new shortcut
@@ -251,146 +249,61 @@ export function HotkeyReadinessStep({
           ) : null}
         </div>
 
-        <div className="rounded-[1.25rem] border border-border/70 bg-background/90 p-5">
-          <div className="flex flex-col gap-4">
-            {hotkeyVerified ? (
-              <GuidedState
-                icon={<CheckCircle2Icon className="size-5 text-emerald-600" aria-hidden="true" />}
-                eyebrow="Shortcut test passed"
-                title="Continue into Vaak"
-                description="Vaak detected the hold-to-talk shortcut and completed a microphone capture cycle."
-              />
-            ) : isListening ? (
-              <GuidedState
-                icon={<MicIcon className="size-5 text-primary" aria-hidden="true" />}
-                eyebrow="Listening"
-                title={`Now hold ${shortcutLabel} and speak`}
-                description="Keep holding the shortcut until Vaak finishes listening, then release it to end the test."
-                accent="active"
-              />
-            ) : testArmed ? (
-              <GuidedState
-                icon={<KeyboardIcon className="size-5 text-primary" aria-hidden="true" />}
-                eyebrow={isFailure ? "Try again" : "Ready to test"}
-                title={
-                  isFailure
-                    ? "That test did not finish"
-                    : `Now hold ${shortcutLabel} and speak`
-                }
-                description={
-                  isFailure
-                    ? combinedError ?? "Try the shortcut again."
-                    : hasPermission
-                      ? "Press and hold the shortcut once so Vaak can start listening."
-                      : "Allow microphone access if prompted, then hold the shortcut and speak."
-                }
-              />
-            ) : (
-              <GuidedState
-                icon={<KeyboardIcon className="size-5 text-primary" aria-hidden="true" />}
-                eyebrow="Next step"
-                title={`Test with ${shortcutLabel}`}
-                description="Hold the shortcut once so Vaak can verify the real microphone capture path."
-              />
-            )}
-
-            {runtimeWarning ? (
-              <PermissionCallout tone="warning" title="Desktop runtime required">
-                {runtimeWarning}
-              </PermissionCallout>
-            ) : null}
-
-            {!runtimeWarning && combinedError && !testArmed ? (
-              <PermissionCallout tone="warning" title="Needs attention">
-                {combinedError}
-              </PermissionCallout>
-            ) : null}
-
-            <OnboardingActionBar
-              align="between"
-              primaryAction={
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={onBack}
-                >
-                  Back
-                </Button>
-              }
-              secondaryAction={
-                hotkeyVerified ? (
-                  <Button type="button" size="sm" onClick={onContinue}>
-                    Continue
-                  </Button>
-                ) : !testArmed || isFailure ? (
-                  <Button type="button" size="sm" onClick={startGuidedTest}>
-                    {isFailure ? "Try again" : `Test with ${shortcutLabel}`}
-                  </Button>
-                ) : null
-              }
-            />
+        {!isEditing && (
+          <div className="mx-6 mb-6 flex items-start gap-4 rounded-xl bg-muted/50 p-5">
+            {hotkeyVerified
+              ? <CheckCircle2Icon className="size-6 shrink-0 text-emerald-600" aria-hidden />
+              : <KeyboardIcon className="size-6 shrink-0 text-primary" aria-hidden />}
+            <div className="flex-1 space-y-2" role="status">
+              <h2 className="text-lg font-semibold tracking-tight">
+                {hotkeyVerified ? "Shortcut test passed"
+                  : isListening ? "Release the keys to finish"
+                  : isFailure ? "That test did not finish"
+                  : testArmed ? `Now hold ${shortcutLabel} and speak`
+                  : "Try your shortcut"}
+              </h2>
+              {isListening && <InputMeter level={audioLevel} />}
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {hotkeyVerified ? "Vaak picked up your shortcut and captured audio. You’re ready to dictate."
+                  : isListening ? "Listening…"
+                  : isFailure ? combinedError
+                  : testArmed && !hasPermission ? "Allow microphone access when prompted."
+                  : testArmed ? "Say a few words, then release the keys."
+                  : "Start the test below, then hold your shortcut and say a few words."}
+              </p>
+            </div>
           </div>
+        )}
+        {runtimeWarning && (
+          <PermissionCallout tone="warning" title="Desktop runtime required">
+            {runtimeWarning}
+          </PermissionCallout>
+        )}
+        {combinedError && !isFailure && (
+          <PermissionCallout tone="warning" title="Needs attention">
+            {combinedError}
+          </PermissionCallout>
+        )}
+        <div className="flex items-center justify-between gap-3 border-t px-6 py-4">
+          <Button type="button" size="sm" className="h-9 px-4" variant="outline" disabled={isSaving || isListening} onClick={onBack}>
+            <ArrowLeftIcon data-icon="inline-start" /> Back
+          </Button>
+          {!isEditing && !isListening && (hotkeyVerified ? (
+            <Button type="button" size="sm" className="h-9 px-4" onClick={onContinue}>
+              Continue <ArrowRightIcon data-icon="inline-end" />
+            </Button>
+          ) : testArmed && !isFailure ? (
+            <Button type="button" size="sm" className="h-9 px-4" variant="outline" onClick={() => setTestArmed(false)}>
+              Cancel test
+            </Button>
+          ) : (
+            <Button type="button" size="sm" className="h-9 px-4" disabled={!!runtimeWarning} onClick={startGuidedTest}>
+              {isFailure ? "Try again" : `Test with ${shortcutLabel}`}
+            </Button>
+          ))}
         </div>
       </div>
     </OnboardingShell>
-  );
-}
-
-function GuidedState({
-  accent = "idle",
-  description,
-  eyebrow,
-  icon,
-  title,
-}: {
-  accent?: "active" | "idle";
-  description: string;
-  eyebrow: string;
-  icon: ReactNode;
-  title: string;
-}) {
-  return (
-    <div
-      className={
-        accent === "active"
-          ? "rounded-[1rem] border border-primary/30 bg-primary/5 p-4"
-          : "rounded-[1rem] border border-border/70 bg-card/60 p-4"
-      }
-    >
-      <div className="flex items-start gap-3">
-        <div className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-full bg-background shadow-sm">
-          {icon}
-        </div>
-
-        <div className="space-y-1.5">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-            {eyebrow}
-          </p>
-          <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-          <p className="text-sm leading-6 text-muted-foreground">{description}</p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ShortcutKeys({ shortcut }: { shortcut: string }) {
-  const parts = shortcut.split("+").filter(Boolean);
-
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      {parts.map((part, index) => (
-        <div key={`${part}-${index}`} className="flex items-center gap-2">
-          {index > 0 ? (
-            <span className="text-sm font-medium text-muted-foreground">+</span>
-          ) : null}
-          <span className="rounded-md border border-border bg-card px-2.5 py-1 text-sm font-medium text-foreground shadow-sm">
-            {part}
-          </span>
-        </div>
-      ))}
-    </div>
   );
 }
 

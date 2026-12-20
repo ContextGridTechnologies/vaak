@@ -1,4 +1,3 @@
-import { ManagedAccount } from "./ManagedAccount";
 import { useEffect, useState } from "react";
 
 import { appScreenContentClassName } from "@/components/app";
@@ -60,10 +59,10 @@ export function SettingsPanel({ activeSection }: SettingsPanelProps = {}) {
       >
         <section
           data-testid="settings-screen-shell"
-          className="mx-0 flex w-full max-w-[58rem] flex-col gap-4"
+          className="mx-0 flex w-full max-w-[58rem] flex-col gap-6"
         >
           <div className="flex flex-col gap-1">
-            <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+            <h2 className="text-[26px] font-semibold tracking-tight text-foreground">
               {selectedSectionConfig?.label ?? "Speech provider"}
             </h2>
             <p className="text-sm text-muted-foreground">
@@ -98,7 +97,7 @@ function normalizeSettingsSection(
 function renderSettingsSection(section: SettingsSectionId) {
   switch (section) {
     case "speech-provider":
-      return <><ManagedAccount /><SpeechProviderSettings /></>;
+      return <SpeechProviderSettings />;
     case "microphone":
       return <MicrophoneSettingsCard />;
     case "keyboard-shortcut":
@@ -110,6 +109,6 @@ function renderSettingsSection(section: SettingsSectionId) {
     case "diagnostics":
       return <DiagnosticsSettingsCard />;
     default:
-      return <><ManagedAccount /><SpeechProviderSettings /></>;
+      return <SpeechProviderSettings />;
   }
 }

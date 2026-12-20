@@ -1,13 +1,6 @@
 import { useEffect, useState } from "react";
 
 import { PermissionCallout } from "@/components/app";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import {
   getErrorTelemetryEnabledPreference,
@@ -22,7 +15,7 @@ import {
   type DictationMode,
 } from "@/lib/tauri";
 
-import { DiagnosticsSettingsBlock } from "./DiagnosticsSettingsCard";
+import { DiagnosticsSettingsCard } from "./DiagnosticsSettingsCard";
 
 const DEFAULT_DICTATION_MODE: DictationMode = "streaming";
 
@@ -151,37 +144,42 @@ export function SystemSettingsCard() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Card size="sm" className="rounded-lg bg-transparent py-0 shadow-none ring-0">
-        <CardHeader className="px-0">
-          <CardTitle>System setting</CardTitle>
-          <CardDescription>
-            Control how Vaak integrates with your desktop session.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3 px-0">
+      <section aria-labelledby="system-behavior">
+        <h3 id="system-behavior" className="mb-2 font-semibold">Startup and history</h3>
+        <div className="divide-y divide-border rounded-xl border border-border bg-card px-4">
           <SettingSwitchRow
-            title="Start Vaak on startup"
-            description="Launch Vaak automatically after you sign in to this computer."
+            title="Launch at startup"
+            description="Open Vaak when you sign in to this computer."
             checked={launchOnStartup}
             disabled={isSaving}
-            ariaLabel="Start Vaak on startup"
+            ariaLabel="Launch at startup"
             onCheckedChange={(nextValue) => void handleStartupChange(nextValue)}
           />
 
           <SettingSwitchRow
             title="Skipped transcripts"
-            description="Show skipped no-op transcription attempts in Voice Activity."
+            description="Include attempts without speech in your recent dictations."
             checked={showSkippedTranscripts}
             disabled={isSaving}
-            ariaLabel="Show skipped transcripts in Voice Activity"
+            ariaLabel="Show skipped transcripts in recent dictations"
             onCheckedChange={(nextValue) =>
               void handleSkippedTranscriptsChange(nextValue)
             }
           />
+        </div>
+        {error ? (
+          <PermissionCallout tone="warning" title="Could not update settings">
+            {error}
+          </PermissionCallout>
+        ) : null}
+      </section>
 
+      <section aria-labelledby="system-privacy">
+        <h3 id="system-privacy" className="mb-2 font-semibold">Privacy</h3>
+        <div className="divide-y divide-border rounded-xl border border-border bg-card px-4">
           <SettingSwitchRow
             title="Usage analytics"
-            description="Share privacy-safe usage events. Audio, transcripts, API keys, and file paths are never collected."
+            description="Share app usage events with Vaak. Your personal Analytics view works either way."
             checked={analyticsEnabled}
             ariaLabel="Share privacy-safe usage analytics"
             onCheckedChange={handleAnalyticsChange}
@@ -189,31 +187,18 @@ export function SystemSettingsCard() {
 
           <SettingSwitchRow
             title="Crash reports"
-            description="Send sanitized handled errors with app version, error code, and stage. Audio, transcripts, API keys, and provider responses are never collected."
+            description="Share error codes, the app version and where a failure occurred."
             checked={errorTelemetryEnabled}
             ariaLabel="Send sanitized crash reports"
             onCheckedChange={handleErrorTelemetryChange}
           />
+        </div>
+        <p className="mt-2 text-[12px] text-muted-foreground">
+          Both options exclude audio, transcripts and API keys.
+        </p>
+      </section>
 
-          {error ? (
-            <PermissionCallout tone="warning" title="Startup setting failed">
-              {error}
-            </PermissionCallout>
-          ) : null}
-        </CardContent>
-      </Card>
-
-      <Card size="sm" className="rounded-lg bg-transparent py-0 shadow-none ring-0">
-        <CardHeader className="px-0">
-          <CardTitle>Diagnostics</CardTitle>
-          <CardDescription>
-            Review local logs and support files before sharing them.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="px-0">
-          <DiagnosticsSettingsBlock />
-        </CardContent>
-      </Card>
+      <DiagnosticsSettingsCard />
     </div>
   );
 }
@@ -236,10 +221,10 @@ function SettingSwitchRow({
   onCheckedChange,
 }: SettingSwitchRowProps) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-lg bg-muted/45 p-3">
-      <div className="flex min-w-0 flex-col gap-1">
-        <p className="text-sm font-medium text-foreground">{title}</p>
-        <p className="text-xs leading-5 text-muted-foreground">{description}</p>
+    <div className="flex items-center justify-between gap-4 py-3.5">
+      <div className="min-w-0">
+        <p className="text-[14px] font-medium">{title}</p>
+        <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">{description}</p>
       </div>
       <Switch
         aria-label={ariaLabel}
