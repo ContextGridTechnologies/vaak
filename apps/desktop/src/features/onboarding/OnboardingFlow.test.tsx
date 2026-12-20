@@ -146,12 +146,6 @@ describe("OnboardingGate", () => {
     expect(screen.getByText("Bring your own provider key")).toBeInTheDocument();
     expect(screen.getByText("Settings stay on this device")).toBeInTheDocument();
     expect(screen.getByText("Managed Vaak")).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Managed Vaak is unavailable in this build.",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Unavailable" })).toBeDisabled();
     expect(screen.queryByText("Coming later")).not.toBeInTheDocument();
     expect(screen.queryByText("Available now")).not.toBeInTheDocument();
     expect(screen.queryByText("Optional account path")).not.toBeInTheDocument();

@@ -12,6 +12,13 @@ vi.mock("@/config/app-env", () => ({appEnvironment:environment}));
 
 describe("OnboardingModeChoice", () => {
   beforeEach(() => {environment.cloudBaseUrl=null;capability.mockReset();});
+  it("disables managed setup in builds without a cloud URL", () => {
+    renderApp(<OnboardingModeChoice error={null} savingMode={null} onSelectMode={vi.fn()} />);
+    expect(screen.getByText("Managed Vaak is unavailable in this build.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Unavailable" })).toBeDisabled();
+    expect(capability).not.toHaveBeenCalled();
+  });
+
   it("does not contact Vaak until the user explicitly chooses managed setup", async () => {
     environment.cloudBaseUrl="https://api.vaak.dev";
     capability.mockResolvedValue({managedEnabled:true});
