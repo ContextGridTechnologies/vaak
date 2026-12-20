@@ -69,9 +69,9 @@ describe("ManagedAccount", () => {
     await waitFor(() => expect(ready).toHaveBeenLastCalledWith(true));
     await user.click(screen.getByText("Credits and billing"));
     expect(screen.getByText("Available credits")).toBeVisible();
-    expect(screen.getByText("60")).toBeVisible();
-    expect(screen.getByText(/\$5 for 30,000 credits/)).toBeVisible();
-    expect(screen.getByText(/1 credit per second/)).toBeVisible();
+    expect(screen.getByText("1")).toBeVisible();
+    expect(screen.getByText(/\$5 for 500 credits/)).toBeVisible();
+    expect(screen.getByText(/1 credit per minute/)).toBeVisible();
     expect(screen.getByText(/Payments are not enabled yet/)).toBeVisible();
     expect(tauri.calls.some(call => /provider_key|transcribe_recording/.test(call.command))).toBe(false);
   });

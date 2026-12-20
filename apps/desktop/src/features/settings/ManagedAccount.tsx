@@ -181,7 +181,8 @@ export function AccountDetails({ onReady }: SetupProps) {
           </summary>
           <p className="mt-2 max-w-prose leading-relaxed">
             {price && price.currency === "USD" && `$${price.amountMinor / 100} for ${creditLabel(price.creditMs)}. `}
-            Managed dictation uses 1 credit per second of processed audio, rounded up to a whole second.
+            Managed dictation uses 1 credit per minute. Each recording rounds up to the next whole second.
+            Other features may use credits at different rates.
             Signing in does not add credits. Payments are not enabled yet.
           </p>
         </details>
