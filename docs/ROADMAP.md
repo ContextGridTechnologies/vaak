@@ -176,8 +176,8 @@ Exit criteria:
 Initial open-core pricing target:
 
 - Free: local app, BYO keys, local settings.
-- Managed: optional transcription credits at a target rate of `$1 per 100
-  minutes`, sold in practical top-up packs without automatic renewal.
+- Managed: one-time top-ups at a target price of `$5 for 500 credits`.
+  Dictation uses one credit per minute, billed by the second.
 - Team: shared vocabulary, central billing, dashboards, and admin controls.
 
 Avoid unlimited managed usage without fair-use limits. Transcription costs can

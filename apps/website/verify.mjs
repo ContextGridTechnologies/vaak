@@ -44,10 +44,10 @@ const requiredHtml = [
   "If you stop topping up",
   "continue with your own provider",
   "No monthly plan. No automatic renewal.",
-  "$1",
-  "100 minutes",
+  "1 credit per minute",
+  "USD for 500 credits",
   "Bring your own provider",
-  "Coming soon",
+  "Top-ups coming soon",
 ];
 
 for (const text of requiredHtml) {
@@ -57,7 +57,15 @@ for (const text of requiredHtml) {
 if (!html.includes("href=\"privacy.html\"")) throw new Error("Homepage footer must link to the privacy policy");
 
 const stylesheetHref = `styles.css?v=${createHash("sha256").update(css).digest("hex").slice(0, 12)}`;
-for (const [page, source] of [["homepage", html], ["privacy policy", privacy]]) {
+const pages = { index: html, privacy };
+for (const name of ["terms", "refunds", "support"]) {
+  pages[name] = await readFile(new URL(name + ".html", siteRoot), "utf8");
+}
+for (const [page, source] of Object.entries(pages)) {
+  const footer = source.split("<footer>")[1] ?? "";
+  for (const name of ["privacy", "terms", "refunds", "support"]) {
+    if (!footer.includes(`href="${name}.html"`)) throw new Error(`${page} must link to ${name}`);
+  }
   if (!source.includes(`href="${stylesheetHref}"`)) {
     throw new Error(`${page} must use the current versioned stylesheet`);
   }
@@ -124,10 +132,16 @@ for (const text of ["Bring your own provider", "Free", "to Vaak", "switch provid
   if (!byoPricing.includes(text)) throw new Error(`Missing BYO pricing requirement: ${text}`);
 }
 
-for (const text of ["Coming soon", "Prepaid managed minutes", "$1", "100 minutes", "$5", "500 minutes", "$10", "1000 minutes", "No monthly plan"]) {
+for (const text of ["$5", "USD for 500 credits", "1 credit per minute", "0.5 credits", "No monthly plan", "refunds.html", "terms.html"]) {
   if (!managedPricing.includes(text)) throw new Error(`Missing managed pricing requirement: ${text}`);
 }
 
+if (!pages.refunds.includes("applicable law") || !pages.refunds.includes("cannot cancel")) {
+  throw new Error("Explain final purchases and consumer protections");
+}
+if (!pages.support.includes("vaak/issues/new/choose") || !pages.support.includes("GitHub issues are public")) {
+  throw new Error("Provide a working support route with a privacy warning");
+}
 const pricingSources = [html, positioning, roadmap].join("\n");
 if (/credits never expire/i.test(pricingSources)) throw new Error("Pricing must not promise non-expiring credits");
 if (/Pro plan with fair-use limits/i.test(roadmap)) throw new Error("Roadmap still describes managed usage as a subscription plan");

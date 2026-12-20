@@ -557,9 +557,11 @@ em { color: var(--coral); font-family: var(--serif); font-weight: 400; }
   color: #626b6f;
   font-size: 11px;
 }
-.credit-examples { margin-top: 30px; display: flex; gap: 9px; }
+.credit-examples { margin-top: 20px; display: flex; flex-wrap: wrap; gap: 9px; }
 .credit-examples span { border-color: #48554f; color: #c7ceca; }
 .credit-examples b { margin-right: 6px; color: #f39a79; }
+.pricing-option-managed .credit-terms { margin: 22px 0 0; font-size: 13px; }
+.credit-terms a { text-decoration: underline; text-underline-offset: 3px; }
 .pricing-promise {
   margin: 12px 0 0;
   padding: 20px 28px;
@@ -644,7 +646,7 @@ footer {
   gap: 30px;
 }
 footer p { margin: 0; color: var(--muted); font-size: 13px; }
-footer div { display: flex; gap: 21px; font-size: 13px; font-weight: 650; }
+footer div { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 21px; font-size: 13px; font-weight: 650; }
 
 .legal-page {
   width: min(1180px, calc(100% - 48px));
@@ -757,7 +759,7 @@ footer div { display: flex; gap: 21px; font-size: 13px; font-weight: 650; }
   font-size: 15px;
   line-height: 1.72;
 }
-.legal-content a {
+.legal-content a:not(.button) {
   color: var(--coral);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -792,7 +794,7 @@ footer div { display: flex; gap: 21px; font-size: 13px; font-weight: 650; }
 
 @media (max-width: 700px) {
   .site-header { width: calc(100% - 40px); height: 68px; }
-  .site-header nav, .button-small { display: none; }
+  .site-header nav, .site-header .button-small { display: none; }
   .hero { padding: 66px 20px 70px; }
   .hero-layout { gap: 40px; }
   .hero-copy-block { padding: 0; }
@@ -838,7 +840,7 @@ footer div { display: flex; gap: 21px; font-size: 13px; font-weight: 650; }
   .download-actions { align-items: center; flex-direction: column; gap: 18px; }
   .legal-page { width: calc(100% - 40px); padding: 66px 0 76px; }
   .legal-hero { padding-bottom: 48px; }
-  .legal-hero h1 { font-size: 56px; }
+  .legal-hero h1 { font-size: clamp(36px, 10vw, 56px); }
   .legal-lead { font-size: 17px; }
   .privacy-summary { margin-bottom: 64px; grid-template-columns: 1fr; }
   .privacy-summary div { min-height: 0; }

@@ -25,12 +25,12 @@ Vaak should not require a recurring subscription for the core desktop product.
 The user chooses between:
 
 - local mode with their own provider key, free to Vaak
-- optional managed transcription at a target rate of `$1 per 100 minutes`
+- optional Managed Vaak at a target price of `$5 for 500 credits`
 
-The managed rate is a simple usage unit, not a `$1` checkout. Credits should be
-sold in practical top-ups such as `$5 for 500 minutes` and `$10 for 1000
-minutes`, without automatic renewal. Until managed billing is live, public copy
-must label this path as coming soon.
+Dictation costs one credit per minute, billed by the second. Other features
+may use different rates. Top-ups are one-time purchases without automatic
+renewal. Until managed billing is live, public copy must label top-ups as
+coming soon.
 
 The initial managed pilot uses Google login and operator-granted test credits.
 Payments remain disabled while an India-available international USD gateway is
