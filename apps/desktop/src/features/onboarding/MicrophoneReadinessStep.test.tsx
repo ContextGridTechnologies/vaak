@@ -112,6 +112,39 @@ describe("MicrophoneReadinessStep", () => {
     HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
   });
 
+  it("only measures levels on request and stops the test stream when leaving", async () => {
+    const user = userEvent.setup();
+    const stop = vi.fn();
+    const close = vi.fn().mockResolvedValue(undefined);
+    const connect = vi.fn();
+    vi.stubGlobal("AudioContext", class {
+      close = close;
+      createMediaStreamSource = () => ({ connect });
+      createAnalyser = () => ({
+        fftSize: 256,
+        getFloatTimeDomainData: (buffer: Float32Array) => buffer.fill(0.1),
+      });
+    });
+    try {
+      const view = renderApp(<MicrophoneReadinessStep error={null} onBack={vi.fn()} onContinue={vi.fn()} />);
+      await user.click(screen.getByRole("button", { name: "Allow microphone access" }));
+      await screen.findByText("Microphone ready");
+      expect(connect).not.toHaveBeenCalled();
+      vi.mocked(navigator.mediaDevices.getUserMedia).mockResolvedValueOnce({
+        getTracks: () => [{ stop }],
+      } as unknown as MediaStream);
+      await user.click(screen.getByRole("button", { name: "Test microphone" }));
+      await waitFor(() => expect(screen.getByRole("meter", { name: "Microphone level" }))
+        .not.toHaveAttribute("aria-valuenow", "0"));
+      expect(connect).toHaveBeenCalledOnce();
+      view.unmount();
+      expect(stop).toHaveBeenCalledOnce();
+      expect(close).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("requests microphone access and enables continue after a microphone is detected", async () => {
     const user = userEvent.setup();
     const onContinue = vi.fn();
@@ -126,7 +159,7 @@ describe("MicrophoneReadinessStep", () => {
 
     expect(
       await screen.findByRole("heading", {
-        name: "Check microphone readiness",
+        name: "Choose your microphone",
       }),
     ).toBeInTheDocument();
     expect(
@@ -151,7 +184,7 @@ describe("MicrophoneReadinessStep", () => {
     expect(screen.getByText("Microphone access needed")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Allow access once so Vaak can confirm your active input before provider setup.",
+        "Allow access so Vaak can check your selected microphone.",
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("Default microphone")).toBeInTheDocument();
@@ -201,7 +234,7 @@ describe("MicrophoneReadinessStep", () => {
     expect(screen.getByRole("combobox")).toHaveClass("whitespace-nowrap");
     expect(
       screen.getByText(
-        "Vaak verified the selected input and can continue to provider setup.",
+        "Next, connect your speech provider.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText("Access allowed")).not.toBeInTheDocument();

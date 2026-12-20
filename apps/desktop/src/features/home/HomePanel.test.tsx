@@ -45,6 +45,7 @@ const {
 }));
 
 vi.mock("@/lib/tauri", () => ({
+  getHotkeyBindings: async () => ({ dictation: "Ctrl+Alt" }),
   exportSavedDictationAudio,
   getAllRecentDictationRecords,
   getRecentDictationRecords,
@@ -185,7 +186,7 @@ describe("HomePanel", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders a production activity overview with summary cards and feed rows", async () => {
+  it("shows the configured shortcut, recent dictations and compact audio controls", async () => {
     getRecentDictationRecords.mockResolvedValue([
       {
         schemaVersion: 1,
@@ -253,12 +254,13 @@ describe("HomePanel", () => {
     renderApp(<HomePanel />);
 
     await waitFor(() => {
-      expect(screen.getByText("Voice Activity")).toBeInTheDocument();
+      expect(screen.getByText("Recent dictations")).toBeInTheDocument();
     });
 
     expect(getRecentDictationRecords).toHaveBeenCalledWith(15, 0);
     expect(getAllRecentDictationRecords).toHaveBeenCalled();
-    expect(screen.queryByText("Activity overview")).not.toBeInTheDocument();
+    expect(await screen.findByText("Alt")).toBeInTheDocument();
+    expect(screen.getByText("Ctrl")).toBeInTheDocument();
     expect(screen.queryByText("Recent records")).not.toBeInTheDocument();
     expect(screen.queryByText("Successful inserts")).not.toBeInTheDocument();
     expect(screen.queryByText("Primary target")).not.toBeInTheDocument();
@@ -321,8 +323,8 @@ describe("HomePanel", () => {
 
     renderApp(<HomePanel />);
 
-    expect(await screen.findByText("2 active days")).toBeInTheDocument();
-    expect(screen.getByText("1 inserted")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Dictations").nextElementSibling).toHaveTextContent("2"));
+    expect(screen.getAllByRole("article")).toHaveLength(1);
   });
 
   it("refreshes the productivity hero when activity polling finds new local records", async () => {
@@ -362,8 +364,8 @@ describe("HomePanel", () => {
 
     renderApp(<HomePanel />);
 
-    expect(await screen.findByText("1 active days")).toBeInTheDocument();
-    expect(screen.getByText("1 inserted")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Dictations").nextElementSibling).toHaveTextContent("1"));
+    expect(screen.getAllByRole("article")).toHaveLength(1);
     expect(getAllRecentDictationRecords).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(pollActivity).not.toBeNull());
 
@@ -374,7 +376,7 @@ describe("HomePanel", () => {
     await waitFor(() =>
       expect(getRecentDictationRecords).toHaveBeenCalledTimes(2),
     );
-    expect(await screen.findByText("2 active days")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Dictations").nextElementSibling).toHaveTextContent("2"));
     expect(getAllRecentDictationRecords).toHaveBeenCalledTimes(2);
   });
 
@@ -390,7 +392,7 @@ describe("HomePanel", () => {
     renderApp(<HomePanel />);
 
     await waitFor(() => {
-      expect(screen.getByText("Voice Activity")).toBeInTheDocument();
+      expect(screen.getByText("Recent dictations")).toBeInTheDocument();
     });
 
     expect(screen.queryByText(/^Inserted$/)).not.toBeInTheDocument();
@@ -422,13 +424,15 @@ describe("HomePanel", () => {
     renderApp(<HomePanel />);
 
     await waitFor(() => {
-      expect(screen.getByText("Voice Activity")).toBeInTheDocument();
+      expect(screen.getByText("Recent dictations")).toBeInTheDocument();
     });
 
     expect(screen.queryByText(/^Skipped$/)).not.toBeInTheDocument();
     expect(screen.queryByText("Skipped transcript")).not.toBeInTheDocument();
     expect(screen.queryByText("0 skipped")).not.toBeInTheDocument();
-    expect(screen.getByText("1 inserted")).toBeInTheDocument();
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+    await userEvent.setup().click(screen.getByRole("button", {name: /Failed only/}));
+    expect(screen.getAllByRole("article")).toHaveLength(1);
     expect(screen.getByText("Transcript saved · insertion failed")).toBeVisible();
     expect(screen.queryByRole("button", { name: /Retry transcription/ })).not.toBeInTheDocument();
   });
@@ -450,11 +454,11 @@ describe("HomePanel", () => {
     renderApp(<HomePanel />);
 
     await waitFor(() => {
-      expect(screen.getByText("Voice Activity")).toBeInTheDocument();
+      expect(screen.getByText("Recent dictations")).toBeInTheDocument();
     });
 
     expect(screen.getByText(/^Skipped$/)).toBeInTheDocument();
-    expect(screen.getByText("1 skipped")).toBeInTheDocument();
+    expect(screen.getAllByRole("article")).toHaveLength(1);
     expect(screen.getByText("Skipped transcript")).toBeInTheDocument();
   });
 
@@ -499,12 +503,15 @@ describe("HomePanel", () => {
     const user = userEvent.setup();
     const record = {...makeRecord({recordId:"managed-record",capturedAt:"2025-05-19T10:23:31Z",finalText:"",insertionStatus:"failed"}),managedRequestId:"a4f7c2b6-7507-4fe8-a26e-45a590a3fc38",provider:{providerId:"vaak",modelId:"managed-v1"}};
     getRecentDictationRecords.mockResolvedValue([{ ...record, audio: null }]);
+    const onUsageChanged = vi.fn();
+    window.addEventListener("vaak:managed-usage-changed", onUsageChanged, { once: true });
     cloudPoll.mockResolvedValue({providerId:"vaak",model:"managed-v1",text:"Recovered transcript"});
     renderApp(<HomePanel />);
-    expect(await screen.findByText("(empty transcript)")).toBeVisible();
+    expect(await screen.findByText("No transcript available")).toBeVisible();
     expect(screen.queryByRole("button", { name: /Copy transcript/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Check original request for Windows Terminal" }));
     await waitFor(() => expect(cloudPoll).toHaveBeenCalledWith(record.managedRequestId));
+    expect(onUsageChanged).toHaveBeenCalledOnce();
     expect(transcribeRecording).not.toHaveBeenCalled();
     expect(loadSavedDictationAudio).not.toHaveBeenCalled();
     expect(updateDictationRecord).toHaveBeenCalledWith("managed-record",expect.objectContaining({transcript:expect.objectContaining({rawText:"Recovered transcript"})}));
@@ -951,7 +958,7 @@ describe("HomePanel", () => {
     );
     expect(transcript).toHaveClass(
       "line-clamp-3",
-      "text-foreground/72",
+      "text-foreground/90",
       "break-words",
       "[overflow-wrap:anywhere]",
     );
@@ -982,7 +989,7 @@ describe("HomePanel", () => {
     renderApp(<HomePanel />);
 
     await waitFor(() => {
-      expect(screen.getByText("Voice Activity")).toBeInTheDocument();
+      expect(screen.getByText("Recent dictations")).toBeInTheDocument();
     });
 
     expect(
@@ -990,7 +997,7 @@ describe("HomePanel", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Start dictation once and Vaak will keep a local-first trail of recent insertions, skips, and failures.",
+        "Place your cursor in a text field, hold your shortcut and speak. Release to insert the text.",
       ),
     ).toBeInTheDocument();
   });
@@ -1230,11 +1237,11 @@ describe("HomePanel", () => {
     renderApp(<HomePanel />);
 
     await waitFor(() => {
-      expect(screen.getByText("15 inserted")).toBeInTheDocument();
+      expect(screen.getAllByRole("article")).toHaveLength(15);
     });
 
     expect(getRecentDictationRecords).toHaveBeenNthCalledWith(1, 15, 0);
-    expect(screen.getByText("Showing 15 of 15 captures on this device")).toBeInTheDocument();
+    expect(screen.getByText("On this device")).toBeInTheDocument();
     expect(screen.getByText("Transcript 15")).toBeInTheDocument();
     expect(screen.queryByText("Transcript 16")).not.toBeInTheDocument();
     await waitFor(() => {
@@ -1249,8 +1256,7 @@ describe("HomePanel", () => {
     });
 
     expect(screen.getByText("Transcript 20")).toBeInTheDocument();
-    expect(screen.getByText("Showing 20 of 20 captures on this device")).toBeInTheDocument();
-    expect(screen.getByText("20 inserted")).toBeInTheDocument();
+    expect(screen.getAllByRole("article")).toHaveLength(20);
   });
 
   it("loads audio from the compact play button without opening an inline audio bar", async () => {

@@ -1,54 +1,30 @@
-import { useEffect, useSyncExternalStore } from "react";
-import {
-  ActivityIcon,
-  CalendarDaysIcon,
-  FileTextIcon,
-  KeyboardIcon,
-  Mic2Icon,
-  SparklesIcon,
-  TrendingUpIcon,
-  type LucideIcon,
-} from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { CalendarDaysIcon, ChartColumnIcon, RefreshCwIcon, TimerIcon } from "lucide-react";
 
 import { appScreenContentClassName } from "@/components/app";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
+import { Button } from "@/components/ui/button";
 import {
   getAllRecentDictationRecords,
+  getRecentDictationRecords,
   isTauriRuntime,
   type DictationRecord,
 } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
 
-const TREND_BUCKET_COUNT = 7;
 const TYPING_WORDS_PER_MINUTE = 40;
+const metrics = {
+  words: "Words dictated",
+  dictations: "Dictations",
+  timeSavedMs: "Est. time saved",
+};
+type Metric = keyof typeof metrics;
 
 export type AnalyticsSummary = {
   activeDays: number;
   appRows: AppRow[];
-  bestDay: TrendRow | null;
   dateRangeLabel: string;
   dictations: number;
-  minutesSaved: number;
+  medianInsertionMs: number | null;
   timeSavedMs: number;
   todayTimeSavedMs: number;
   trendRows: TrendRow[];
@@ -59,7 +35,9 @@ export type TrendRow = {
   key: string;
   label: string;
   dateLabel: string;
-  minutesSaved: number;
+  words: number;
+  dictations: number;
+  timeSavedMs: number;
 };
 
 export type AppRow = {
@@ -69,130 +47,249 @@ export type AppRow = {
 };
 
 export function AnalyticsPanel() {
-  const { records, summary, error } = useAnalyticsSnapshot();
+  const { summary: week, month, error, status } = useAnalyticsSnapshot();
+  const [days, setDays] = useState<7 | 30>(7);
+  const summary = days === 7 ? week : month;
+  const loading = status === "loading" || status === "idle";
 
   return (
-    <div className="min-h-full bg-background text-foreground">
-      <main
-        data-testid="analytics-screen-content"
-        className={cn(appScreenContentClassName, "max-w-[86rem] gap-5")}
+    <main
+      data-testid="analytics-screen-content"
+      className={cn(appScreenContentClassName, "bg-background text-[14px] text-foreground")}
+    >
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[26px] font-semibold tracking-tight">Analytics</h1>
+          <p className="text-[12px] text-muted-foreground">
+            {summary.dateRangeLabel} · This device
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            className="text-muted-foreground"
+            aria-label="Refresh analytics"
+            title="Refresh analytics"
+            disabled={loading}
+            onClick={() => void refreshAnalyticsSnapshot()}
+          >
+            <RefreshCwIcon className={loading ? "motion-safe:animate-spin" : ""} />
+          </Button>
+          <fieldset className="flex rounded-xl bg-muted p-1 text-[13px] font-medium">
+            <legend className="sr-only">Date range</legend>
+            {([7, 30] as const).map((count) => (
+              <label
+                key={count}
+                className="cursor-pointer rounded-lg border border-transparent px-3 py-1.5 text-muted-foreground hover:text-foreground has-checked:border-border has-checked:bg-card has-checked:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring"
+              >
+                <input
+                  type="radio"
+                  name="analytics-range"
+                  className="sr-only"
+                  checked={days === count}
+                  onChange={() => setDays(count)}
+                />
+                {count} days
+              </label>
+            ))}
+          </fieldset>
+        </div>
+      </header>
+
+      {error ? (
+        <div role="alert" className="rounded-xl border border-destructive/40 p-5">
+          <h2 className="font-semibold">Analytics unavailable</h2>
+          <p className="mt-1 text-muted-foreground">{error}</p>
+        </div>
+      ) : loading && !month.dictations ? (
+        <p role="status" className="p-6 text-center text-muted-foreground">Loading activity…</p>
+      ) : summary.dictations === 0 ? (
+        <section className="flex flex-col items-center gap-2 rounded-xl border px-6 py-16 text-center">
+          <ChartColumnIcon className="mb-2 size-8 text-primary" aria-hidden />
+          <h2 className="text-base font-semibold">
+            No completed dictations in the last {days} days
+          </h2>
+          <p className="max-w-sm text-muted-foreground">
+            {days === 7 && month.dictations > 0
+              ? "Try the 30-day view to see earlier activity."
+              : "Your words, most used apps and insertion speed will appear here after you dictate."}
+          </p>
+        </section>
+      ) : (
+        <>
+          <ActivityChart summary={summary} />
+          <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+            <MostUsedApps rows={summary.appRows} />
+            <dl className="divide-y rounded-xl border bg-card px-5">
+              <div className="py-4">
+                <dt className="flex items-center gap-2 font-medium">
+                  <TimerIcon className="size-4 text-muted-foreground" aria-hidden />
+                  Median time to insert
+                </dt>
+                <dd className="mt-1 text-[22px] font-semibold tabular-nums">
+                  {summary.medianInsertionMs === null
+                    ? "—"
+                    : summary.medianInsertionMs < 1000
+                      ? `${Math.round(summary.medianInsertionMs)} ms`
+                      : `${(summary.medianInsertionMs / 1000).toFixed(2)} s`}
+                </dd>
+                <dd className="text-[12px] text-muted-foreground">
+                  {summary.medianInsertionMs === null
+                    ? "No timed insertions in this period."
+                    : "From stopping the recording to text appearing."}
+                </dd>
+              </div>
+              <div className="py-4">
+                <dt className="flex items-center gap-2 font-medium">
+                  <CalendarDaysIcon className="size-4 text-muted-foreground" aria-hidden />
+                  Active days
+                </dt>
+                <dd className="mt-1 text-[22px] font-semibold tabular-nums">
+                  {summary.activeDays} of {days}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </>
+      )}
+    </main>
+  );
+}
+
+function ActivityChart({ summary }: { summary: AnalyticsSummary }) {
+  const [metric, setMetric] = useState<Metric>("words");
+  const rows = summary.trendRows;
+  const weekly = rows.length === 7;
+  const max = Math.max(1, ...rows.map((row) => row[metric]));
+  const peak = rows.find((row) => row[metric] === max);
+  const format = metric === "timeSavedMs" ? formatSavedTime : formatNumber;
+  const values = rows.map((row) => `${weekly ? row.label : row.dateLabel} ${format(row[metric])}`);
+
+  return (
+    <section className="rounded-xl border bg-card">
+      <fieldset className="grid grid-cols-3">
+        <legend className="sr-only">Daily chart metric</legend>
+        {(Object.keys(metrics) as Metric[]).map((key) => (
+          <label
+            key={key}
+            className="cursor-pointer border-b-2 border-b-border/70 px-4 py-3 first-of-type:rounded-tl-xl last:rounded-tr-xl hover:bg-muted/40 has-checked:border-b-primary has-checked:bg-primary/5 has-focus-visible:ring-2 has-focus-visible:ring-ring"
+          >
+            <input
+              type="radio"
+              name="analytics-metric"
+              className="sr-only"
+              checked={metric === key}
+              onChange={() => setMetric(key)}
+            />
+            <span className="block text-[13px] font-medium text-muted-foreground">
+              {metrics[key]}
+            </span>
+            <span className="block text-[24px] font-semibold tracking-tight tabular-nums">
+              {key === "timeSavedMs" ? formatSavedTime(summary[key]) : formatNumber(summary[key])}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <div
+        role="img"
+        aria-label={`${metrics[metric]}: ${values.join(", ")}.`}
+        className="relative mx-5 mt-5 mb-3 flex h-40 border-b pb-0 text-[12px] tabular-nums"
       >
-        <section className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 flex flex-col gap-1">
-            <h1 className="font-heading text-2xl font-semibold tracking-tight">
-              Analytics
-            </h1>
-            <p className="max-w-2xl text-sm text-muted-foreground">
-              Local dictation productivity for the last seven days.
-            </p>
+        {[25, 50, 75].map((level) => (
+          <div key={level} className="absolute inset-x-0 border-t border-dashed" style={{ top: `${level}%` }} />
+        ))}
+        {rows.map((row, i) => (
+          <div
+            key={row.key}
+            className="group relative flex min-w-0 flex-1 flex-col items-center justify-end"
+            title={`${row.dateLabel} · ${metrics[metric]} · ${format(row[metric])}`}
+          >
+            <div
+              className={cn(
+                "relative max-w-12 rounded-t-md group-hover:bg-primary",
+                row[metric] === max ? "bg-primary" : "bg-primary/55",
+                weekly ? "w-3/5" : "w-3/4",
+              )}
+              style={{ height: row[metric] ? `${Math.max(1, row[metric] / max * 80)}%` : 0 }}
+            >
+              {row[metric] > 0 && (weekly || row === peak) && (
+                <span className={cn(
+                  "absolute bottom-full mb-1 font-medium whitespace-nowrap",
+                  !weekly && i < 3 ? "left-0" : !weekly && i > rows.length - 4
+                    ? "right-0" : "left-1/2 -translate-x-1/2",
+                )}>
+                  {format(row[metric])}
+                </span>
+              )}
+            </div>
+            {(weekly || i % 6 === 0 || i === rows.length - 1) && (
+              <span className={cn(
+                "absolute top-full mt-2 text-muted-foreground whitespace-nowrap",
+                !weekly && i === 0 && "left-0",
+                !weekly && i === rows.length - 1 && "right-0",
+              )}>
+                {weekly ? row.label : row.dateLabel}
+              </span>
+            )}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className="h-9 gap-2 px-3 font-normal">
-              <CalendarDaysIcon aria-hidden="true" />
-              {summary.dateRangeLabel}
-            </Badge>
+        ))}
+      </div>
+      <p className="px-5 pt-6 pb-4 text-[12px] text-muted-foreground">
+        {metric === "timeSavedMs"
+          ? `Estimated against typing at ${TYPING_WORDS_PER_MINUTE} words per minute, minus dictation time.`
+          : "Includes inserted and recovered dictations on this device."}
+      </p>
+    </section>
+  );
+}
+
+function MostUsedApps({ rows }: { rows: AppRow[] }) {
+  const labels = rows.map((row) =>
+    `${row.label} ${formatPercent(row.share)}, ${formatDictationCount(row.count)}`,
+  );
+  return (
+    <section className="rounded-xl border bg-card px-5 py-4">
+      <h2 className="font-semibold">Most used apps</h2>
+      <div role="img" aria-label={`App usage: ${labels.join("; ")}.`} className="mt-4 space-y-3">
+        {rows.map((row) => (
+          <div key={row.label}>
+            <div className="mb-1.5 flex items-baseline justify-between gap-2">
+              <span>{row.label}</span>
+              <span className="text-[12px] text-muted-foreground tabular-nums">
+                {formatDictationCount(row.count)} · {formatPercent(row.share)}
+              </span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-primary" style={{ width: `${row.share * 100}%` }} />
+            </div>
           </div>
-        </section>
-
-        {error ? (
-          <Alert variant="destructive">
-            <AlertTitle>Analytics unavailable</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : null}
-
-        <TimeSavedHero summary={summary} />
-
-        <section className="grid gap-3 md:grid-cols-3">
-          <MetricCard
-            icon={FileTextIcon}
-            label="Words dictated"
-            value={formatNumber(summary.words)}
-            detail={
-              summary.words > 0
-                ? "From successful dictations"
-                : "Start dictating to build this"
-            }
-          />
-          <MetricCard
-            icon={Mic2Icon}
-            label="Dictations"
-            value={formatNumber(summary.dictations)}
-            detail="Inserted or recovered locally"
-          />
-          <MetricCard
-            icon={CalendarDaysIcon}
-            label="Active days"
-            value={`${summary.activeDays} of ${TREND_BUCKET_COUNT}`}
-            detail="Days with successful dictation"
-          />
-        </section>
-
-        {records.length === 0 && !error ? <AnalyticsEmptyState /> : null}
-
-        <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem] 2xl:grid-cols-[minmax(0,1fr)_28rem]">
-          <Card className="border-border/70 shadow-sm">
-            <CardHeader className="gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-              <div className="min-w-0">
-                <CardTitle>Productivity this week</CardTitle>
-                <CardDescription>
-                  Minutes saved by dictating instead of typing.
-                </CardDescription>
-              </div>
-              <CardAction>
-                <Badge variant="secondary" className="gap-1.5 text-xs">
-                  <TrendingUpIcon aria-hidden="true" />
-                  {summary.bestDay
-                    ? `${summary.bestDay.label} was best`
-                    : "No activity"}
-                </Badge>
-              </CardAction>
-            </CardHeader>
-            <CardContent>
-              <ProductivityChart rows={summary.trendRows} />
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/70 shadow-sm">
-            <CardHeader className="gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-              <div className="min-w-0">
-                <CardTitle>Most used apps</CardTitle>
-                <CardDescription>Where dictation helped most.</CardDescription>
-              </div>
-              <CardAction className="text-right">
-                <div className="text-xl font-semibold tracking-tight">
-                  {formatSavedTime(summary.timeSavedMs)}
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  {formatDictationCount(summary.dictations)}
-                </div>
-              </CardAction>
-            </CardHeader>
-            <CardContent>
-              <MostUsedApps rows={summary.appRows} />
-            </CardContent>
-          </Card>
-        </section>
-      </main>
-    </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
 type AnalyticsSnapshotState = {
   error: string | null;
-  records: DictationRecord[];
+  latestKey: string | null;
+  month: AnalyticsSummary;
   status: "idle" | "loading" | "loaded" | "error";
   summary: AnalyticsSummary;
 };
 
-const emptyAnalyticsSummary = buildAnalyticsSummary([]);
+function emptySnapshot(): AnalyticsSnapshotState {
+  return {
+    error: null,
+    latestKey: null,
+    status: "idle",
+    summary: buildAnalyticsSummary([]),
+    month: buildAnalyticsSummary([], 30),
+  };
+}
 
-let analyticsSnapshotState: AnalyticsSnapshotState = {
-  error: null,
-  records: [],
-  status: "idle",
-  summary: emptyAnalyticsSummary,
-};
+let analyticsSnapshotState = emptySnapshot();
 let analyticsSnapshotLoadPromise: Promise<void> | null = null;
 const analyticsSnapshotListeners = new Set<() => void>();
 
@@ -204,25 +301,43 @@ export function useAnalyticsSnapshot(): AnalyticsSnapshotState {
   );
 
   useEffect(() => {
-    void loadAnalyticsSnapshot({ force: false });
+    void checkSnapshot();
+    window.addEventListener("focus", checkSnapshot);
+    const timer = window.setInterval(checkSnapshot, 30_000);
+    return () => {
+      window.removeEventListener("focus", checkSnapshot);
+      window.clearInterval(timer);
+    };
   }, []);
 
   return snapshot;
 }
 
-export function refreshAnalyticsSnapshot() {
-  return loadAnalyticsSnapshot({ force: true });
+function latestKey(record?: DictationRecord) {
+  return record ? `${record.recordId}/${record.insertion.status}` : null;
+}
+
+async function checkSnapshot() {
+  const cached = analyticsSnapshotState;
+  if (cached.status === "loading") return;
+  if (cached.status !== "loaded" || cached.summary.trendRows[6].key !== formatDateKey(new Date(Date.now()))) {
+    return refreshAnalyticsSnapshot();
+  }
+  // A dictation can finish in another window while Home is unmounted.
+  if (document.hidden) return;
+  try {
+    const [latest] = await getRecentDictationRecords(1);
+    if (cached === analyticsSnapshotState && latestKey(latest) !== cached.latestKey) {
+      return refreshAnalyticsSnapshot();
+    }
+  } catch {
+    // Keep the cached view until the next check or explicit refresh.
+  }
 }
 
 export function resetAnalyticsSnapshotCacheForTests() {
   analyticsSnapshotLoadPromise = null;
-  analyticsSnapshotState = {
-    error: null,
-    records: [],
-    status: "idle",
-    summary: emptyAnalyticsSummary,
-  };
-  emitAnalyticsSnapshotChange();
+  setAnalyticsSnapshotState(emptySnapshot());
 }
 
 function subscribeToAnalyticsSnapshot(listener: () => void) {
@@ -248,20 +363,16 @@ function setAnalyticsSnapshotState(nextState: AnalyticsSnapshotState) {
   emitAnalyticsSnapshotChange();
 }
 
-async function loadAnalyticsSnapshot({ force }: { force: boolean }) {
-  if (
-    (!force && analyticsSnapshotState.status === "loaded") ||
-    analyticsSnapshotState.status === "loading"
-  ) {
+export async function refreshAnalyticsSnapshot() {
+  if (analyticsSnapshotState.status === "loading") {
     return analyticsSnapshotLoadPromise;
   }
 
   if (!isTauriRuntime()) {
     setAnalyticsSnapshotState({
+      ...emptySnapshot(),
       error: "Analytics reads local activity only in the desktop runtime.",
-      records: [],
       status: "error",
-      summary: emptyAnalyticsSummary,
     });
     return null;
   }
@@ -276,20 +387,20 @@ async function loadAnalyticsSnapshot({ force }: { force: boolean }) {
     .then((records) => {
       setAnalyticsSnapshotState({
         error: null,
-        records,
+        latestKey: latestKey(records[0]),
+        month: buildAnalyticsSummary(records, 30),
         status: "loaded",
         summary: buildAnalyticsSummary(records),
       });
     })
     .catch((loadError: unknown) => {
       setAnalyticsSnapshotState({
+        ...emptySnapshot(),
         error:
           loadError instanceof Error
             ? loadError.message
             : "Failed to load local analytics.",
-        records: [],
         status: "error",
-        summary: emptyAnalyticsSummary,
       });
     })
     .finally(() => {
@@ -299,414 +410,71 @@ async function loadAnalyticsSnapshot({ force }: { force: boolean }) {
   return analyticsSnapshotLoadPromise;
 }
 
-export function TimeSavedHero({ summary }: { summary: AnalyticsSummary }) {
-  return (
-    <section className="overflow-hidden rounded-xl bg-card text-card-foreground shadow-sm ring-1 ring-foreground/10">
-      <div className="grid gap-0 lg:grid-cols-[minmax(0,22rem)_1fr]">
-        <div className="flex flex-col justify-between gap-5 bg-primary p-5 text-primary-foreground sm:p-6">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <div className="text-sm font-medium opacity-90">Time saved</div>
-              <div className="mt-3 font-heading text-5xl font-semibold leading-none tracking-tight sm:text-6xl">
-                {formatSavedTime(summary.timeSavedMs)}
-              </div>
-            </div>
-            <SparklesIcon aria-hidden="true" className="mt-1 shrink-0 opacity-90" />
-          </div>
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            <div className="rounded-lg bg-primary-foreground/12 p-3">
-              <div className="font-medium">
-                {formatSavedTime(summary.todayTimeSavedMs)}
-              </div>
-              <div className="mt-1 opacity-85">Saved today</div>
-            </div>
-            <div className="rounded-lg bg-primary-foreground/12 p-3">
-              <div className="font-medium">
-                {summary.bestDay ? summary.bestDay.label : "No best day"}
-              </div>
-              <div className="mt-1 opacity-85">Top day</div>
-            </div>
-          </div>
-        </div>
-        <div className="flex min-w-0 flex-col gap-4 p-5 sm:p-6">
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <div className="text-sm font-medium">Seven-day trend</div>
-              <div className="text-sm text-muted-foreground">
-                {formatNumber(summary.minutesSaved)} minutes saved this week
-              </div>
-            </div>
-            <Badge variant="outline" className="mt-1 w-fit gap-1.5">
-              <ActivityIcon aria-hidden="true" />
-              {summary.activeDays} active days
-            </Badge>
-          </div>
-          <MiniTrendLine rows={summary.trendRows} />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-type MetricCardProps = {
-  icon: LucideIcon;
-  label: string;
-  value: string;
-  detail: string;
-};
-
-function MetricCard({ icon: Icon, label, value, detail }: MetricCardProps) {
-  return (
-    <Card size="sm" className="border-border/70 shadow-sm">
-      <CardHeader>
-        <CardTitle className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
-          <span className="truncate">{label}</span>
-          <Icon aria-hidden="true" className="shrink-0" />
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex min-h-16 flex-col justify-end">
-        <div className="text-3xl font-semibold leading-none tracking-tight">{value}</div>
-        <div className="mt-3 truncate text-xs text-muted-foreground">{detail}</div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function AnalyticsEmptyState() {
-  return (
-    <Empty className="border border-border/70 bg-muted/20">
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <KeyboardIcon aria-hidden="true" />
-        </EmptyMedia>
-        <EmptyTitle>No dictation activity yet</EmptyTitle>
-        <EmptyDescription>
-          Your time saved, words, and app usage will appear here after local
-          dictation records are saved.
-        </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
-  );
-}
-
-function ProductivityChart({ rows }: { rows: TrendRow[] }) {
-  const maxValue = Math.max(1, ...rows.map((row) => row.minutesSaved));
-  const topTick = getNiceChartMax(maxValue);
-  const ticks = [
-    topTick,
-    Math.round(topTick * 0.75),
-    Math.round(topTick * 0.5),
-    Math.round(topTick * 0.25),
-    0,
-  ];
-
-  return (
-    <div
-      aria-label={formatTrendAriaLabel("Productivity this week", rows)}
-      role="img"
-      className="grid min-h-72 grid-cols-[2rem_minmax(0,1fr)] gap-3"
-    >
-      <div className="flex flex-col justify-between py-3 text-xs text-muted-foreground">
-        {ticks.map((tick) => (
-          <span key={tick}>{tick}</span>
-        ))}
-      </div>
-      <div className="grid min-w-0 grid-cols-7 items-end gap-2 border-b border-border/80 bg-[linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] bg-[length:100%_25%] px-2 pt-3 pb-4 sm:gap-3 sm:px-4">
-        {rows.map((row) => (
-          <div key={row.key} className="flex min-w-0 flex-col items-center gap-2">
-            <div className="h-4 text-xs font-medium tabular-nums">
-              {row.minutesSaved > 0 ? row.minutesSaved : ""}
-            </div>
-            <div
-              className={cn(
-                "w-full max-w-10 rounded-t-md shadow-sm",
-                row.minutesSaved === maxValue && row.minutesSaved > 0
-                  ? "bg-chart-1"
-                  : row.minutesSaved > 0
-                    ? "bg-chart-1/65"
-                    : "bg-muted",
-              )}
-              style={{
-                height:
-                  row.minutesSaved > 0
-                    ? `${Math.max(0.12, row.minutesSaved / topTick) * 11}rem`
-                    : "0.375rem",
-              }}
-            />
-            <div
-              className={cn(
-                "min-w-0 text-center text-[0.7rem] leading-4 sm:text-xs",
-                row.minutesSaved === maxValue && row.minutesSaved > 0
-                  ? "font-medium text-foreground"
-                  : "text-muted-foreground",
-              )}
-            >
-              <div>{row.label}</div>
-              <div>{row.dateLabel}</div>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function MostUsedApps({ rows }: { rows: AppRow[] }) {
-  if (rows.length === 0) {
-    return (
-      <div className="py-12 text-center text-sm text-muted-foreground">
-        App usage appears after successful dictations.
-      </div>
-    );
-  }
-
-  return (
-    <div
-      aria-label={formatAppUsageAriaLabel(rows)}
-      role="img"
-      className="flex flex-col divide-y divide-border/70"
-    >
-      {rows.map((row, index) => (
-        <div
-          key={row.label}
-          className="flex flex-col gap-2.5 py-3 first:pt-0 last:pb-0"
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <Badge
-              variant={index === 0 ? "default" : "secondary"}
-              className="size-6 shrink-0 rounded-full p-0 tabular-nums"
-            >
-              {index + 1}
-            </Badge>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-baseline justify-between gap-3">
-                <div className="truncate text-sm font-medium">{row.label}</div>
-                <div className="shrink-0 text-sm font-semibold tabular-nums">
-                  {formatPercent(row.share)}
-                </div>
-              </div>
-              <div className="text-xs text-muted-foreground">
-                {formatDictationCount(row.count)}
-              </div>
-            </div>
-          </div>
-          <div className="h-2.5 overflow-hidden rounded-full bg-muted">
-            <div
-              className={cn(
-                "h-full rounded-full",
-                index === 0 ? "bg-chart-1" : "bg-chart-1/60",
-              )}
-              style={{ width: `${Math.max(4, row.share * 100)}%` }}
-            />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function MiniTrendLine({ rows }: { rows: TrendRow[] }) {
-  const width = 640;
-  const height = 128;
-  const horizontalPadding = 24;
-  const plotTop = 14;
-  const plotBottom = 90;
-  const labelY = 118;
-  const chartWidth = width - horizontalPadding * 2;
-  const chartHeight = plotBottom - plotTop;
-  const maxValue = Math.max(1, ...rows.map((row) => row.minutesSaved));
-  const points = rows.map((row, index) => {
-    const x =
-      horizontalPadding +
-      (chartWidth / Math.max(rows.length - 1, 1)) * index;
-    const y = plotTop + chartHeight - (row.minutesSaved / maxValue) * chartHeight;
-
-    return { x, y, row };
+export function buildAnalyticsSummary(records: DictationRecord[], days: 7 | 30 = 7): AnalyticsSummary {
+  const today = new Date(Date.now());
+  const trendRows = Array.from({ length: days }, (_, index) => {
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - days + index + 1);
+    return {
+      key: formatDateKey(date),
+      label: formatWeekday(date),
+      dateLabel: formatShortDate(date),
+      words: 0,
+      dictations: 0,
+      timeSavedMs: 0,
+    };
   });
-  const path = points
-    .map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`)
-    .join(" ");
-
-  return (
-    <svg
-      aria-label={formatTrendAriaLabel("Seven-day trend", rows)}
-      role="img"
-      className="h-32 w-full overflow-visible"
-      viewBox={`0 0 ${width} ${height}`}
-    >
-      {[plotTop, plotTop + chartHeight / 2, plotBottom].map((y) => (
-        <line
-          key={y}
-          x1={horizontalPadding}
-          x2={width - horizontalPadding}
-          y1={y}
-          y2={y}
-          className="stroke-border"
-          opacity="0.7"
-          strokeDasharray={y === plotBottom ? undefined : "3 5"}
-        />
-      ))}
-      <path
-        d={`${path} L ${width - horizontalPadding} ${plotBottom} L ${horizontalPadding} ${plotBottom} Z`}
-        className="fill-chart-1"
-        opacity="0.08"
-      />
-      <path
-        d={path}
-        fill="none"
-        className="stroke-chart-1"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="3"
-      />
-      {points.map((point) => (
-        <g key={point.row.key}>
-          {point.row.minutesSaved > 0 ? (
-            <text
-              x={point.x}
-              y={Math.max(10, point.y - 9)}
-              textAnchor="middle"
-              className="fill-foreground text-[11px] font-semibold tabular-nums"
-            >
-              {point.row.minutesSaved}
-            </text>
-          ) : null}
-          <circle
-            cx={point.x}
-            cy={point.y}
-            className="fill-card stroke-chart-1"
-            r="4"
-            strokeWidth="2.5"
-          />
-          <text
-            x={point.x}
-            y={labelY}
-            textAnchor="middle"
-            className="fill-muted-foreground text-[11px] font-medium"
-          >
-            {point.row.label}
-          </text>
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-export function buildAnalyticsSummary(records: DictationRecord[]): AnalyticsSummary {
-  const trendRows = buildTrendRows(records);
-  const trendKeys = new Set(trendRows.map((row) => row.key));
-  const successfulRecords = records.filter((record) => {
-    if (!isSuccessful(record)) {
-      return false;
-    }
-
-    const capturedAt = parseRecordDate(record);
-
-    return capturedAt ? trendKeys.has(formatDateKey(capturedAt)) : false;
-  });
-  const todayKey = formatDateKey(new Date());
+  const buckets = new Map(trendRows.map((row) => [row.key, row]));
   const appCounts = new Map<string, number>();
-  const activeDayKeys = new Set<string>();
+  const insertionTimes: number[] = [];
   let words = 0;
   let timeSavedMs = 0;
-  let todayTimeSavedMs = 0;
+  let dictations = 0;
 
-  for (const record of successfulRecords) {
+  for (const record of records) {
+    if (record.mode !== "dictation" || !isSuccessful(record)) continue;
+    const date = parseRecordDate(record);
+    const row = date && buckets.get(formatDateKey(date));
+    if (!row) continue;
+
     const wordCount = getWordCount(record);
     const savedMs = getSavedTimeMs(record, wordCount);
-    const capturedAt = parseRecordDate(record);
-    const capturedKey = capturedAt ? formatDateKey(capturedAt) : null;
-
     words += wordCount;
     timeSavedMs += savedMs;
-    if (capturedKey === todayKey) {
-      todayTimeSavedMs += savedMs;
-    }
-    if (capturedKey) {
-      activeDayKeys.add(capturedKey);
-    }
+    dictations++;
+    row.words += wordCount;
+    row.timeSavedMs += savedMs;
+    row.dictations++;
 
-    const appLabel = formatAppLabel(record.target.windowTitle);
-    appCounts.set(appLabel, (appCounts.get(appLabel) ?? 0) + 1);
+    const label = formatAppLabel(record.target.windowTitle);
+    appCounts.set(label, (appCounts.get(label) ?? 0) + 1);
+
+    if (record.insertion.status === "inserted") {
+      const stopped = Date.parse(record.timeline?.recordingStoppedAt ?? "");
+      const inserted = Date.parse(record.timeline?.insertionCompletedAt ?? "");
+      if (inserted >= stopped) insertionTimes.push(inserted - stopped);
+    }
   }
 
+  insertionTimes.sort((a, b) => a - b);
+  const middle = Math.floor(insertionTimes.length / 2);
+  const medianInsertionMs = insertionTimes.length
+    ? (insertionTimes[middle] + insertionTimes[Math.floor((insertionTimes.length - 1) / 2)]) / 2
+    : null;
+
   return {
-    activeDays: activeDayKeys.size,
+    activeDays: trendRows.filter((row) => row.dictations > 0).length,
     appRows: [...appCounts.entries()]
-      .map(([label, count]) => ({
-        label,
-        count,
-        share: successfulRecords.length > 0 ? count / successfulRecords.length : 0,
-      }))
+      .map(([label, count]) => ({ label, count, share: count / dictations }))
       .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
       .slice(0, 5),
-    bestDay: findBestTrendDay(trendRows),
     dateRangeLabel: buildDateRangeLabel(trendRows),
-    dictations: successfulRecords.length,
-    minutesSaved: Math.round(timeSavedMs / 60_000),
+    dictations,
+    medianInsertionMs,
     timeSavedMs,
-    todayTimeSavedMs,
+    todayTimeSavedMs: trendRows[days - 1]?.timeSavedMs ?? 0,
     trendRows,
     words,
   };
-}
-
-function findBestTrendDay(rows: TrendRow[]): TrendRow | null {
-  const best = rows.reduce<TrendRow | null>((currentBest, row) => {
-    if (!currentBest || row.minutesSaved > currentBest.minutesSaved) {
-      return row;
-    }
-
-    return currentBest;
-  }, null);
-
-  return best && best.minutesSaved > 0 ? best : null;
-}
-
-function buildTrendRows(records: DictationRecord[]): TrendRow[] {
-  const latestTimestamp = Math.max(
-    Date.now(),
-    ...records
-      .map((record) => Date.parse(record.capturedAt))
-      .filter((timestamp) => Number.isFinite(timestamp)),
-  );
-  const latestDate = startOfLocalDay(new Date(latestTimestamp));
-  const buckets = Array.from({ length: TREND_BUCKET_COUNT }, (_, index) => {
-    const date = new Date(latestDate);
-    date.setDate(latestDate.getDate() - (TREND_BUCKET_COUNT - 1 - index));
-
-    return {
-      date,
-      key: formatDateKey(date),
-      savedMs: 0,
-    };
-  });
-  const bucketMap = new Map(buckets.map((bucket) => [bucket.key, bucket]));
-
-  for (const record of records) {
-    if (!isSuccessful(record)) {
-      continue;
-    }
-
-    const capturedAt = parseRecordDate(record);
-    if (!capturedAt) {
-      continue;
-    }
-
-    const bucket = bucketMap.get(formatDateKey(capturedAt));
-    if (!bucket) {
-      continue;
-    }
-
-    bucket.savedMs += getSavedTimeMs(record, getWordCount(record));
-  }
-
-  return buckets.map((bucket) => ({
-    key: bucket.key,
-    label: formatWeekday(bucket.date),
-    dateLabel: formatShortDate(bucket.date),
-    minutesSaved: Math.round(bucket.savedMs / 60_000),
-  }));
 }
 
 function getWordCount(record: DictationRecord): number {
@@ -722,7 +490,8 @@ function getWordCount(record: DictationRecord): number {
 
 function getSavedTimeMs(record: DictationRecord, words: number): number {
   const estimatedTypingMs = (words / TYPING_WORDS_PER_MINUTE) * 60_000;
-  const dictationMs = getEndToEndMs(record) ?? 0;
+  const dictationMs = getEndToEndMs(record);
+  if (dictationMs === null) return 0;
 
   return Math.max(0, Math.round(estimatedTypingMs - dictationMs));
 }
@@ -756,50 +525,27 @@ function parseRecordDate(record: DictationRecord): Date | null {
 }
 
 function formatAppLabel(windowTitle: string | null | undefined): string {
-  const normalizedTitle = windowTitle
-    ?.replace(/^[^\p{L}\p{N}]+/u, "")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  if (!normalizedTitle) {
-    return "Other";
-  }
-
-  if (/visual studio code|vs code|code/i.test(normalizedTitle)) {
-    return "VS Code";
-  }
-  if (/chrome/i.test(normalizedTitle)) {
-    return "Chrome";
-  }
-  if (/notepad/i.test(normalizedTitle)) {
-    return "Notepad";
-  }
-  if (/\bvaak$/i.test(normalizedTitle)) {
-    return "Vaak";
-  }
-
-  return normalizedTitle;
+  // Unrecognized titles can contain private document names or browser tabs.
+  const title = windowTitle?.trim() ?? "";
+  if (/\b(?:visual studio code|vs code)$/i.test(title)) return "VS Code";
+  if (/\bchrome$/i.test(title)) return "Chrome";
+  if (/\bnotepad$/i.test(title)) return "Notepad";
+  if (/\bvaak$/i.test(title)) return "Vaak";
+  if (/\bMicrosoft Edge$/i.test(title)) return "Edge";
+  if (/\bFirefox$/i.test(title)) return "Firefox";
+  return "Other";
 }
 
 function buildDateRangeLabel(rows: TrendRow[]): string {
-  const first = rows[0];
-  const last = rows[rows.length - 1];
-
-  if (!first || !last) {
-    return "Last 7 days";
-  }
-
-  return `${first.dateLabel} - ${last.dateLabel}`;
+  return `${rows[0].dateLabel} – ${rows[rows.length - 1].dateLabel}`;
 }
 
-function formatSavedTime(value: number): string {
-  const minutes = Math.round(value / 60_000);
-
-  if (minutes >= 1) {
-    return `${formatNumber(minutes)} min`;
-  }
-
-  return `${Math.round(value / 1000)} sec`;
+export function formatSavedTime(value: number): string {
+  const seconds = Math.round(value / 1000);
+  if (seconds < 60) return `${seconds} sec`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
 function formatNumber(value: number): string {
@@ -814,46 +560,6 @@ function formatDictationCount(value: number): string {
 
 function formatPercent(value: number): string {
   return `${Math.round(value * 100)}%`;
-}
-
-function formatTrendAriaLabel(title: string, rows: TrendRow[]): string {
-  const values = rows
-    .map(
-      (row) =>
-        `${row.label} ${formatNumber(row.minutesSaved)} ${row.minutesSaved === 1 ? "minute" : "minutes"}`,
-    )
-    .join(", ");
-
-  return `${title}: ${values}.`;
-}
-
-function formatAppUsageAriaLabel(rows: AppRow[]): string {
-  const values = rows
-    .map(
-      (row) =>
-        `${row.label} ${formatPercent(row.share)}, ${formatDictationCount(row.count)}`,
-    )
-    .join("; ");
-
-  return `App usage: ${values}.`;
-}
-
-function getNiceChartMax(value: number): number {
-  if (value <= 5) {
-    return 5;
-  }
-  if (value <= 10) {
-    return 10;
-  }
-  if (value <= 20) {
-    return 20;
-  }
-
-  return Math.ceil(value / 10) * 10;
-}
-
-function startOfLocalDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
 function formatDateKey(date: Date): string {

@@ -206,6 +206,9 @@ describe("HotkeyReadinessStep", () => {
       />,
     );
 
+    expect(screen.getByRole("meter", { name: "Microphone level" })).toBeVisible();
+    expect(screen.getByText("Release the keys to finish")).toBeVisible();
+
     dictationSessionState.hookValue = {
       ...dictationSessionState.hookValue,
       activeMode: "idle",

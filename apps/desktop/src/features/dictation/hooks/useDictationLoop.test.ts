@@ -177,7 +177,7 @@ describe("useDictationLoop", () => {
       "live-record",
       expect.objectContaining({
         insertion: expect.objectContaining({
-          errorCode: "invalid_session", errorMessage: expect.stringMatching(/sign in.*speech provider/i),
+          errorCode: "invalid_session", errorMessage: "vaak: Open Account and sign in to Managed Vaak again.",
         }),
       }),
     ));

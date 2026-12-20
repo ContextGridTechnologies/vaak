@@ -41,7 +41,7 @@ export const allSettingsSections: readonly SettingsSectionConfig[] = [
   {
     value: "keyboard-shortcut",
     label: "Keyboard shortcut",
-    description: "Change the hold-to-talk shortcut used by the voice capsule.",
+    description: "Hold these keys while you speak, then release to insert text.",
     icon: KeyboardIcon,
   },
   {
@@ -53,7 +53,7 @@ export const allSettingsSections: readonly SettingsSectionConfig[] = [
   {
     value: "system",
     label: "System",
-    description: "Control how Vaak integrates with your desktop session.",
+    description: "Choose how Vaak starts, what appears in history and what you share.",
     icon: SettingsIcon,
   },
   {

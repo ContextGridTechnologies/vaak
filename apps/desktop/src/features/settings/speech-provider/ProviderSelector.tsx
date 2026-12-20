@@ -11,6 +11,7 @@ import type { SpeechProviderId } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
 
 type ProviderSelectorProps = {
+  showKeySetup?: boolean;
   selectedProviderId: SpeechProviderId;
   onSelectProvider: (providerId: SpeechProviderId) => void;
 };
@@ -19,16 +20,19 @@ const speechProviderCatalog = providerCatalog.filter(isSpeechProvider);
 
 export function ProviderSelector({
   selectedProviderId,
+  showKeySetup = false,
   onSelectProvider,
 }: ProviderSelectorProps) {
   return (
     <FieldGroup>
       <Field>
-        <FieldLabel>Provider</FieldLabel>
-        <FieldDescription>
-          Select the transcription service used for dictation.
-        </FieldDescription>
-        <div className="grid grid-cols-2 gap-2 pt-2 md:grid-cols-3 lg:grid-cols-5">
+        <FieldLabel>{showKeySetup ? "Use your own API key" : "Provider"}</FieldLabel>
+        {showKeySetup && (
+          <FieldDescription>
+            Choose a service to configure. Saving its settings switches dictation to that provider.
+          </FieldDescription>
+        )}
+        <div className={cn("grid grid-cols-2 pt-1", showKeySetup ? "gap-2 sm:grid-cols-3" : "gap-1.5 sm:grid-cols-1")}>
           {speechProviderCatalog.map((provider) => (
             <Button
               key={provider.id}
@@ -37,8 +41,9 @@ export function ProviderSelector({
               aria-pressed={selectedProviderId === provider.id}
               className={cn(
                 "min-h-12 justify-center rounded-md px-4 py-2 text-sm font-medium shadow-none",
+                !showKeySetup && "min-h-10 justify-start rounded-lg",
                 selectedProviderId === provider.id &&
-                  "border-primary bg-primary/10 text-foreground hover:bg-primary/10",
+                  "border-primary bg-primary/10 text-foreground hover:bg-primary/10 dark:border-primary dark:bg-primary/15 dark:hover:bg-primary/20",
               )}
               onClick={() => onSelectProvider(provider.id)}
             >

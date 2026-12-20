@@ -55,7 +55,10 @@ describe("ManagedAccount", () => {
     const tauri = createTauriCommandHarness();
     tauri.resolveCommand("cloud_capabilities",{managedEnabled:true});
     tauri.resolveCommand("cloud_account",{id:"user-one",email:"test@example.com",displayName:"Test",status:"active"});
-    tauri.resolveCommand("cloud_wallet",{availableMs:60000,reservedMs:0,balanceMs:60000});
+    tauri.resolveCommand("cloud_wallet", {
+      availableMs: 60000, reservedMs: 0, balanceMs: 60000,
+      price: { currency: "USD", amountMinor: 500, creditMs: 30000000 },
+    });
     tauri.resolveCommand("cloud_usage",{items:[],nextCursor:null});
     tauri.resolveCommand("get_selected_speech_provider","openai");
     tauri.resolveCommand("save_selected_speech_provider",()=>{tauri.resolveCommand("get_selected_speech_provider","vaak");return "vaak";});
@@ -64,7 +67,12 @@ describe("ManagedAccount", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button",{name:"Use Managed Vaak"}));
     await waitFor(() => expect(ready).toHaveBeenLastCalledWith(true));
-    expect(screen.getByRole("button",{name:"Recharge unavailable"})).toBeDisabled();
+    await user.click(screen.getByText("Credits and billing"));
+    expect(screen.getByText("Available credits")).toBeVisible();
+    expect(screen.getByText("60")).toBeVisible();
+    expect(screen.getByText(/\$5 for 30,000 credits/)).toBeVisible();
+    expect(screen.getByText(/1 credit per second/)).toBeVisible();
+    expect(screen.getByText(/Payments are not enabled yet/)).toBeVisible();
     expect(tauri.calls.some(call => /provider_key|transcribe_recording/.test(call.command))).toBe(false);
   });
   it("allows Google sign-in while paid transcription remains disabled", async () => {
@@ -103,7 +111,7 @@ describe("ManagedAccount", () => {
     tauri.rejectCommand("cloud_wallet", { code: "invalid_session", message: "Expired" });
     await user.click(refresh);
     expect(await screen.findByRole("button", { name: "Sign in with Google" })).toBeEnabled();
-    expect(screen.queryByText(/minutes available/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Available credits")).not.toBeInTheDocument();
     expect(ready).toHaveBeenLastCalledWith(false);
     expect(tauri.calls.some(call => call.command === "cloud_logout")).toBe(false);
   });
@@ -118,5 +126,6 @@ describe("ManagedAccount", () => {
     renderApp(<ManagedAccount onReady={ready} />);
     await waitFor(() => expect(ready).toHaveBeenLastCalledWith(false));
     expect(screen.getByRole("button",{name:"Managed Vaak selected"})).toBeDisabled();
+    expect(screen.getByText("0")).toBeVisible();
   });
 });

@@ -11,7 +11,6 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 import {
   alternateDictationShortcutLabel,
   currentDesktopPlatform,
@@ -98,55 +97,27 @@ export function KeyboardShortcutSettingsCard() {
   };
 
   return (
-    <Card size="sm" className="rounded-lg bg-transparent py-0 shadow-none ring-0">
-      <CardContent className="px-0">
+    <Card className="rounded-xl border border-border py-5 shadow-none ring-0">
+      <CardContent className="px-5">
         <FieldGroup className="gap-0">
-          <Separator className="mb-6 bg-border/70" />
-
           <section
             aria-labelledby="keyboard-shortcut-heading"
-            className="flex flex-col gap-4"
+            className="flex items-center justify-between gap-4"
           >
-            <div className="flex min-w-0 items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <h3
-                  id="keyboard-shortcut-heading"
-                  className="text-base font-semibold text-foreground"
-                >
-                  Shortcut
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  Choose the key combination used for hold-to-talk.
-                </p>
-              </div>
-              <p className="text-right text-sm font-medium text-muted-foreground">
+            <div className="flex min-w-0 flex-col gap-2">
+              <h3 id="keyboard-shortcut-heading" className="text-[14px] font-medium">
                 Hold to talk
-              </p>
+              </h3>
+              <ShortcutKeys shortcut={bindings.dictation} />
             </div>
-
-            <div className="flex flex-col gap-3 rounded-md border border-border/70 bg-background/70 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 flex-col gap-2">
-                <p className="text-sm font-medium text-foreground">
-                  Current dictation shortcut
-                </p>
-                <ShortcutKeys shortcut={bindings.dictation} />
-              </div>
-
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="w-fit sm:shrink-0"
-                onClick={openEditor}
-              >
-                <KeyboardIcon data-icon="inline-start" aria-hidden="true" />
-                Change shortcut
-              </Button>
-            </div>
+            <Button type="button" size="sm" variant="outline" disabled={isEditing} onClick={openEditor}>
+              <KeyboardIcon data-icon="inline-start" aria-hidden="true" />
+              Change shortcut
+            </Button>
           </section>
 
           {isEditing ? (
-            <FieldGroup className="pt-4">
+            <FieldGroup className="mt-5 border-t border-border pt-4">
               <Field data-invalid={Boolean(shortcutValidationError)}>
                 <FieldLabel htmlFor="settings-dictation-shortcut">
                   Press a new shortcut
@@ -233,7 +204,7 @@ function ShortcutKeys({ shortcut }: { shortcut: string }) {
           {index > 0 ? (
             <span className="text-sm font-medium text-muted-foreground">+</span>
           ) : null}
-          <kbd className="rounded-md border border-border bg-background px-2.5 py-1 text-sm font-medium text-foreground shadow-sm">
+          <kbd className="rounded-lg border border-b-[3px] border-border bg-muted/35 px-3 py-1.5 font-sans text-base font-medium text-foreground">
             {part}
           </kbd>
         </div>

@@ -7,14 +7,13 @@ import {
 } from "lucide-react";
 
 import {
-  FloatingCapsulePreview,
   OnboardingProgressHeader,
   OnboardingShell,
   OnboardingSplitLayout,
 } from "@/features/onboarding/components";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { MicrophoneLevelCheck } from "./components/MicrophoneLevelCheck";
 import {
   Field,
   FieldDescription,
@@ -29,7 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
+import { InputMeter } from "./components/InputMeter";
 import { Spinner } from "@/components/ui/spinner";
 import {
   isSystemDefaultMicrophoneDuplicate,
@@ -75,12 +74,11 @@ export function MicrophoneReadinessStep({
   const setupTitle = activeMicrophone
     ? "Microphone ready"
     : "Microphone access needed";
-  const nextSetup = managed ? "shortcut setup" : "provider setup";
   const setupDescription = activeMicrophone
-    ? `Vaak verified the selected input and can continue to ${nextSetup}.`
+    ? managed ? "Next, set your shortcut." : "Next, connect your speech provider."
     : hasPermission
-      ? `Test the selected input so Vaak can confirm the active microphone before ${nextSetup}.`
-      : `Allow access once so Vaak can confirm your active input before ${nextSetup}.`;
+      ? "Test this input to check that it’s available."
+      : "Allow access so Vaak can check your selected microphone.";
 
   return (
     <OnboardingShell
@@ -88,120 +86,88 @@ export function MicrophoneReadinessStep({
         <OnboardingProgressHeader
           step={managed ? 3 : 2}
           totalSteps={5}
-          title="Check microphone readiness"
-          description="Vaak needs microphone access before you can test dictation."
+          managed={managed}
+          title="Choose your microphone"
+          description="Select an input and check that your voice registers."
         />
       }
-      footerHint="Microphone settings can be changed later in Settings."
+      footerHint="The microphone test runs on this device. Test audio is never uploaded."
     >
-      <OnboardingSplitLayout
-        className="lg:grid-cols-[minmax(0,46rem)_20rem]"
-        main={
-          <Card
-            size="sm"
-            className="mx-auto w-full max-w-[46rem] rounded-lg shadow-none"
-          >
-            <CardContent className="flex flex-col gap-5 p-5">
-              <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-                <div className="relative grid size-24 shrink-0 place-items-center rounded-full border bg-muted/40 text-muted-foreground">
-                  <MicIcon className="size-10" aria-hidden="true" />
-                  <span className="absolute right-1 bottom-1 grid size-7 place-items-center rounded-full border bg-background text-primary shadow-sm">
-                    {activeMicrophone ? (
-                      <span
-                        className="size-2.5 rounded-full bg-primary"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <AlertTriangleIcon
-                        className="size-4"
-                        aria-hidden="true"
-                      />
-                    )}
-                  </span>
-                </div>
-
-                <div className="flex min-w-0 flex-1 flex-col gap-3">
-                  <div className="flex flex-col gap-1">
-                    <p className="text-xl font-medium text-foreground">
-                      {setupTitle}
-                    </p>
-                    <p className="max-w-[32rem] text-sm text-muted-foreground">
-                      {setupDescription}
-                    </p>
-                    {activeMicrophone ? (
-                      <p
-                        className="max-w-[32rem] truncate text-sm text-muted-foreground"
-                        data-testid="active-microphone-label"
-                        title={activeMicrophoneDisplay}
-                      >
-                        {activeMicrophoneDisplay}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={hasPermission ? "outline" : "default"}
-                      disabled={isResolving}
-                      onClick={() => void requestMicrophoneAccess()}
-                    >
-                      {isResolving ? (
-                        <Spinner data-icon="inline-start" />
-                      ) : null}
-                      {hasPermission
-                        ? "Test microphone"
-                        : "Allow microphone access"}
-                    </Button>
-                  </div>
-                </div>
-              </div>
-
-              <Separator />
-
+      <div className="overflow-hidden rounded-2xl border bg-card">
+        <OnboardingSplitLayout
+          className="gap-0 sm:grid-cols-[minmax(0,1fr)_17rem] lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-stretch"
+          mainClassName="space-y-6 p-6"
+          asideClassName="border-t bg-muted/35 p-6 sm:border-t-0 sm:border-l"
+          main={
+            <>
               <CompactMicrophoneSelector
                 deviceOptions={devices}
-                isLoading={isLoading}
+                isLoading={isLoading || isResolving}
                 manualUnavailableMessage={manualUnavailableMessage}
                 selection={selection}
                 onRefresh={() => void refresh()}
                 onSelectManual={(deviceId) => void selectManual(deviceId)}
                 onSelectSystem={() => void selectSystem()}
               />
-
-              {deviceError || error ? (
-                <Alert>
-                  <AlertTriangleIcon aria-hidden="true" />
+              <div className="flex items-start gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                  <MicIcon className="size-5" aria-hidden />
+                </span>
+                <div className="min-w-0 space-y-1">
+                  <p className="font-medium">{setupTitle}</p>
+                  {activeMicrophone && (
+                    <p className="truncate text-sm" data-testid="active-microphone-label" title={activeMicrophoneDisplay}>
+                      {activeMicrophoneDisplay}
+                    </p>
+                  )}
+                  <p className="text-sm leading-relaxed text-muted-foreground">{setupDescription}</p>
+                </div>
+              </div>
+              {(deviceError || error) && (
+                <Alert variant="destructive">
+                  <AlertTriangleIcon aria-hidden />
                   <AlertTitle>Needs attention</AlertTitle>
                   <AlertDescription>{deviceError ?? error}</AlertDescription>
                 </Alert>
-              ) : null}
-            </CardContent>
-            <CardFooter className="justify-between gap-3">
+              )}
+            </>
+          }
+          aside={canContinue ? (
+            <MicrophoneLevelCheck
+              key={selection.mode === "manual" ? selection.deviceId : "system"}
+              selection={selection}
+            />
+          ) : (
+            <div className="flex flex-col gap-4">
+              <p className="text-sm font-semibold">Input level</p>
+              <InputMeter level={0} />
+              <p className="min-h-10 text-sm text-muted-foreground">
+                {isManualUnavailable ? "Choose an available microphone." : "Check access to enable the test."}
+              </p>
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
-                onClick={onBack}
+                className="h-9"
+                disabled={isResolving || isManualUnavailable}
+                onClick={() => void requestMicrophoneAccess()}
               >
-                <ArrowLeftIcon data-icon="inline-start" />
-                Back
+                {isResolving && <Spinner data-icon="inline-start" />}
+                {hasPermission ? "Test microphone" : "Allow microphone access"}
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={!canContinue}
-                onClick={onContinue}
-              >
-                Continue
-                <ArrowRightIcon data-icon="inline-end" />
-              </Button>
-            </CardFooter>
-          </Card>
-        }
-        aside={<FloatingCapsulePreview />}
-        asideClassName="lg:justify-self-end"
-      />
+            </div>
+          )}
+        />
+        <div className="flex justify-between gap-3 border-t px-6 py-4">
+          <Button type="button" size="sm" className="h-9 px-4" variant="outline" onClick={onBack}>
+            <ArrowLeftIcon data-icon="inline-start" />
+            Back
+          </Button>
+          <Button type="button" size="sm" className="h-9 px-4" disabled={!canContinue || isResolving} onClick={onContinue}>
+            Continue
+            <ArrowRightIcon data-icon="inline-end" />
+          </Button>
+        </div>
+      </div>
     </OnboardingShell>
   );
 }
@@ -259,8 +225,9 @@ function CompactMicrophoneSelector({
             disabled={isLoading}
           >
             <SelectTrigger
+              aria-label="Default microphone"
               size="sm"
-              className="h-10 w-full min-w-0 text-left sm:flex-1 [&>svg]:shrink-0"
+              className="data-[size=sm]:h-9 w-full min-w-0 text-left sm:flex-1 [&>svg]:shrink-0"
             >
               <SelectValue placeholder="Select microphone">
                 <span
@@ -300,6 +267,7 @@ function CompactMicrophoneSelector({
             type="button"
             variant="outline"
             size="sm"
+            className="h-9"
             onClick={onRefresh}
             disabled={isLoading}
           >

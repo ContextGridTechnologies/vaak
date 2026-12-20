@@ -32,6 +32,7 @@ export function OnboardingGate({ children }: OnboardingGateProps) {
   const [loading, setLoading] = useState(() => isTauriRuntime());
   const [error, setError] = useState<string | null>(null);
   const [savingMode, setSavingMode] = useState<OnboardingMode | null>(null);
+  const [finishing, setFinishing] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
@@ -136,11 +137,15 @@ export function OnboardingGate({ children }: OnboardingGateProps) {
     }
   }
 
-  async function handleCompleteOnboarding() {
+  async function handleCompleteOnboarding(enabled: boolean) {
+    if (finishing) return;
+    setFinishing(true);
     setError(null);
 
     try {
       const savedState = await completeOnboarding();
+      analytics.setUsageAnalyticsEnabled(enabled);
+      if (enabled) analytics.captureAppOpened();
       setState(savedState);
       analytics.capture("onboarding_completed", {
         mode: savedState.selectedMode ?? "local",
@@ -158,6 +163,8 @@ export function OnboardingGate({ children }: OnboardingGateProps) {
       setError(
         err instanceof Error ? err.message : "Unable to finish setup.",
       );
+    } finally {
+      setFinishing(false);
     }
   }
 
@@ -171,14 +178,6 @@ export function OnboardingGate({ children }: OnboardingGateProps) {
 
   if (state?.completed) {
     return children;
-  }
-
-  function handleAnalyticsChoice(enabled: boolean) {
-    analytics.setUsageAnalyticsEnabled(enabled);
-    if (enabled) {
-      analytics.captureAppOpened();
-    }
-    void handleCompleteOnboarding();
   }
 
   if (!state && error) {
@@ -230,6 +229,7 @@ export function OnboardingGate({ children }: OnboardingGateProps) {
   if (state.currentStep === "hotkeyReadiness") {
     return (
       <HotkeyReadinessStep
+        managed={managed}
         error={error}
         onBack={() =>
           void handleStepChange(managed ? "microphoneReadiness" : "providerSetup")
@@ -242,9 +242,11 @@ export function OnboardingGate({ children }: OnboardingGateProps) {
   if (state.currentStep === "analyticsConsent") {
     return (
       <AnalyticsConsentStep
+        managed={managed}
+        finishing={finishing}
         error={error}
         onBack={() => void handleStepChange("hotkeyReadiness")}
-        onChoice={handleAnalyticsChoice}
+        onChoice={handleCompleteOnboarding}
       />
     );
   }
@@ -275,11 +277,10 @@ function OnboardingLoadError({
 }) {
   return (
     <OnboardingShell
+      contentClassName="justify-center"
       header={
         <header className="mx-auto flex w-full max-w-2xl flex-col items-center gap-3 text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-            Vaak setup
-          </p>
+          <RefreshCwIcon className="size-8 text-primary" aria-hidden />
           <div className="flex flex-col gap-2">
             <h1 className="text-balance text-2xl font-semibold leading-tight text-foreground sm:text-3xl">
               Setup needs attention
