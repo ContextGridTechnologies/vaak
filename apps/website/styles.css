@@ -777,7 +777,49 @@ footer div { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 21px
   line-height: 1.55;
 }
 
+.journal {
+  width: min(720px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: clamp(44px, 7vw, 88px) 0;
+  font-size: clamp(17px, 2vw, 19px);
+  line-height: 1.7;
+}
+.journal header {
+  padding-bottom: 32px;
+  margin-bottom: 36px;
+  border-bottom: 1px solid var(--line);
+}
+.journal h1, .journal h2 {
+  line-height: 1.08;
+  text-wrap: balance;
+  margin: 0 0 20px;
+}
+.journal h1 { font-size: clamp(36px, 6vw, 62px); }
+.journal h2 { font-size: clamp(26px, 4vw, 34px); margin-top: 44px; }
+.journal :is(h1, h2) span { white-space: nowrap; }
+.journal .intro { font: clamp(21px, 3vw, 26px)/1.45 var(--serif); margin-bottom: 0; }
+.journal .byline { color: var(--muted); font-size: 14px; margin-bottom: 16px; }
+.journal .byline + h2 { margin-top: 0; }
+.journal a { color: var(--coral); text-decoration: underline; text-underline-offset: 3px; }
+.journal h2 a { color: inherit; text-decoration: none; }
+.journal a:hover { color: var(--coral); text-decoration: underline; }
+.journal table {
+  width: 100%;
+  margin: 26px 0;
+  border-collapse: collapse;
+  font-size: clamp(13px, 2vw, 16px);
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.journal :is(th, td) { padding: 14px clamp(4px, 1.5vw, 14px); border-bottom: 1px solid var(--line); }
+.journal th { text-align: inherit; }
+.journal tr > :first-child { text-align: left; }
+.journal thead { background: var(--coral-soft); }
+.journal tfoot { color: var(--surface); background: var(--deep); font-weight: 700; }
+
 @media (max-width: 980px) {
+  .home-nav { gap: 16px; }
   .hero::before { display: none; }
   .hero-layout { grid-template-columns: 1fr; gap: 50px; }
   .hero-copy-block { max-width: 720px; }
@@ -794,7 +836,7 @@ footer div { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 21px
 
 @media (max-width: 700px) {
   .site-header { width: calc(100% - 40px); height: 68px; }
-  .site-header nav, .site-header .button-small { display: none; }
+  .site-header nav:not(.home-nav), .home-nav a:not(.blog-link), .site-header .button-small { display: none; }
   .hero { padding: 66px 20px 70px; }
   .hero-layout { gap: 40px; }
   .hero-copy-block { padding: 0; }

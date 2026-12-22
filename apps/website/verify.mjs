@@ -146,4 +146,23 @@ const pricingSources = [html, positioning, roadmap].join("\n");
 if (/credits never expire/i.test(pricingSources)) throw new Error("Pricing must not promise non-expiring credits");
 if (/Pro plan with fair-use limits/i.test(roadmap)) throw new Error("Roadmap still describes managed usage as a subscription plan");
 
+const postPath = "/blog/pay-as-you-go-vs-subscription-dictation/";
+const blog = await readFile(new URL("blog/index.html", siteRoot), "utf8");
+const post = await readFile(new URL(postPath.slice(1) + "index.html", siteRoot), "utf8");
+if (!html.includes('href="/blog/"') || !blog.includes(`href="${postPath}"`)) {
+  throw new Error("The article must be reachable from the homepage via the blog");
+}
+for (const [path, source] of [["/blog/", blog], [postPath, post]]) {
+  if (!source.includes(`rel="canonical" href="https://vaak.dev${path}"`) ||
+      !source.includes(`href="/${stylesheetHref}"`)) {
+    throw new Error(`Check the canonical URL and versioned stylesheet for ${path}`);
+  }
+}
+const metadata = JSON.parse(post.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1] ?? "null");
+const headline = post.match(/<h1>(.*?)<\/h1>/)?.[1].replace(/<[^>]*>/g, "");
+if (metadata?.["@type"] !== "BlogPosting" || !headline || metadata.headline !== headline ||
+    metadata.mainEntityOfPage !== `https://vaak.dev${postPath}`) {
+  throw new Error("Article metadata must match the published headline and URL");
+}
+
 console.log("Website structure check passed.");
