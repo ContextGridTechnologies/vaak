@@ -3,155 +3,167 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Vaak is open-source, local-first voice input for every desktop app." />
-    <meta name="theme-color" content="#101914" />
-    <title>Vaak — Open-source voice input for every desktop app</title>
-    <link rel="stylesheet" href="styles.css?v=0dbd95cef1d4" />
+    <meta name="description" content="Type with your voice in any desktop app. Vaak is open-source dictation for Windows and macOS. Bring your own speech provider key and skip the subscription." />
+    <meta name="theme-color" content="#eaf6ff" />
+    <title>Vaak — Open-source voice typing for Windows and macOS</title>
+    <link rel="canonical" href="https://vaak.dev/" />
+    <link rel="icon" href="/public/vaak.png" />
+    <link rel="preload" as="font" href="/public/geist-latin.woff2" type="font/woff2" crossorigin />
+    <link rel="preload" as="image" href="/public/lake.webp" media="(width > 700px)" />
+    <link rel="preload" as="image" href="/public/lake-mobile.webp" media="(max-width: 700px)" />
+    <link rel="stylesheet" href="styles.css?v=9aa2c4bc60e2" />
   </head>
-  <body>
+  <body class="home" id="top">
     <a class="skip-link" href="#main">Skip to content</a>
 
     <header class="site-header">
       <a class="brand" href="#top" aria-label="Vaak home">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6.2 9.5 18h5L20 6.2h-3.9L12 15.3 7.9 6.2Z" /></svg>
-        <span>vaak</span>
+        <img src="/public/vaak.png" width="40" height="40" alt="" />
+        Vaak
       </a>
-      <nav class="home-nav" aria-label="Main navigation">
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="navigation" aria-label="Menu">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18M3 16h18"/></svg>
+      </button>
+      <nav id="navigation" aria-label="Main navigation">
         <a href="#how-it-works">How it works</a>
-        <a href="#control">Why Vaak</a>
         <a href="#pricing">Pricing</a>
-        <a class="blog-link" href="/blog/">Blog</a>
-        <a href="https://github.com/ContextGridTechnologies/vaak" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+        <a href="#faq">FAQ</a>
+        <a href="/blog/">Blog</a>
       </nav>
-      <a class="button button-small" href="https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-Windows-Setup.exe">Download for Windows</a>
+      <a class="github" href="https://github.com/ContextGridTechnologies/vaak" aria-label="GitHub">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.24c-3.34.73-4.04-1.41-4.04-1.41-.54-1.39-1.33-1.76-1.33-1.76-1.09-.75.09-.73.09-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.49 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.43 11.43 0 0 1 6 0c2.29-1.55 3.29-1.23 3.29-1.23.66 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.62-5.48 5.92.43.37.82 1.1.82 2.22v3.3c0 .32.21.7.83.58A12 12 0 0 0 12 .5Z"/></svg>
+        <span>GitHub</span>
+      </a>
+      <a class="button button-small" href="#download">Download <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></a>
     </header>
 
     <main id="main">
-      <section class="hero" id="top">
-        <div class="hero-layout">
-          <div class="hero-copy-block">
-            <p class="eyebrow"><span></span> Open-source desktop software</p>
-            <h1><span class="hero-line">Voice input for</span><br /><em>every desktop app.</em></h1>
-            <p class="hero-copy">Press a hotkey, speak naturally, and Vaak inserts polished text wherever your cursor is. Bring your own AI provider—no account or subscription required.</p>
-            <div class="hero-actions">
-              <a class="button button-primary" href="https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-Windows-Setup.exe">Download for Windows <span aria-hidden="true">↓</span></a>
-              <a class="text-link" href="https://github.com/ContextGridTechnologies/vaak/releases" target="_blank" rel="noreferrer">View all releases <span aria-hidden="true">↗</span></a>
-            </div>
-            <p class="release-note">Free early preview · Windows · No Vaak account required</p>
-          </div>
+      <section class="hero" aria-labelledby="intro">
+        <h1 id="intro">Type with your voice.</h1>
+        <p class="hero-copy">Hold a shortcut and speak naturally. Vaak turns your words into clean text wherever your cursor is.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-Windows-Setup.exe">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="currentColor"><path d="M0 0h9.2v9.2H0zM10.8 0H20v9.2h-9.2zM0 10.8h9.2V20H0zM10.8 10.8H20V20h-9.2z"/></svg>
+            Download for Windows
+          </a>
+          <a class="button button-mac" href="#download">
+            <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M17.1 1c.15 1.32-.45 2.72-1.22 3.63-.82.98-2.13 1.7-3.44 1.59-.18-1.27.49-2.72 1.23-3.56A5.36 5.36 0 0 1 17.1 1Zm3.65 7.53a5.01 5.01 0 0 0-2.46 4.2c.02 3.13 2.73 4.17 2.76 4.18-.02.08-.43 1.5-1.41 2.95-.86 1.24-1.75 2.51-3.15 2.54-1.36.03-1.81-.81-3.38-.81s-2.08.78-3.38.84c-1.35.05-2.39-1.36-3.25-2.6C4.7 17.27 3.34 12.61 5.16 9.46a5.03 5.03 0 0 1 4.27-2.59c1.33-.02 2.58.91 3.39.91s2.31-1.12 3.91-.96c.67.03 2.57.27 4.02 1.71Z"/></svg>
+            macOS preview
+          </a>
+        </div>
+        <p class="hero-note">Free and open source. Bring your own API key.</p>
 
-          <div class="hero-product voice-demo" role="img" aria-label="Vaak listens to natural speech, cleans it up, and inserts polished text into the active desktop app">
-            <div class="demo-window" aria-hidden="true">
-              <div class="demo-titlebar">
-                <span class="demo-app-icon">M</span>
-                <strong>New message</strong>
-                <span class="demo-window-actions">—　□　×</span>
-              </div>
-              <div class="demo-compose">
-                <div class="demo-field"><span>To</span> Alex Morgan</div>
-                <div class="demo-field"><span>Subject</span> Launch review</div>
-                <div class="demo-editor">
-                  <p>Hi Alex,</p>
-                  <div class="demo-text-stage">
-                    <p class="demo-raw"><s>uh</s> quick update <s>so</s> the launch is ready for review tomorrow morning</p>
-                    <p class="demo-clean">Quick update—the launch is ready for review tomorrow morning.<span class="demo-cursor"></span></p>
-                  </div>
-                  <p>Thanks,<br />Nikhil</p>
-                </div>
-              </div>
+        <div class="voice-demo" role="group" aria-label="Dictation examples">
+          <div class="demo-toolbar">
+            <div class="examples" role="group" aria-label="Choose an example">
+              <button type="button" aria-pressed="true" aria-controls="email">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m3 6 9 7 9-7"/></svg>Email
+              </button>
+              <button type="button" aria-pressed="false" aria-controls="chat">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a9 9 0 0 1-12.7 8.2L3 21l1.4-5A9 9 0 1 1 21 11.5Z"/></svg>Chat
+              </button>
+              <button type="button" aria-pressed="false" aria-controls="notes">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v10l-6 6H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm16 12h-6v6M7 8h10M7 12h5"/></svg>Notes
+              </button>
             </div>
-            <div class="cleanup-chip" aria-hidden="true">✓ Filler removed · punctuation added</div>
-            <div class="voice-control" aria-hidden="true">
-              <kbd>Ctrl Space</kbd>
-              <div class="voice-wave">
-                <span></span><span></span><span></span><span></span><span></span>
-              </div>
-              <strong>Listening</strong>
+            <button class="replay" type="button" aria-label="Replay example">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg><span>Replay</span>
+            </button>
+          </div>
+          <div class="transcript" aria-live="polite" aria-atomic="true">
+            <div id="email">
+              <p class="spoken">“hey Maya <s>um</s> can we meet at <s>three actually</s> four”</p>
+              <p class="typed"><span>Hey Maya, can we meet at 4?</span></p>
             </div>
-            <div class="product-caption demo-status-inserted"><span class="pulse"></span> Inserted in your active app</div>
-            <div class="demo-trust">No account. No subscription. Your provider.</div>
+            <div id="chat" aria-hidden="true">
+              <p class="spoken">“<s>uh</s> I’m on my way <s>I’ll</s> I’ll be there in ten”</p>
+              <p class="typed"><span>I’m on my way. I’ll be there in ten.</span></p>
+            </div>
+            <div id="notes" aria-hidden="true">
+              <p class="spoken">“pack a camera <s>um</s> film and a map”</p>
+              <p class="typed"><span>Pack a camera, film, and a map.</span></p>
+            </div>
+          </div>
+          <div class="voice-control" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg>
+            <div class="voice-wave">
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            </div>
+            <kbd>Ctrl</kbd><span>+</span><kbd>Win</kbd>
           </div>
         </div>
       </section>
 
-      <section class="proof-bar" aria-label="Vaak release facts">
-        <a href="https://github.com/ContextGridTechnologies/vaak" target="_blank" rel="noreferrer"><strong>Source available</strong><span>Read the code ↗</span></a>
-        <div><strong>No Vaak account</strong><span>Bring your provider</span></div>
-        <a href="https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-Windows-Setup.exe.sha256"><strong>SHA-256 published</strong><span>Verify the installer ↗</span></a>
-        <a href="https://github.com/ContextGridTechnologies/vaak/releases" target="_blank" rel="noreferrer"><strong>Windows early preview</strong><span>macOS builds on GitHub ↗</span></a>
-      </section>
+      <div class="proof-bar">
+        <a href="https://github.com/ContextGridTechnologies/vaak">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>Open source
+        </a>
+        <a href="#control">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15.5" r="5.5"/><path d="m12 12 9-9m-2 2 2 2m-5 1 2 2M7 16.5h.1"/></svg>Your own provider
+        </a>
+        <a href="privacy.html">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5Z"/><path d="m9 12 2 2 4-5"/></svg>Local history
+        </a>
+        <a href="#pricing">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4.5" width="20" height="15" rx="3"/><path d="M2 10h20M6 15h4"/></svg>No subscription
+        </a>
+      </div>
 
-      <section class="statement" id="how-it-works">
-        <p class="section-label">The workflow</p>
-        <div class="statement-grid">
-          <h2>Voice input should not make you change <em>how</em> you work.</h2>
-          <p>Keep your editor, inbox, CRM, terminal, or browser exactly where it is. Trigger Vaak, speak, and let your words land in the focused field.</p>
-        </div>
+      <section class="workflow wrap" id="how-it-works">
+        <h2>From speech to text in any app</h2>
         <ol class="steps">
-          <li><span>01</span><h3>Press your hotkey</h3><p>Call Vaak without reaching for your mouse.</p></li>
-          <li><span>02</span><h3>Say what you mean</h3><p>Use the speech provider and model you trust.</p></li>
-          <li><span>03</span><h3>Keep moving</h3><p>Clean text appears in the app already in front of you.</p></li>
+          <li><h3>Place your cursor</h3><p>Click where you want to write, whether it’s an email, a chat, or a document.</p></li>
+          <li><h3>Hold and speak</h3><p>Hold <kbd>Ctrl</kbd> + <kbd>Win</kbd> on Windows or <kbd>Control</kbd> + <kbd>Command</kbd> on Mac. You can change the shortcut in Settings.</p></li>
+          <li><h3>Release to insert</h3><p>Vaak sends the recording to your speech provider and inserts the transcript at your cursor. Review it before you send.</p></li>
         </ol>
       </section>
 
-      <section class="feature feature-dark" id="control">
-        <div class="feature-copy">
-          <p class="section-label">Your voice, your rules</p>
-          <h2>Useful on day one.<br />Yours by design.</h2>
-          <p>Vaak has no required hosted account. Bring your own speech provider key, store it through the desktop app’s secure local path, and choose the setup that makes sense for you.</p>
-          <a class="text-link light" href="https://github.com/ContextGridTechnologies/vaak#provider-support" target="_blank" rel="noreferrer">Explore provider support <span aria-hidden="true">↗</span></a>
-        </div>
-        <div class="image-frame image-frame-dark">
-          <img src="public/screenshots/test-provider-ready.png" alt="Vaak showing a speech provider ready for use" />
+      <section class="feature" id="control">
+        <div class="wrap">
+          <div>
+            <h2>Choose who processes your voice</h2>
+            <p>Connect OpenAI, Azure OpenAI, Deepgram, AssemblyAI, ElevenLabs, or Smallest AI. Test your key in Vaak before your first dictation.</p>
+            <p>With your own key, audio goes directly to your chosen provider. Vaak stores your key and dictation history on your computer.</p>
+            <a class="text-link" href="privacy.html">How Vaak handles your data</a>
+          </div>
+          <picture>
+            <source type="image/webp" srcset="public/screenshots/test-provider-ready.webp" />
+            <img src="public/screenshots/test-provider-ready.png" width="1536" height="1024" loading="lazy" alt="Vaak setup showing a successful connection to Azure OpenAI" />
+          </picture>
         </div>
       </section>
 
-      <section class="pricing" id="pricing">
-        <div class="pricing-intro">
-          <div>
-            <p class="section-label">Pricing without lock-in</p>
-            <h2>Pay as you go.<br /><em>Keep the app.</em></h2>
-          </div>
-          <p>Vaak does not put the desktop app behind a subscription. Use Vaak with your own provider at no charge from us, or use prepaid credits for Managed Vaak.</p>
-        </div>
-
+      <section class="pricing wrap" id="pricing">
+        <h2>Pay as you go. Keep the app.</h2>
         <div class="pricing-options">
           <article class="pricing-option">
-            <div class="option-topline"><span>01</span><span class="status-badge">Available now</span></div>
+            <span class="status-badge">Available now</span>
             <h3>Bring your own provider</h3>
-            <p class="price">Free <small>to Vaak</small></p>
-            <p>Vaak charges nothing for local mode. Pay your provider directly, keep your key on your desktop, and switch providers whenever you want.</p>
+            <p class="price">Free <small>desktop app</small></p>
+            <p>Use your own API key and pay your speech provider directly for usage. Vaak adds no fees. You can switch providers whenever you want.</p>
             <ul>
-              <li>No Vaak account</li>
-              <li>Your provider, your bill</li>
-              <li>No Vaak subscription</li>
+              <li>No Vaak account required</li>
+              <li>No monthly subscription</li>
             </ul>
+            <a class="text-link" href="#download">Get the free app</a>
           </article>
-
           <article class="pricing-option pricing-option-managed">
-            <div class="option-topline"><span>02</span><span class="status-badge status-badge-muted">Pilot · Top-ups coming soon</span></div>
+            <span class="status-badge">Private pilot · Top-ups coming soon</span>
             <h3>Managed Vaak credits</h3>
-            <p class="managed-price"><strong>$5</strong><span>USD for 500 credits</span></p>
-            <p>Dictation uses <strong>1 credit per minute</strong>. We round each recording up to the next whole second. Other features may use credits at different rates.</p>
-            <div class="credit-examples" aria-label="Dictation examples">
-              <span><b>30 seconds</b> 0.5 credits</span>
-              <span><b>500 minutes</b> 500 credits</span>
-            </div>
-            <p class="credit-terms">No monthly plan. No automatic renewal. Credit purchases are final, subject to <a href="refunds.html">refund exceptions</a>. Read the <a href="terms.html">terms</a>.</p>
+            <p class="price">$5 <small>USD for 500 credits</small></p>
+            <p>Use Vaak without setting up a provider key. Dictation costs <strong>1 credit per minute</strong>, rounded up to the next whole second per recording.</p>
+            <p>A 30-second recording uses 0.5 credits. Other features may use credits at different rates.</p>
+            <p class="credit-terms">No monthly plan. No automatic renewal. Purchases are final, subject to <a href="refunds.html">refund exceptions</a>. Read the <a href="terms.html">terms</a>.</p>
           </article>
         </div>
-
-        <div class="pricing-promise">
-          <strong>No lock-in.</strong>
-          <span>If you stop topping up, Vaak keeps working—continue with your own provider.</span>
-        </div>
+        <p>If you stop topping up, you can continue with your own provider. <a class="text-link" href="/blog/pay-as-you-go-vs-subscription-dictation/">Compare dictation costs</a></p>
       </section>
 
-      <section class="faq" id="faq">
-        <div class="faq-intro">
-          <p class="section-label">Before you download</p>
-          <h2>Know what stays local.<br /><em>Know what you control.</em></h2>
-          <p>Straight answers about data, providers, pricing, and platform support.</p>
+      <section class="faq wrap" id="faq">
+        <div>
+          <h2>Common questions</h2>
+          <a class="text-link" href="support.html">Get support</a>
         </div>
         <div class="faq-list">
           <details>
@@ -163,7 +175,7 @@
             <p>With your own key, audio goes to your chosen provider. With Managed Vaak, our service forwards audio to a transcription provider. If rewriting is enabled, transcript text goes only to your selected rewrite provider. Each provider applies its own terms and privacy policy.</p>
           </details>
           <details>
-            <summary>What does free to Vaak mean?</summary>
+            <summary>Is Vaak free to use?</summary>
             <p>Vaak does not charge for local mode. Your selected provider may charge for its API usage under its own pricing.</p>
           </details>
           <details>
@@ -172,26 +184,26 @@
           </details>
           <details>
             <summary>Which operating systems are available?</summary>
-            <p>Windows is the primary early-preview download. macOS preview builds are available through GitHub Releases.</p>
+            <p><a href="#download">Download a preview</a> for Windows or macOS. The Mac version is available for both Apple silicon and Intel.</p>
           </details>
         </div>
       </section>
 
-      <section class="download" aria-labelledby="download-heading">
-        <p class="eyebrow"><span></span> Early preview</p>
-        <h2 id="download-heading">Let your desktop<br /><em>listen better.</em></h2>
-        <p>Install Vaak, bring a provider key, and try voice input in the tools you already use.</p>
+      <section class="download" id="download" aria-labelledby="download-heading">
+        <h2 id="download-heading">Download Vaak</h2>
+        <p>Choose the preview for your computer. These early builds are unsigned.</p>
         <div class="download-actions">
-          <a class="button button-primary" href="https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-Windows-Setup.exe">Download for Windows <span aria-hidden="true">↓</span></a>
-          <a class="text-link" href="https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-Windows-Setup.exe.sha256">Verify checksum <span aria-hidden="true">↗</span></a>
+          <a class="button button-primary" href="https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-Windows-Setup.exe">Windows installer</a>
+          <a class="button button-mac" href="https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-macOS-AppleSilicon-Preview.dmg">Mac with Apple silicon</a>
+          <a class="button button-mac" href="https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-macOS-Intel-Preview.dmg">Mac with Intel</a>
         </div>
-        <p class="release-note">macOS preview builds are also available on <a href="https://github.com/ContextGridTechnologies/vaak/releases" target="_blank" rel="noreferrer">GitHub Releases</a>.</p>
+        <a class="text-link" href="https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-Windows-Setup.exe.sha256">Windows SHA-256 checksum</a>
+        <a class="text-link" href="https://github.com/ContextGridTechnologies/vaak/releases">All releases on GitHub</a>
       </section>
     </main>
 
     <footer>
-      <a class="brand" href="#top" aria-label="Back to top"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6.2 9.5 18h5L20 6.2h-3.9L12 15.3 7.9 6.2Z" /></svg><span>vaak</span></a>
-      <p>Open-source voice tooling for desktop workflows.</p>
+      <a class="brand" href="#top" aria-label="Back to top"><img src="/public/vaak.png" width="40" height="40" alt="" />Vaak</a>
       <div>
         <a href="/blog/">Blog</a>
         <a href="privacy.html">Privacy</a>
@@ -200,5 +212,38 @@
         <a class="button button-small" href="support.html">Support</a>
       </div>
     </footer>
+    <script>
+      const menu = document.querySelector(".menu-toggle");
+      document.addEventListener("click", (event) => {
+        if (menu.contains(event.target) || menu.ariaExpanded === "true") {
+          menu.ariaExpanded = menu.ariaExpanded !== "true";
+        }
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && menu.ariaExpanded === "true") {
+          menu.ariaExpanded = "false";
+          menu.focus();
+        }
+      });
+
+      const demo = document.querySelector(".voice-demo");
+      const examples = demo.querySelectorAll(".examples button");
+      for (const button of examples) {
+        button.addEventListener("click", () => {
+          for (const choice of examples) {
+            choice.ariaPressed = choice === button;
+            document.getElementById(choice.getAttribute("aria-controls")).ariaHidden = choice !== button;
+          }
+          replay();
+        });
+      }
+      function replay() {
+        for (const animation of demo.getAnimations({ subtree: true })) {
+          animation.currentTime = 0;
+          animation.play();
+        }
+      }
+      demo.querySelector(".replay").addEventListener("click", replay);
+    </script>
   </body>
 </html>

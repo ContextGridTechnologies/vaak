@@ -11,36 +11,38 @@ const positioning = await readFile(new URL("../../docs/POSITIONING.md", siteRoot
 const roadmap = await readFile(new URL("../../docs/ROADMAP.md", siteRoot), "utf8");
 
 const requiredHtml = [
-  "Open-source voice input for every desktop app",
+  "Open-source voice typing for Windows and macOS",
+  'rel="canonical" href="https://vaak.dev/"',
   "Vaak-Windows-Setup.exe",
   "github.com/ContextGridTechnologies/vaak",
   "aria-label=\"Main navigation\"",
   "alt=\"Vaak",
-  "class=\"hero-layout\"",
-  "Voice input for",
-  "class=\"hero-line\"",
-  "Press a hotkey, speak naturally",
-  "class=\"hero-product voice-demo\"",
-  "class=\"voice-wave\"",
-  "Inserted in your active app",
-  "No account. No subscription. Your provider.",
-  "class=\"proof-bar\"",
-  "Source available",
+  "Type with your voice.",
+  "wherever your cursor is",
+  'class="voice-demo"',
+  'class="voice-wave"',
+  'aria-label="Replay example"',
+  "<kbd>Ctrl</kbd> + <kbd>Win</kbd>",
+  "<kbd>Control</kbd> + <kbd>Command</kbd>",
+  'class="proof-bar"',
+  "Open source",
   "No Vaak account",
-  "SHA-256 published",
-  "Windows early preview",
-  "<section class=\"faq\"",
+  "Windows SHA-256 checksum",
+  "These early builds are unsigned",
+  'id="faq"',
   "What does local-first mean?",
   "Does audio leave my computer?",
-  "What does free to Vaak mean?",
+  "Is Vaak free to use?",
   "What happens if managed credits run out?",
   "Which operating systems are available?",
   "https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-Windows-Setup.exe",
   "https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-Windows-Setup.exe.sha256",
+  "https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-macOS-AppleSilicon-Preview.dmg",
+  "https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-macOS-Intel-Preview.dmg",
   "id=\"pricing\"",
   "Pay as you go.",
   "Keep the app.",
-  "Vaak does not put the desktop app behind a subscription",
+  "No monthly subscription",
   "If you stop topping up",
   "continue with your own provider",
   "No monthly plan. No automatic renewal.",
@@ -101,20 +103,30 @@ if (!css.includes("@media (max-width: 700px)")) {
 }
 
 for (const rule of [
-  "--coral: #b64c2f",
-  "overflow-x: hidden",
+  ":focus-visible",
+  "prefers-reduced-motion: reduce",
   ".voice-demo",
   "@keyframes voice-level",
   "@keyframes text-cleanup",
-  "@keyframes listening-state",
-  "@keyframes inserted-state",
+  '.menu-toggle[aria-expanded="true"]',
   ".voice-demo * { animation: none !important; }",
   ".proof-bar",
   ".faq-list",
-  "color: #d0d6d2",
-  "grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr)",
 ]) {
   if (!css.includes(rule)) throw new Error(`Missing website style requirement: ${rule}`);
+}
+
+for (const name of ["email", "chat", "notes"]) {
+  const example = html.split(`<div id="${name}"`)[1]?.split("</div>")[0];
+  if (!html.includes(`aria-controls="${name}"`) || !example?.includes('class="spoken"') || !example.includes('class="typed"')) {
+    throw new Error(`Missing speech and text example for ${name}`);
+  }
+}
+for (const [, id] of html.matchAll(/(?:href="#|aria-controls=")([^"]+)"/g)) {
+  if (!html.includes(`id="${id}"`)) throw new Error(`Missing homepage target: ${id}`);
+}
+for (const [, asset] of (html + css).matchAll(/(?:src(?:set)?="|url\(")\/?(public\/[^"]+)"/g)) {
+  await readFile(new URL(asset, siteRoot));
 }
 
 if (html.includes("analytics-live.png")) {
@@ -128,7 +140,7 @@ if (html.includes("class=\"principles\"")) {
 const byoPricing = html.match(/<article class="pricing-option">([\s\S]*?)<\/article>/)?.[1] ?? "";
 const managedPricing = html.match(/<article class="pricing-option pricing-option-managed">([\s\S]*?)<\/article>/)?.[1] ?? "";
 
-for (const text of ["Bring your own provider", "Free", "to Vaak", "switch providers whenever you want"]) {
+for (const text of ["Bring your own provider", "Free", "pay your speech provider directly", "switch providers whenever you want"]) {
   if (!byoPricing.includes(text)) throw new Error(`Missing BYO pricing requirement: ${text}`);
 }
 
