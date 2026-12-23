@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const siteRoot = new URL(".", import.meta.url);
@@ -158,23 +158,26 @@ const pricingSources = [html, positioning, roadmap].join("\n");
 if (/credits never expire/i.test(pricingSources)) throw new Error("Pricing must not promise non-expiring credits");
 if (/Pro plan with fair-use limits/i.test(roadmap)) throw new Error("Roadmap still describes managed usage as a subscription plan");
 
-const postPath = "/blog/pay-as-you-go-vs-subscription-dictation/";
 const blog = await readFile(new URL("blog/index.html", siteRoot), "utf8");
-const post = await readFile(new URL(postPath.slice(1) + "index.html", siteRoot), "utf8");
-if (!html.includes('href="/blog/"') || !blog.includes(`href="${postPath}"`)) {
-  throw new Error("The article must be reachable from the homepage via the blog");
+const posts = (await readdir(new URL("blog/", siteRoot), { withFileTypes: true })).filter(entry => entry.isDirectory());
+if (!html.includes('href="/blog/"') || !posts.length) {
+  throw new Error("The homepage must link to a blog with at least one article");
 }
-for (const [path, source] of [["/blog/", blog], [postPath, post]]) {
+for (const path of ["/blog/", ...posts.map(entry => `/blog/${entry.name}/`)]) {
+  const source = path === "/blog/" ? blog : await readFile(new URL(path.slice(1) + "index.html", siteRoot), "utf8");
   if (!source.includes(`rel="canonical" href="https://vaak.dev${path}"`) ||
       !source.includes(`href="/${stylesheetHref}"`)) {
     throw new Error(`Check the canonical URL and versioned stylesheet for ${path}`);
   }
-}
-const metadata = JSON.parse(post.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1] ?? "null");
-const headline = post.match(/<h1>(.*?)<\/h1>/)?.[1].replace(/<[^>]*>/g, "");
-if (metadata?.["@type"] !== "BlogPosting" || !headline || metadata.headline !== headline ||
-    metadata.mainEntityOfPage !== `https://vaak.dev${postPath}`) {
-  throw new Error("Article metadata must match the published headline and URL");
+  if (path === "/blog/") continue;
+  if (!blog.includes(`href="${path}"`)) throw new Error(`Missing blog link to ${path}`);
+  const metadata = JSON.parse(source.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1] ?? "null");
+  const headline = source.match(/<h1>(.*?)<\/h1>/)?.[1].replace(/<[^>]*>/g, "");
+  if (metadata?.["@type"] !== "BlogPosting" || !headline || metadata.headline !== headline ||
+      metadata.mainEntityOfPage !== `https://vaak.dev${path}` || !metadata.inLanguage ||
+      !source.includes(`<html lang="${metadata.inLanguage}">`)) {
+    throw new Error(`Check the article headline, URL and language metadata for ${path}`);
+  }
 }
 
 console.log("Website structure check passed.");
