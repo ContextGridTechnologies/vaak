@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Read five sentences aloud, calculate your word error rate and check whether dictation gets the names, deadlines and quantities in your messages right." />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" href="/public/vaak.png" />
+    <title>How to test speech-to-text accuracy in 100 words | Vaak</title>
+    <link rel="canonical" href="https://vaak.dev/blog/speech-to-text-accuracy-test/" />
+    <link rel="stylesheet" href="/styles.css?v=2e2a621344ca" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="How to test speech-to-text accuracy in 100 words" />
+    <meta property="og:description" content="Read five sentences aloud, calculate your word error rate and check whether dictation gets the names, deadlines and quantities in your messages right." />
+    <meta property="og:url" content="https://vaak.dev/blog/speech-to-text-accuracy-test/" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        "headline": "How to test speech-to-text accuracy in 100 words",
+        "description": "Read five sentences aloud, calculate your word error rate and check whether dictation gets the names, deadlines and quantities in your messages right.",
+        "mainEntityOfPage": "https://vaak.dev/blog/speech-to-text-accuracy-test/",
+        "datePublished": "2026-12-26",
+        "inLanguage": "en",
+        "author": { "@type": "Organization", "name": "Vaak", "url": "https://vaak.dev/" }
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Vaak home">
+        <img src="/public/vaak.png" width="40" height="40" alt="" />Vaak
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="/#how-it-works">How it works</a>
+        <a href="/#pricing">Pricing</a>
+      </nav>
+      <a class="text-link" href="/blog/">All articles</a>
+    </header>
+
+    <main class="journal" id="main">
+      <article>
+        <header>
+          <p class="byline">By the Vaak team · <time datetime="2026-12-26">December 26, 2026</time></p>
+          <h1>How to test <span>speech-to-text</span> accuracy in 100 words</h1>
+          <p class="intro">One transcript drops “please.” Another changes Thursday to Tuesday. Both score a 5% word error rate on the same sentence. Only one moves your deadline by two days.</p>
+        </header>
+
+        <p>Imagine you dictate this message to a colleague.</p>
+        <p>“Please send the revised proposal to Priya by noon on Thursday so the team can review it before the meeting.”</p>
+        <p>That’s 20 words. Here are two ways a transcription could go wrong. We made up both errors to show how the scoring works.</p>
+
+        <table aria-label="Two possible errors in the same 20-word message">
+          <thead>
+            <tr><th scope="col">What changed</th><th scope="col">Error type</th><th scope="col">Word error rate</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">“Please” is missing</th><td>Deletion</td><td>5%</td></tr>
+            <tr><th scope="row">“Thursday” becomes “Tuesday”</th><td>Substitution</td><td>5%</td></tr>
+          </tbody>
+        </table>
+
+        <p>Either way, you have one error in 20 words. Now imagine Priya replies, “I thought we had until Thursday.” You may spend more time sorting out that one word than you saved by dictating the whole message.</p>
+
+        <h2>How to calculate word error rate</h2>
+        <p>Start with a reference transcript, a written record of what you actually said. Find the smallest number of edits that turn those words into the text your dictation tool produced. A missing word is a deletion, an extra word is an insertion, and a replacement counts as one substitution.</p>
+        <p><strong>Word error rate (WER) = (deletions + insertions + substitutions) ÷ reference word count × 100%.</strong></p>
+        <p>Use the word count of the original, even if the software drops a word. In our first example the transcript has 19 words, but the calculation is still 1 ÷ 20. <a href="https://learn.microsoft.com/en-us/azure/ai-services/speech-service/how-to-custom-speech-evaluate-data">Microsoft’s speech evaluation guide</a> walks through a case with several kinds of errors.</p>
+
+        <h2>Try this 100-word dictation test</h2>
+        <p>Open a blank document and use the microphone you normally work with. Read the five lines below at your usual pace, once each. Each line has 20 words. If you stumble, record that line again so the reference matches what you said.</p>
+        <ol>
+          <li><p>Please send the revised proposal to Priya by noon on Thursday so the team can review it before the meeting.</p></li>
+          <li><p>We need fifteen blue folders and fifty white labels for the workshop, so please check both counts before ordering supplies.</p></li>
+          <li><p>Maya said we should not publish the price list today because several customers still need to confirm their delivery dates.</p></li>
+          <li><p>Move the design review from Monday to Wednesday and leave the Friday planning meeting at its usual time and place.</p></li>
+          <li><p>The courier should deliver the samples to reception on the third floor and collect the empty boxes from room seven.</p></li>
+        </ol>
+
+        <p>Save the first transcript before you fix anything. For this exercise, ignore punctuation and capitalisation. Treat “15” and “fifteen” as equivalent, but count “fifty” in place of “fifteen” as an error. Apply the same rule to both transcripts if you’re comparing tools.</p>
+        <p>If you use <a href="/#how-it-works">Vaak</a>, put the cursor in the document, hold your shortcut while reading a line and release it to insert the text. Score the text before you ask any tool to <a href="/privacy">rewrite it</a>. Otherwise a deliberate edit, such as changing “please send” to “kindly send,” could count as a recognition error.</p>
+
+        <h2>Score the words, then check the instructions</h2>
+        <p>With 100 reference words, each error adds one percentage point. Suppose the transcript drops “please” from line one, changes “fifteen” to “fifty” in line two and drops “not” from line three. That’s two deletions and one substitution, so the WER is <strong>3%</strong>.</p>
+        <p>Now check what someone would do if they followed each message exactly as written.</p>
+        <ul>
+          <li>Would the proposal reach Priya by noon on Thursday?</li>
+          <li>Would the order contain 15 folders and 50 labels?</li>
+          <li>Would the team hold off on publishing the price list today?</li>
+          <li>Would the design review move to Wednesday while Friday’s meeting stays put?</li>
+          <li>Would the courier drop the samples on the third floor and collect the boxes from room seven?</li>
+        </ul>
+        <p>In our example, <strong>two of five instructions changed</strong>. Someone could order 35 extra folders and publish the price list too early. That second check is useful even when the overall score looks good. <a href="https://docs.aws.amazon.com/ai/responsible-ai/transcribe-speech-recognition/overview.html">Amazon’s Transcribe evaluation</a> also measures details such as names and digits separately from overall word error rate.</p>
+
+        <h2>What should you do with the result?</h2>
+        <p>Five sentences can tell you where to look when you proofread. They’re too small a sample to rank dictation services. Try another round with fictional names and quantities that resemble your everyday work. If you compare two services that accept recordings, give both the same audio.</p>
+        <p>For the final check, <a href="/blog/dictation-vs-typing-speed/">time yourself getting a message ready to send</a>. A missing “please” might bother you enough to put it back. A wrong deadline matters enough to check every time.</p>
+      </article>
+    </main>
+
+    <footer>
+      <a class="brand" href="/" aria-label="Vaak home"><img src="/public/vaak.png" width="40" height="40" alt="" />Vaak</a>
+      <p>Open-source voice tooling for desktop workflows.</p>
+      <div>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms &amp; Conditions</a>
+        <a href="/refunds">Refunds &amp; Cancellation</a>
+        <a class="button button-small" href="/support">Support</a>
+      </div>
+    </footer>
+  </body>
+</html>
