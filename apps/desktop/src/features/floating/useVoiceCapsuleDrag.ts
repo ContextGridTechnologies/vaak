@@ -23,6 +23,7 @@ import {
 
 type DragState = {
   pointerId: number;
+  captureTarget: HTMLElement;
   startScreenX: number;
   startScreenY: number;
   startWindowX: number;
@@ -59,10 +60,15 @@ export function useVoiceCapsuleDrag() {
       }
 
       setMovementError(null);
-      event.currentTarget.setPointerCapture(event.pointerId);
+      suppressClickRef.current = false;
+      // Chromium sends the click to the capture target, even for a short press.
+      const captureTarget =
+        (event.target as Element).closest("button") ?? event.currentTarget;
+      captureTarget.setPointerCapture(event.pointerId);
 
       const dragState: DragState = {
         pointerId: event.pointerId,
+        captureTarget,
         startScreenX: event.screenX,
         startScreenY: event.screenY,
         startWindowX: 0,
@@ -134,7 +140,7 @@ export function useVoiceCapsuleDrag() {
         return;
       }
 
-      releasePointerCapture(event.currentTarget, event.pointerId);
+      releasePointerCapture(dragState.captureTarget, event.pointerId);
 
       if (!dragState.hasDragged) {
         return;
@@ -180,7 +186,7 @@ export function useVoiceCapsuleDrag() {
       return;
     }
 
-    releasePointerCapture(event.currentTarget, event.pointerId);
+    releasePointerCapture(dragState.captureTarget, event.pointerId);
   }, []);
 
   return {

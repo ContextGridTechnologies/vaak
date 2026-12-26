@@ -1,35 +1,27 @@
 import {
   AlertCircleIcon,
+  ArrowUpRightIcon,
   CheckIcon,
+  ClipboardCheckIcon,
+  CopyIcon,
   Loader2Icon,
   MicIcon,
-  CopyIcon,
-  ExternalLinkIcon,
   SquareIcon,
+  TextCursorInputIcon,
+  XIcon,
 } from "lucide-react";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
+import { useEffect, useState, type PointerEvent as ReactPointerEvent } from "react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import type { DictationLifecycleState } from "@/features/dictation/hooks/useDictationLoop";
-import type { VoiceAgentState } from "./useAssemblyAiVoiceAgent";
+import { currentDesktopPlatform } from "@/lib/desktop-hotkeys";
 import {
   openMainWindow,
   setVoiceCapsuleSizeMode,
+  type VoiceCapsuleSizeModeResult,
 } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
+import type { VoiceAgentState } from "./useAssemblyAiVoiceAgent";
 
 type VoiceCapsuleProps = {
   audioLevel: number;
@@ -48,16 +40,8 @@ type VoiceCapsuleProps = {
   transcript: string | null;
 };
 
-type RecoveryStatus =
-  | "idle"
-  | "copying"
-  | "copied"
-  | "copyFailed"
-  | "openFailed"
-  | "resizeFailed";
-
-type RecoverySide = "above" | "below";
-type RecoveryHorizontalPlacement = "left" | "right";
+type RecoveryStatus = "idle" | "copying" | "copied" | "copyFailed" | "openFailed";
+type RecoveryOutcome = "dismissed" | "timedOut" | "copied";
 
 const RECOVERY_AUTO_CLOSE_MS = 10_000;
 const RECOVERY_SUCCESS_CLOSE_MS = 1_500;
@@ -78,184 +62,145 @@ export function VoiceCapsule({
   state,
   transcript,
 }: VoiceCapsuleProps) {
-  const [recoveryOpen, setRecoveryOpen] = useState(false);
-  const [recoverySide, setRecoverySide] = useState<RecoverySide>("below");
-  const [recoveryHorizontalPlacement, setRecoveryHorizontalPlacement] =
-    useState<RecoveryHorizontalPlacement>("left");
-  const [recoveryStatus, setRecoveryStatus] =
-    useState<RecoveryStatus>("idle");
-  const previousTranscriptRef = useRef<string | null>(null);
-  const visualState = getVoiceCapsuleVisualState(state);
-  const isRecording = visualState === "recording";
-  const isBusy = visualState === "busy";
-  const agentActive = agentState !== "idle" && agentState !== "error";
   const recoverableTranscript = canRecoverInsertion ? transcript?.trim() : "";
-  const showRecovery = Boolean(canRecoverInsertion && recoverableTranscript);
-  const recoveryVisible = showRecovery && recoveryOpen;
-  const recoveryMessage = getRecoveryMessage(recoveryStatus);
-  const Icon =
-    visualState === "error"
-      ? AlertCircleIcon
-      : isRecording
-        ? SquareIcon
-        : isBusy
-          ? Loader2Icon
-          : visualState === "inserted"
-            ? CheckIcon
-            : MicIcon;
+  const [recovery, setRecovery] = useState<"open" | RecoveryOutcome>("dismissed");
+  const [placement, setPlacement] = useState<VoiceCapsuleSizeModeResult | null>({
+    popupPlacement: "below",
+  });
+  const agentActive = agentState !== "idle" && agentState !== "error";
+  const recoveryVisible =
+    Boolean(recoverableTranscript) && recovery === "open" && !agentActive;
+  const above = recoveryVisible && placement?.popupPlacement === "above";
+  const right = recoveryVisible && placement?.popupHorizontalPlacement === "right";
+  const isRecording = state === "recording";
+  const progress =
+    state === "transcribing"
+      ? "Transcribing audio…"
+      : state === "inserting"
+        ? "Inserting text…"
+        : null;
+  const isBusy = progress !== null;
+  const confirmed =
+    state === "inserted" || (recoverableTranscript && recovery === "copied");
+  const failed = state === "error" && !recoverableTranscript;
+  const recordLabel = isRecording
+    ? "Stop recording"
+    : isBusy
+      ? "Dictation busy"
+      : "Start recording";
+  const agentLabel = agentActive ? "Stop voice agent" : "Start voice agent";
+  const recordHint = recordingDisabled
+    ? "Stop the voice agent to record"
+    : failed
+      ? message
+      : recordLabel;
+  const agentHint = isRecording
+    ? "Stop recording to use the voice agent"
+    : agentState === "error"
+      ? message
+      : agentLabel;
+  const Icon = isRecording
+    ? SquareIcon
+    : isBusy
+      ? Loader2Icon
+      : confirmed
+        ? CheckIcon
+        : failed
+          ? AlertCircleIcon
+          : MicIcon;
 
   useEffect(() => {
-    if (!showRecovery) {
-      setRecoveryOpen(false);
-      setRecoveryStatus("idle");
-      previousTranscriptRef.current = null;
-      void setVoiceCapsuleSizeMode("compact").catch(() => {
-        setRecoveryStatus("resizeFailed");
-      });
-      return;
-    }
-
-    if (previousTranscriptRef.current !== recoverableTranscript) {
-      previousTranscriptRef.current = recoverableTranscript ?? null;
-      setRecoveryStatus("idle");
-      setRecoveryOpen(true);
-    }
-  }, [recoverableTranscript, showRecovery]);
+    setRecovery(recoverableTranscript ? "open" : "dismissed");
+  }, [recoverableTranscript]);
 
   useEffect(() => {
-    if (!showRecovery) {
-      return;
-    }
+    if (!recoveryVisible) return;
 
-    if (recoveryOpen) {
-      void setVoiceCapsuleSizeMode("insertionRecoveryOpen")
-        .then((result) => {
-          setRecoverySide(result.popupPlacement);
-          setRecoveryHorizontalPlacement(
-            result.popupHorizontalPlacement ?? "left",
-          );
-        })
-        .catch(() => {
-          setRecoveryStatus("resizeFailed");
-        });
-      return;
-    }
+    // Each native resize is relative to the current position. Open only once,
+    // then use the returned edges to put the capsule back in the same spot.
+    let closed = false;
+    const popup = setVoiceCapsuleSizeMode("insertionRecoveryOpen");
+    void popup.then(
+      (result) => {
+        if (!closed) setPlacement(result);
+      },
+      () => {
+        if (!closed) setPlacement(null);
+      },
+    );
 
-    void setVoiceCapsuleSizeMode(
-      compactModeForRecovery(recoverySide, recoveryHorizontalPlacement),
-    ).catch(() => {
-      setRecoveryStatus("resizeFailed");
-    });
-  }, [recoveryHorizontalPlacement, recoveryOpen, recoverySide, showRecovery]);
+    return () => {
+      closed = true;
+      void popup
+        .then((result) => setVoiceCapsuleSizeMode(compactModeForRecovery(result)))
+        .catch(() => {});
+    };
+  }, [recoveryVisible]);
 
-  useEffect(() => {
-    if (!showRecovery || !recoveryOpen) {
-      return;
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      setRecoveryOpen(false);
-      setRecoveryStatus("idle");
-    }, RECOVERY_AUTO_CLOSE_MS);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [recoveryOpen, recoveryStatus, showRecovery]);
-
-  const closeAfterConfirmation = () => {
-    window.setTimeout(() => {
-      setRecoveryOpen(false);
-      setRecoveryStatus("idle");
-    }, RECOVERY_SUCCESS_CLOSE_MS);
-  };
-
-  const handleCopyTranscript = async () => {
-    if (!recoverableTranscript) {
-      return;
-    }
-
-    setRecoveryStatus("copying");
-    try {
-      await navigator.clipboard.writeText(recoverableTranscript);
-      setRecoveryStatus("copied");
-      closeAfterConfirmation();
-    } catch {
-      setRecoveryStatus("copyFailed");
-    }
-  };
-
-  const handleOpenVoice = async () => {
-    try {
-      await openMainWindow();
-      setRecoveryOpen(false);
-      setRecoveryStatus("idle");
-    } catch {
-      setRecoveryStatus("openFailed");
-    }
+  const reopenAfterTimeout = () => {
+    if (recovery === "timedOut" && !agentActive) setRecovery("open");
   };
 
   return (
     <main
       className={cn(
-        "relative flex h-full w-full bg-transparent p-1.5",
-        recoveryVisible && recoveryHorizontalPlacement === "right"
-          ? "items-end"
-          : "items-start",
-        recoveryVisible && recoverySide === "above"
-          ? "flex-col justify-end"
-          : "flex-col",
+        "flex size-full flex-col gap-2 bg-transparent p-[3px] select-none",
+        right ? "items-end" : "items-start",
+        above && "flex-col-reverse",
       )}
+      onKeyDown={(event) => {
+        if (recoveryVisible && event.key === "Escape") setRecovery("dismissed");
+      }}
     >
-      {recoveryVisible && recoverySide === "above" ? (
-        <RecoveryTray
-          onCopyTranscript={handleCopyTranscript}
-          onOpenVoice={handleOpenVoice}
-          recoveryMessage={recoveryMessage}
-          recoveryStatus={recoveryStatus}
-          side="above"
-        />
-      ) : null}
       <section
         className={cn(
-          "flex h-6 items-center gap-1 overflow-hidden rounded-full border border-white/15 bg-neutral-950/92 px-[3px] py-[2px] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
-          recoveryVisible ? "w-11 shrink-0" : "h-full w-full",
-          showRecovery && "cursor-pointer",
-          visualState === "recording" && "border-emerald-400/45",
-          visualState === "busy" && "border-sky-400/35",
-          visualState === "inserted" && "border-emerald-400/35",
-          visualState === "error" && "border-rose-500/45",
+          "flex h-[30px] w-[50px] shrink-0 items-center rounded-full border border-white/20 bg-popover text-popover-foreground shadow-[0_1px_3px_#0004,inset_0_1px_0_#ffffff0d]",
+          recoverableTranscript && "cursor-pointer",
+          recoveryVisible && !placement && "hidden",
+          isRecording && "border-capsule-accent/60",
+          agentActive && "border-sky-300/60",
+          failed && "border-rose-400/65",
         )}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
-        onClick={() => {
-          if (showRecovery) {
-            setRecoveryOpen(true);
+        onPointerEnter={reopenAfterTimeout}
+        onFocus={reopenAfterTimeout}
+        onClick={(event) => {
+          if (
+            event.target === event.currentTarget &&
+            recoverableTranscript &&
+            !agentActive
+          ) {
+            setRecovery("open");
           }
         }}
       >
         <button
           type="button"
           className={cn(
-            "flex size-5 shrink-0 items-center justify-center rounded-full border border-white/14 bg-white/14 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-colors hover:bg-white/18 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/55 focus-visible:ring-offset-0",
-            visualState === "recording" && "bg-emerald-400/20 text-emerald-100",
-            visualState === "busy" && "bg-sky-400/20 text-sky-100",
-            visualState === "inserted" && "bg-emerald-400/18 text-emerald-100",
-            visualState === "error" && "bg-rose-500/18 text-rose-100",
+            "ml-0.5 grid size-[24px] shrink-0 cursor-pointer place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 focus-visible:outline-1 disabled:cursor-default",
+            isRecording &&
+              "bg-capsule-accent text-background hover:bg-capsule-accent-hover",
+            isBusy && "text-sky-200",
+            confirmed && "bg-emerald-300/15 text-emerald-300",
+            recovery === "timedOut" && "text-capsule-accent",
+            failed && "bg-rose-400/15 text-rose-300",
+            recordingDisabled && "opacity-55",
           )}
           onClick={onToggleRecording}
           disabled={isBusy || recordingDisabled}
-          aria-label={
-            isRecording
-              ? "Stop recording"
-              : isBusy
-                ? "Dictation busy"
-                : "Start recording"
-          }
+          title={progress ?? recordHint}
+          aria-label={recordLabel}
           aria-pressed={isRecording}
         >
           <Icon
-            className={cn("size-3", isBusy && "animate-spin")}
+            className={cn(
+              "size-[14px]",
+              isRecording && "size-[10px] fill-current",
+              isBusy && "motion-safe:animate-spin",
+            )}
             aria-hidden="true"
           />
         </button>
@@ -263,18 +208,20 @@ export function VoiceCapsule({
         <button
           type="button"
           className={cn(
-            "flex h-5 min-w-4 flex-1 items-center justify-center rounded-sm pr-px transition-colors hover:bg-white/8 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/55 disabled:cursor-not-allowed disabled:opacity-45",
-            agentActive && "text-sky-100",
-            agentState === "error" && "text-rose-200",
+            "mr-0.5 grid h-[24px] flex-1 cursor-pointer place-items-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-1 disabled:cursor-default",
+            agentActive && "text-sky-300",
+            agentState === "error" && "text-rose-300",
+            isRecording && "text-capsule-accent",
+            isBusy && "text-sky-200",
           )}
           onClick={onToggleAgent}
           disabled={agentDisabled}
-          aria-label={agentActive ? "Stop voice agent" : "Start voice agent"}
+          aria-label={agentLabel}
           aria-pressed={agentActive}
-          title={agentState === "error" ? message : undefined}
+          title={progress ?? agentHint}
         >
           <VoiceCapsuleMeter
-            agentState={agentState}
+            active={agentActive}
             audioLevel={audioLevel}
             state={state}
           />
@@ -285,208 +232,236 @@ export function VoiceCapsule({
         </span>
       </section>
 
-      {recoveryVisible && recoverySide === "below" ? (
+      {recoveryVisible && recoverableTranscript && (
         <RecoveryTray
-          onCopyTranscript={handleCopyTranscript}
-          onOpenVoice={handleOpenVoice}
-          recoveryMessage={recoveryMessage}
-          recoveryStatus={recoveryStatus}
-          side="below"
+          transcript={recoverableTranscript}
+          placement={placement}
+          onClose={setRecovery}
         />
-      ) : null}
+      )}
     </main>
   );
 }
 
 function RecoveryTray({
-  onCopyTranscript,
-  onOpenVoice,
-  recoveryMessage,
-  recoveryStatus,
-  side,
+  transcript,
+  placement,
+  onClose,
 }: {
-  onCopyTranscript: () => void;
-  onOpenVoice: () => void;
-  recoveryMessage: string | null;
-  recoveryStatus: RecoveryStatus;
-  side: RecoverySide;
+  transcript: string;
+  placement: VoiceCapsuleSizeModeResult | null;
+  onClose: (outcome: RecoveryOutcome) => void;
 }) {
-  const busy = recoveryStatus === "copying";
+  const [status, setStatus] = useState<RecoveryStatus>("idle");
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const busy = status === "copying";
+  const copied = status === "copied";
+  const paused = busy || (!copied && (hovered || focused));
+  const compact = !placement;
+
+  useEffect(() => {
+    if (paused) return;
+    const timeout = window.setTimeout(
+      () => onClose(copied ? "copied" : "timedOut"),
+      copied ? RECOVERY_SUCCESS_CLOSE_MS : RECOVERY_AUTO_CLOSE_MS,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [copied, onClose, paused, status]);
+
+  const copyText = async () => {
+    setStatus("copying");
+    try {
+      await navigator.clipboard.writeText(transcript);
+      setStatus("copied");
+    } catch {
+      setStatus("copyFailed");
+    }
+  };
+
+  const openVaak = async () => {
+    try {
+      await openMainWindow();
+      onClose("dismissed");
+    } catch {
+      setStatus("openFailed");
+    }
+  };
+
+  const StatusIcon = copied ? ClipboardCheckIcon : TextCursorInputIcon;
+  const ActionIcon = busy ? Loader2Icon : copied ? CheckIcon : CopyIcon;
+  const copyLabel = busy ? "Copying…" : copied ? "Copied" : "Copy text";
+  const { title, hint } = getRecoveryMessage(status);
 
   return (
-    <Card
-      size="sm"
-      className={cn(
-        "w-76 gap-2 rounded-lg bg-popover py-2 text-popover-foreground ring-border/80 shadow-xl shadow-foreground/10",
-        side === "above" ? "mb-2" : "mt-2",
-      )}
+    <div
       role="dialog"
-      aria-label="Transcript ready"
-      data-side={side}
-      onPointerDown={(event) => event.stopPropagation()}
-      onPointerMove={(event) => event.stopPropagation()}
-      onPointerUp={(event) => event.stopPropagation()}
-      onPointerCancel={(event) => event.stopPropagation()}
-      onClick={(event) => event.stopPropagation()}
+      aria-labelledby="recovery-title"
+      aria-describedby="recovery-hint"
+      data-side={placement?.popupPlacement}
+      className={cn(
+        "relative flex overflow-hidden bg-popover text-popover-foreground ring-1 ring-border/80 shadow-sm",
+        compact
+          ? "h-[30px] w-[50px] items-center rounded-full"
+          : "mx-[3px] w-[calc(100%-6px)] flex-col gap-3.5 rounded-[16px] p-4",
+      )}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
     >
-      <CardHeader>
-        <CardTitle className="text-sm">Transcript ready</CardTitle>
-        <CardAction>
-          <Badge variant="secondary" className="gap-1.5">
-            <span>Auto-closes</span>
-            <span className="text-muted-foreground">10s</span>
-          </Badge>
-        </CardAction>
-      </CardHeader>
-
-      <CardContent className="flex flex-col gap-2">
-        {recoveryMessage ? (
-          <p
-            className={cn(
-              "rounded-md border px-2.5 py-2 text-xs leading-snug",
-              getRecoveryMessageClasses(recoveryStatus),
-            )}
-            aria-live="polite"
+      <div
+        className={cn("flex items-center gap-2.5", compact && "sr-only")}
+        aria-live="polite"
+      >
+        <div
+          className={cn(
+            "grid size-10 shrink-0 place-items-center rounded-[11px]",
+            copied
+              ? "bg-emerald-300/10 text-emerald-300"
+              : "bg-primary/15 text-capsule-accent",
+          )}
+        >
+          <StatusIcon className="size-5" aria-hidden="true" />
+        </div>
+        <div>
+          <h2
+            id="recovery-title"
+            className="text-[15px] leading-5 font-semibold tracking-tight"
           >
-            {recoveryMessage}
+            {title}
+          </h2>
+          <p
+            id="recovery-hint"
+            className="mt-1 text-[12.5px] leading-5 text-muted-foreground"
+          >
+            {hint}
           </p>
-        ) : null}
+        </div>
+      </div>
+      <div className={cn("flex items-center gap-2", !compact && "w-full")}>
         <Button
           type="button"
           size="sm"
-          className="w-full"
-          onClick={onCopyTranscript}
-          disabled={busy}
-          aria-label="Copy transcript"
+          className={cn(
+            "rounded-[9px] bg-capsule-accent font-semibold text-background hover:bg-capsule-accent-hover disabled:opacity-100",
+            compact ? "ml-0.5 size-[24px] rounded-full p-0" : "h-10 flex-1",
+            copied && "bg-emerald-300",
+          )}
+          onClick={copyText}
+          disabled={busy || copied}
+          title={compact ? copyLabel : undefined}
         >
-          <CopyIcon data-icon="inline-start" aria-hidden="true" />
-          Copy
+          <ActionIcon
+            className={cn("size-4", busy && "motion-safe:animate-spin")}
+            aria-hidden="true"
+          />
+          <span className={compact ? "sr-only" : undefined}>{copyLabel}</span>
         </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          className="w-full"
-          onClick={onOpenVoice}
-          disabled={busy}
-          aria-label="Open Voice"
-        >
-          <ExternalLinkIcon data-icon="inline-start" aria-hidden="true" />
-          Open Voice
-        </Button>
-      </CardContent>
-    </Card>
-  );
-}
-
-function VoiceCapsuleMeter({
-  agentState,
-  audioLevel,
-  state,
-}: {
-  agentState: VoiceAgentState;
-  audioLevel: number;
-  state: DictationLifecycleState;
-}) {
-  if (agentState !== "idle" && agentState !== "error") {
-    return (
-      <div
-        className="voice-wave-active flex items-end gap-0.5"
-        aria-hidden="true"
-      >
-        <span className="voice-wave-bar h-1.5" />
-        <span className="voice-wave-bar h-2.5" />
-        <span className="voice-wave-bar h-2" />
+        {!compact && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-10 gap-1 rounded-[9px] text-popover-foreground/85 dark:hover:bg-white/10"
+            onClick={openVaak}
+            disabled={busy}
+          >
+            Open Vaak
+            <ArrowUpRightIcon className="size-4" aria-hidden="true" />
+          </Button>
+        )}
       </div>
-    );
-  }
-
-  if (state === "recording") {
-    return (
-      <div
-        className="voice-wave-active flex items-end gap-0.5"
-        aria-label="Recording wave"
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        aria-label="Dismiss"
+        className={cn(
+          "rounded-full text-muted-foreground hover:text-popover-foreground dark:hover:bg-white/10",
+          compact ? "size-[24px]" : "absolute top-2 right-2",
+        )}
+        onClick={() => onClose(copied ? "copied" : "dismissed")}
       >
-        <span className="voice-wave-bar" style={meterStyle(audioLevel, 0.72)} />
-        <span className="voice-wave-bar" style={meterStyle(audioLevel, 1)} />
-        <span className="voice-wave-bar" style={meterStyle(audioLevel, 0.84)} />
-      </div>
-    );
-  }
-
-  if (state === "transcribing" || state === "inserting") {
-    return (
-      <div
-        className="voice-wave-active flex items-end gap-0.5"
-        aria-label={state === "transcribing" ? "Transcribing audio" : "Inserting text"}
-      >
-        <span className="voice-wave-bar h-1.5" />
-        <span className="voice-wave-bar h-2.5" />
-        <span className="voice-wave-bar h-2" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-end gap-0.5 opacity-55" aria-hidden="true">
-      <span className="block h-1 w-[2px] rounded-full bg-white/45" />
-      <span className="block h-2 w-[2px] rounded-full bg-white/35" />
-      <span className="block h-1.5 w-[2px] rounded-full bg-white/25" />
+        <XIcon className="size-4" aria-hidden="true" />
+      </Button>
+      {!paused && !copied && !compact && (
+        <span
+          key={status}
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-capsule-accent/65 motion-safe:animate-[capsule-countdown_linear_forwards]"
+          style={{ animationDuration: `${RECOVERY_AUTO_CLOSE_MS}ms` }}
+        />
+      )}
     </div>
   );
 }
 
-function getVoiceCapsuleVisualState(state: DictationLifecycleState) {
-  if (state === "transcribing" || state === "inserting") {
-    return "busy";
-  }
-
-  return state;
-}
-
-function meterStyle(audioLevel: number, multiplier: number) {
-  const height = 6 + Math.round(audioLevel * multiplier * 12);
-  return {
-    height: `${height}px`,
-  };
-}
-
 function getRecoveryMessage(status: RecoveryStatus) {
+  const shortcut = (
+    <kbd className="rounded border border-white/15 bg-white/5 px-1 font-sans text-[11px] font-medium text-popover-foreground">
+      {currentDesktopPlatform() === "macos" ? "⌘V" : "Ctrl+V"}
+    </kbd>
+  );
+
   switch (status) {
     case "copied":
-      return "Copied";
+      return { title: "Ready to paste", hint: <>Press {shortcut} in your app.</> };
     case "copyFailed":
-      return "Copy failed. Open Voice instead.";
+      return { title: "Couldn’t copy text", hint: "Try again or open Vaak." };
     case "openFailed":
-      return "Could not open Voice. Copy instead.";
-    case "resizeFailed":
-      return "Could not resize recovery popup.";
-    case "copying":
-      return "Copying...";
-    case "idle":
-      return null;
+      return { title: "Couldn’t open Vaak", hint: "You can still copy your text." };
+    default:
+      return {
+        title: "Couldn’t insert text",
+        hint: <>Copy it, then paste with {shortcut}.</>,
+      };
   }
 }
 
-function getRecoveryMessageClasses(status: RecoveryStatus) {
-  switch (status) {
-    case "copied":
-      return "border-success/20 bg-success/10 text-success";
-    case "copyFailed":
-    case "openFailed":
-    case "resizeFailed":
-      return "border-destructive/20 bg-destructive/10 text-destructive";
-    case "copying":
-      return "border-primary/20 bg-primary/10 text-primary";
-    case "idle":
-      return "border-border bg-muted text-muted-foreground";
-  }
+function VoiceCapsuleMeter({
+  active,
+  audioLevel,
+  state,
+}: {
+  active: boolean;
+  audioLevel: number;
+  state: DictationLifecycleState;
+}) {
+  const recording = state === "recording";
+  const busy = state === "transcribing" || state === "inserting";
+  const label = recording
+    ? "Recording wave"
+    : state === "transcribing"
+      ? "Transcribing audio"
+      : state === "inserting"
+        ? "Inserting text"
+        : undefined;
+
+  return (
+    <span
+      className={cn(
+        "flex items-center gap-[2px]",
+        (active || busy) && "voice-wave-active",
+      )}
+      aria-label={label}
+      aria-hidden={!label}
+    >
+      {[5, 13, 9, 6].map((height) => (
+        <span
+          key={height}
+          className="voice-wave-bar"
+          style={{ height: recording ? 3 + audioLevel * height : height }}
+        />
+      ))}
+    </span>
+  );
 }
 
-function compactModeForRecovery(
-  side: RecoverySide,
-  horizontalPlacement: RecoveryHorizontalPlacement,
-) {
+function compactModeForRecovery({
+  popupPlacement: side,
+  popupHorizontalPlacement: horizontalPlacement,
+}: VoiceCapsuleSizeModeResult) {
   if (side === "above" && horizontalPlacement === "right") {
     return "compactFromRecoveryAboveRight";
   }
