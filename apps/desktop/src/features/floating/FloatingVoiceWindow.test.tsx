@@ -82,8 +82,14 @@ vi.mock("./window-controller", () => ({
   getFloatingMonitorWorkArea,
 }));
 
+function mockClipboardWrite() {
+  userEvent.setup(); // Install the jsdom clipboard before spying on it.
+  return vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+}
+
 describe("FloatingVoiceWindow", () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -243,7 +249,9 @@ describe("FloatingVoiceWindow", () => {
     });
     render(<FloatingVoiceWindow />);
 
-    expect(screen.getByRole("button", { name: "Start recording" })).toBeDisabled();
+    const mic = screen.getByRole("button", { name: "Start recording" });
+    expect(mic).toBeDisabled();
+    expect(mic).toHaveAttribute("title", "Stop the voice agent to record");
     await user.click(screen.getByRole("button", { name: "Stop voice agent" }));
 
     expect(stopVoiceAgent).toHaveBeenCalledTimes(1);
@@ -260,7 +268,9 @@ describe("FloatingVoiceWindow", () => {
 
     render(<FloatingVoiceWindow />);
 
-    expect(screen.getByRole("button", { name: "Start voice agent" })).toBeDisabled();
+    const agent = screen.getByRole("button", { name: "Start voice agent" });
+    expect(agent).toBeDisabled();
+    expect(agent).toHaveAttribute("title", "Stop recording to use the voice agent");
   });
 
   it("shows the voice-agent failure reason on the waveform control", () => {
@@ -377,27 +387,17 @@ describe("FloatingVoiceWindow", () => {
     expect(startManualDictation).toHaveBeenCalledTimes(1);
   });
 
-  it("uses a stronger capsule shell so the control stays legible on dark backgrounds", async () => {
+  it("labels both compact controls on hover and captures presses on the button being used", () => {
     render(<FloatingVoiceWindow />);
 
-    const button = await screen.findByRole("button", {
-      name: "Start recording",
-    });
-    const main = button.closest("main");
-    const capsule = button.closest("section");
-
-    expect(main).toHaveClass("p-1.5");
-    expect(capsule).toHaveClass(
-      "border-white/15",
-      "bg-neutral-950/92",
-      "shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
-    );
-    expect(capsule).not.toHaveClass("backdrop-blur-xl");
-    expect(button).toHaveClass(
-      "border-white/14",
-      "bg-white/14",
-      "shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]",
-    );
+    for (const name of ["Start recording", "Start voice agent"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button).toHaveAttribute("title", name);
+      button.setPointerCapture = vi.fn();
+      fireEvent.pointerDown(button.firstElementChild!, { button: 0, pointerId: 7 });
+      expect(button.setPointerCapture).toHaveBeenCalledWith(7);
+      fireEvent.pointerUp(button, { pointerId: 7 });
+    }
   });
 
   it("does not opt into Tauri native dragging while custom snap dragging is active", async () => {
@@ -476,6 +476,7 @@ describe("FloatingVoiceWindow", () => {
       name: "Dictation busy",
     });
     expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("title", "Transcribing audio…");
     expect(screen.getByLabelText("Transcribing audio")).toBeInTheDocument();
     expect(screen.getByText("Sending audio to OpenAI")).toBeInTheDocument();
 
@@ -522,6 +523,8 @@ describe("FloatingVoiceWindow", () => {
 
   it("shows insertion recovery actions and auto-restores the compact capsule after the timeout", async () => {
     vi.useFakeTimers();
+    const startManualDictation = vi.fn();
+    useDictationSession.mockReturnValue({ startManualDictation });
 
     useDictationLoop.mockReturnValue({
       error: { kind: "insertion", message: "Insertion failed: target changed" },
@@ -533,11 +536,12 @@ describe("FloatingVoiceWindow", () => {
 
     render(<FloatingVoiceWindow />);
 
-    expect(screen.getByText("Transcript ready")).toBeInTheDocument();
-    expect(screen.queryByText("Could not insert")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Copy transcript" })).toBeEnabled();
+    expect(screen.getByText("Couldn’t insert text")).toBeInTheDocument();
+    expect(screen.getByText("Ctrl+V")).toBeInTheDocument();
+    expect(screen.queryByText(/hello from voice/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy text" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Retry insertion" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open Voice" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Open Vaak" })).toBeEnabled();
 
     await Promise.resolve();
     expect(setVoiceCapsuleSizeMode).toHaveBeenCalledWith(
@@ -548,10 +552,20 @@ describe("FloatingVoiceWindow", () => {
       await vi.advanceTimersByTimeAsync(10_000);
     });
 
-    expect(screen.queryByText("Transcript ready")).not.toBeInTheDocument();
+    expect(screen.queryByText("Couldn’t insert text")).not.toBeInTheDocument();
     expect(setVoiceCapsuleSizeMode).toHaveBeenLastCalledWith("compact");
 
-    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+    const record = screen.getByRole("button", { name: "Start recording" });
+    fireEvent.pointerEnter(record);
+    expect(screen.getByRole("button", { name: "Copy text" })).toBeEnabled();
+    expect(startManualDictation).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    fireEvent.pointerLeave(record);
+    fireEvent.pointerEnter(record);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.click(record);
+    expect(startManualDictation).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(insertIntoActiveTarget).not.toHaveBeenCalled();
 
     vi.useRealTimers();
@@ -568,13 +582,13 @@ describe("FloatingVoiceWindow", () => {
 
     render(<FloatingVoiceWindow />);
 
-    const copyButton = screen.getByRole("button", { name: "Copy transcript" });
-    const openVoiceButton = screen.getByRole("button", { name: "Open Voice" });
+    const copyButton = screen.getByRole("button", { name: "Copy text" });
+    const openVaakButton = screen.getByRole("button", { name: "Open Vaak" });
     const capsule = screen.getByRole("button", { name: "Start recording" }).closest("section");
 
     expect(capsule).toHaveClass("cursor-pointer");
     expect(copyButton).toHaveClass("cursor-pointer");
-    expect(openVoiceButton).toHaveClass("cursor-pointer");
+    expect(openVaakButton).toHaveClass("cursor-pointer");
   });
 
   it("renders the recovery tray with app theme tokens and shadcn-style controls", async () => {
@@ -588,9 +602,9 @@ describe("FloatingVoiceWindow", () => {
 
     render(<FloatingVoiceWindow />);
 
-    const tray = screen.getByRole("dialog", { name: "Transcript ready" });
-    const copyButton = screen.getByRole("button", { name: "Copy transcript" });
-    const openVoiceButton = screen.getByRole("button", { name: "Open Voice" });
+    const tray = screen.getByRole("dialog", { name: "Couldn’t insert text" });
+    const copyButton = screen.getByRole("button", { name: "Copy text" });
+    const openVaakButton = screen.getByRole("button", { name: "Open Vaak" });
 
     expect(tray).toHaveClass(
       "bg-popover",
@@ -598,14 +612,12 @@ describe("FloatingVoiceWindow", () => {
       "ring-border/80",
     );
     expect(tray).not.toHaveClass("bg-neutral-950/96", "text-white");
-    expect(screen.getByText("Auto-closes").closest("[data-slot='badge']")).toHaveClass(
-      "bg-secondary",
-      "text-secondary-foreground",
-    );
+    expect(tray).toHaveAccessibleDescription("Copy it, then paste with Ctrl+V.");
+    expect(screen.getByRole("button", { name: "Dismiss" })).toBeEnabled();
     expect(copyButton).toHaveAttribute("data-slot", "button");
     expect(copyButton).toHaveAttribute("data-variant", "default");
     expect(screen.queryByRole("button", { name: "Retry insertion" })).not.toBeInTheDocument();
-    expect(openVoiceButton).toHaveAttribute("data-variant", "ghost");
+    expect(openVaakButton).toHaveAttribute("data-variant", "ghost");
   });
 
   it("keeps the bottom capsule compact while the recovery tray is open", async () => {
@@ -621,8 +633,8 @@ describe("FloatingVoiceWindow", () => {
 
     const capsule = screen.getByRole("button", { name: "Start recording" }).closest("section");
 
-    expect(screen.getByRole("dialog", { name: "Transcript ready" })).toBeInTheDocument();
-    expect(capsule).toHaveClass("h-6", "w-11", "shrink-0");
+    expect(screen.getByRole("dialog", { name: "Couldn’t insert text" })).toBeInTheDocument();
+    expect(capsule).toHaveClass("h-[30px]", "w-[50px]", "shrink-0");
     expect(capsule).not.toHaveClass("h-full", "w-full", "w-[12.75rem]");
   });
 
@@ -645,7 +657,7 @@ describe("FloatingVoiceWindow", () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(screen.getByRole("dialog", { name: "Transcript ready" })).toHaveAttribute(
+    expect(screen.getByRole("dialog", { name: "Couldn’t insert text" })).toHaveAttribute(
       "data-side",
       "above",
     );
@@ -685,6 +697,9 @@ describe("FloatingVoiceWindow", () => {
     const main = capsule?.closest("main");
 
     expect(main).toHaveClass("items-end");
+    expect(setVoiceCapsuleSizeMode).toHaveBeenCalledExactlyOnceWith(
+      "insertionRecoveryOpen",
+    );
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10_000);
@@ -696,11 +711,7 @@ describe("FloatingVoiceWindow", () => {
   });
 
   it("keeps recovery usable when resizing the native popup window fails", async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText },
-    });
+    const writeText = mockClipboardWrite();
     setVoiceCapsuleSizeMode.mockRejectedValueOnce(new Error("resize failed"));
 
     useDictationLoop.mockReturnValue({
@@ -713,11 +724,9 @@ describe("FloatingVoiceWindow", () => {
 
     render(<FloatingVoiceWindow />);
 
-    expect(
-      await screen.findByText("Could not resize recovery popup."),
-    ).toBeInTheDocument();
+    expect(await screen.findByTitle("Copy text")).toBeEnabled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Copy transcript" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy text" }));
 
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith("still copyable");
@@ -726,11 +735,7 @@ describe("FloatingVoiceWindow", () => {
 
   it("copies the failed insertion transcript before the recovery popup closes", async () => {
     vi.useFakeTimers();
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText },
-    });
+    const writeText = mockClipboardWrite();
 
     useDictationLoop.mockReturnValue({
       error: { kind: "insertion", message: "Insertion failed" },
@@ -743,12 +748,14 @@ describe("FloatingVoiceWindow", () => {
     render(<FloatingVoiceWindow />);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Copy transcript" }));
+      fireEvent.click(screen.getByRole("button", { name: "Copy text" }));
       await Promise.resolve();
     });
 
     expect(writeText).toHaveBeenCalledWith("copy me");
     expect(screen.getByText("Copied")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toHaveAccessibleName("Ready to paste");
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription("Press Ctrl+V in your app.");
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1_500);
@@ -756,8 +763,121 @@ describe("FloatingVoiceWindow", () => {
 
     await Promise.resolve();
     expect(setVoiceCapsuleSizeMode).toHaveBeenLastCalledWith("compact");
+    fireEvent.pointerEnter(screen.getByRole("button", { name: "Start recording" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     vi.useRealTimers();
+  });
+
+  it("waits for a slow clipboard write before confirming or closing", async () => {
+    vi.useFakeTimers();
+    const writeText = mockClipboardWrite().mockImplementationOnce(
+      () => new Promise<void>((resolve) => window.setTimeout(resolve, 12_000)),
+    );
+    useDictationLoop.mockReturnValue({
+      state: "error",
+      error: { kind: "insertion" },
+      transcript: "नमस्ते Vaak",
+    });
+    render(<FloatingVoiceWindow />);
+
+    const copy = screen.getByRole("button", { name: "Copy text" });
+    fireEvent.click(copy);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(copy).toHaveAccessibleName("Copying…");
+    expect(copy).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Open Vaak" })).toBeDisabled();
+    expect(screen.queryByText("Copied")).not.toBeInTheDocument();
+    fireEvent.click(copy);
+    expect(writeText).toHaveBeenCalledExactlyOnceWith("नमस्ते Vaak");
+
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(screen.getByRole("dialog")).toHaveAccessibleName("Ready to paste");
+    await act(() => vi.advanceTimersByTimeAsync(1_500));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("does not let a previous copy confirmation close the next dictation's popup", async () => {
+    vi.useFakeTimers();
+    const writeText = mockClipboardWrite();
+    const failure = { state: "error", error: { kind: "insertion" } };
+    useDictationLoop.mockReturnValue({ ...failure, transcript: "first" });
+    const { rerender } = render(<FloatingVoiceWindow />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Copy text" }));
+    });
+    expect(screen.getByText("Copied")).toBeInTheDocument();
+    useDictationLoop.mockReturnValue({ state: "recording", transcript: null });
+    rerender(<FloatingVoiceWindow />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    useDictationLoop.mockReturnValue({ ...failure, transcript: "second" });
+    rerender(<FloatingVoiceWindow />);
+    await act(() => vi.advanceTimersByTimeAsync(1_500));
+    expect(screen.getByRole("dialog")).toHaveAccessibleName("Couldn’t insert text");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Copy text" }));
+    });
+    expect(writeText.mock.calls).toEqual([["first"], ["second"]]);
+  });
+
+  it.each([
+    { kind: "insertion", transcript: "   " },
+    { kind: "transcription", transcript: "previous dictation" },
+  ])("skips recovery for a $kind error without usable text", ({ kind, transcript }) => {
+    useDictationLoop.mockReturnValue({ state: "error", error: { kind }, transcript });
+    render(<FloatingVoiceWindow />);
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Copy text" })).not.toBeInTheDocument();
+    expect(setVoiceCapsuleSizeMode).not.toHaveBeenCalledWith("insertionRecoveryOpen");
+  });
+
+  it("keeps copy options open during interaction and dismisses them without recording", async () => {
+    vi.useFakeTimers();
+    const startManualDictation = vi.fn();
+    useDictationSession.mockReturnValue({ startManualDictation });
+    useDictationLoop.mockReturnValue({
+      state: "error",
+      error: { kind: "insertion" },
+      transcript: "private text",
+    });
+    render(<FloatingVoiceWindow />);
+
+    const tray = screen.getByRole("dialog");
+    fireEvent.pointerEnter(tray);
+    await act(() => vi.advanceTimersByTimeAsync(11_000));
+    expect(tray).toBeInTheDocument();
+    fireEvent.focus(screen.getByRole("button", { name: "Copy text" }));
+    fireEvent.pointerLeave(tray);
+    await act(() => vi.advanceTimersByTimeAsync(11_000));
+    expect(tray).toBeInTheDocument();
+
+    fireEvent.keyDown(tray, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(startManualDictation).not.toHaveBeenCalled();
+    expect(startVoiceAgent).not.toHaveBeenCalled();
+  });
+
+  it("keeps the alternative action usable if copying or opening Vaak fails", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error());
+    openMainWindow.mockRejectedValueOnce(new Error());
+    useDictationLoop.mockReturnValue({
+      state: "error",
+      error: { kind: "insertion" },
+      transcript: "private text",
+    });
+    render(<FloatingVoiceWindow />);
+
+    await user.click(screen.getByRole("button", { name: "Copy text" }));
+    expect(screen.getByRole("dialog")).toHaveAccessibleName("Couldn’t copy text");
+    await user.click(screen.getByRole("button", { name: "Open Vaak" }));
+    expect(screen.getByRole("dialog")).toHaveAccessibleName("Couldn’t open Vaak");
+    expect(screen.getByRole("button", { name: "Copy text" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("does not show retry insertion in the recovery popup", async () => {
@@ -771,12 +891,12 @@ describe("FloatingVoiceWindow", () => {
 
     render(<FloatingVoiceWindow />);
 
-    expect(screen.getByText("Transcript ready")).toBeInTheDocument();
+    expect(screen.getByText("Couldn’t insert text")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Retry insertion" })).not.toBeInTheDocument();
     expect(insertIntoActiveTarget).not.toHaveBeenCalled();
   });
 
-  it("opens the main Voice window from the recovery popup", async () => {
+  it("opens the main Vaak window from the recovery popup", async () => {
     const user = userEvent.setup();
 
     useDictationLoop.mockReturnValue({
@@ -789,7 +909,7 @@ describe("FloatingVoiceWindow", () => {
 
     render(<FloatingVoiceWindow />);
 
-    await user.click(screen.getByRole("button", { name: "Open Voice" }));
+    await user.click(screen.getByRole("button", { name: "Open Vaak" }));
 
     expect(openMainWindow).toHaveBeenCalledTimes(1);
     await waitFor(() => {
