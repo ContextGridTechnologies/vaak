@@ -5,6 +5,7 @@ import uuid
 from unittest.mock import patch
 
 import httpx
+from tests.support import isolate_settings
 
 from vaak_backend.api.application import create_app
 from vaak_backend.api.dependencies import current_account
@@ -14,6 +15,9 @@ from vaak_backend.infra.database import Database
 
 class APIContractTests(unittest.IsolatedAsyncioTestCase):
     """Check public schemas, safe validation and application resource cleanup."""
+
+    def setUp(self):
+        isolate_settings(self)
 
     async def test_openapi_describes_native_auth_and_raw_audio(self):
         """Keep documentation usable for clients without exposing internal model fields."""

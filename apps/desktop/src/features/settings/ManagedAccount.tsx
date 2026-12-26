@@ -37,7 +37,7 @@ function Setup({ onReady }: SetupProps) {
 }
 
 export function AccountDetails({ onReady }: SetupProps) {
-  const { account, wallet, busy, active, ready, error, loginEnabled, enabled, capabilities, run } = useAccount();
+  const { account, wallet, busy, active, ready, error, loginEnabled, canClearSession, enabled, capabilities, run } = useAccount();
   const { openSpeechProvider } = useSettingsNavigation();
   const [opened, setOpened] = useState(false);
   useEffect(() => {
@@ -107,7 +107,9 @@ export function AccountDetails({ onReady }: SetupProps) {
             </div>
             {account.status !== "active" ? (
               <p role="status">Your account is inactive. Managed dictation is unavailable.</p>
-            ) : wallet && wallet.availableMs <= 0 && <p role="status">You need credits to use Managed Vaak.</p>}
+            ) : enabled && wallet && !ready && (
+              <p role="status">{wallet.availableMs < 1000 ? "You need credits to use Managed Vaak." : "Managed dictation is unavailable for this account."}</p>
+            )}
             {testingPayments && account.status === "active" && (
               <CreditCheckout key={account.id} />
             )}
@@ -155,6 +157,11 @@ export function AccountDetails({ onReady }: SetupProps) {
               </Button>
             )}
           </div>
+        )}
+        {!account && loginEnabled && canClearSession && (
+          <Button variant="outline" size="sm" disabled={!!busy} onClick={() => void run("logout")}>
+            Sign out on this device
+          </Button>
         )}
         {error && <p role="alert" className="text-destructive">{error}</p>}
         {!account && !loginEnabled && (

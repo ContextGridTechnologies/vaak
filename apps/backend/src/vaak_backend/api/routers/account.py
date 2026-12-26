@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from ..dependencies import AccountDep, TranscriptionDep, WalletDep
+from ..dependencies import AccountDep, DatabaseDep, TranscriptionDep, WalletDep
 from ..schemas.auth import AccountProfile
 from ..schemas.common import ERROR_RESPONSES
 from ..schemas.transcription import UsagePage
@@ -23,9 +23,17 @@ async def me(user: AccountDep):
 
 
 @router.get("/wallet", response_model=WalletBalance)
-async def wallet(user: AccountDep, service: WalletDep):
+async def wallet(user: AccountDep, service: WalletDep, database: DatabaseDep):
     """Read available credit after excluding in-flight reservations."""
-    return await service.wallet(user["id"])
+    balance = await service.wallet(user["id"])
+    balance["liveEligible"] = (
+        database.settings.managed_for(user["id"])
+        and bool(database.settings.assemblyai_api_key)
+        and user["status"] == "active"
+        and not user["billing_hold"]
+        and balance["availableMs"] >= 1000
+    )
+    return balance
 
 
 @router.get("/usage", response_model=UsagePage)

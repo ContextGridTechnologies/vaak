@@ -154,3 +154,6 @@ class Settings(BaseSettings):
     def pilot_ids(self) -> set[UUID]:
         """Parse the explicit pilot allowlist; an empty list admits nobody."""
         return {UUID(value.strip()) for value in self.pilot_user_ids.split(",") if value.strip()}
+
+    def managed_for(self, user_id: UUID) -> bool:
+        return self.managed_enabled and user_id in self.pilot_ids()

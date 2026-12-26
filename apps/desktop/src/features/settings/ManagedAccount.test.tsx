@@ -4,12 +4,81 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderApp } from "@/test/render";
 import { createTauriCommandHarness } from "@/test/tauri";
 import { ManagedAccount } from "./ManagedAccount";
+import { verifyOnboardingProviderTranscription } from "./speech-provider/onboardingProviderVerification";
 
 const { environment } = vi.hoisted(() => ({environment:{cloudBaseUrl:null as string|null}}));
 vi.mock("@/config/app-env", () => ({appEnvironment:environment}));
 
 describe("ManagedAccount", () => {
   beforeEach(() => {vi.clearAllMocks();environment.cloudBaseUrl=null;});
+
+  function managedSession(availableMs = 60000, liveEligible = true) {
+    environment.cloudBaseUrl = "https://api.example.test";
+    const tauri = createTauriCommandHarness();
+    tauri.resolveCommand("get_selected_speech_provider", "vaak");
+    tauri.resolveCommand("cloud_capabilities", { loginEnabled: true, managedEnabled: true });
+    tauri.resolveCommand("cloud_account", { id: "a", email: "first@example.com", status: "active" });
+    tauri.resolveCommand("cloud_wallet", { availableMs, reservedMs: 0, liveEligible });
+    tauri.resolveCommand("cloud_usage", { items: [] });
+    return tauri;
+  }
+
+  it.each([[999, true], [60000, false]] as const)(
+    "blocks both onboarding checks with %i ms and liveEligible=%s",
+    async (availableMs, liveEligible) => {
+      managedSession(availableMs, liveEligible);
+      const ready = vi.fn();
+      renderApp(<ManagedAccount onReady={ready} />);
+      await screen.findByText("Available credits");
+      expect(screen.getByRole("button", { name: "Managed Vaak selected" })).toBeDisabled();
+      expect(ready).not.toHaveBeenCalledWith(true);
+      await expect(verifyOnboardingProviderTranscription("vaak")).rejects.toThrow();
+    },
+  );
+
+  it("clears previous credit, usage and readiness when another account cannot load", async () => {
+    const tauri = managedSession();
+    const ready = vi.fn();
+    renderApp(<ManagedAccount onReady={ready} />);
+    await waitFor(() => expect(ready).toHaveBeenLastCalledWith(true));
+    tauri.resolveCommand("cloud_account", { id: "b", email: "second@example.com", status: "active" });
+    tauri.rejectCommand("cloud_wallet", new Error("Offline"));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Refresh balance" }));
+    await screen.findByRole("alert");
+    expect(ready).toHaveBeenLastCalledWith(false);
+    expect(screen.queryByText("1")).not.toBeInTheDocument();
+    expect(screen.queryByText("Recent usage")).not.toBeInTheDocument();
+    expect(screen.queryByText(/first@example.com/)).not.toBeInTheDocument();
+  });
+
+  it("offers local sign-out again after a keychain failure or expired session", async () => {
+    const tauri = managedSession();
+    tauri.rejectCommand("cloud_account", { code: "invalid_session", message: "Expired" });
+    tauri.rejectCommand("cloud_logout", { code: "cloud_keychain", message: "Cannot remove credentials" });
+    renderApp(<ManagedAccount onReady={vi.fn()} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/session expired/i);
+    await userEvent.setup().click(screen.getByRole("button", { name: /Sign out/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Cannot remove credentials");
+    expect(screen.getByRole("button", { name: /Sign out/ })).toBeEnabled();
+  });
+
+  it.each(["cloud_keychain", "cloud_logout"])("handles %s during sign-out", async code => {
+    const tauri = managedSession();
+    const ready = vi.fn();
+    tauri.rejectCommand("cloud_logout", { code, message: "Sign-out failed" });
+    renderApp(<ManagedAccount onReady={ready} />);
+    await waitFor(() => expect(ready).toHaveBeenLastCalledWith(true));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Sign out" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(code);
+    expect(ready).toHaveBeenLastCalledWith(false);
+    if (code === "cloud_keychain") {
+      expect(screen.getByRole("button", { name: /Sign out/ })).toBeEnabled();
+    } else {
+      expect(screen.queryByText(/first@example.com/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Sign out/ })).not.toBeInTheDocument();
+    }
+  });
+
   it("keeps account setup hidden when the native capability is disabled", async () => {
     const tauri = createTauriCommandHarness();
     tauri.resolveCommand("cloud_capabilities",{managedEnabled:false});
@@ -124,7 +193,8 @@ describe("ManagedAccount", () => {
     tauri.resolveCommand("get_selected_speech_provider","vaak");
     const ready = vi.fn();
     renderApp(<ManagedAccount onReady={ready} />);
-    await waitFor(() => expect(ready).toHaveBeenLastCalledWith(false));
+    await screen.findByText("Available credits");
+    expect(ready).toHaveBeenLastCalledWith(false);
     expect(screen.getByRole("button",{name:"Managed Vaak selected"})).toBeDisabled();
     expect(screen.getByText("0")).toBeVisible();
   });

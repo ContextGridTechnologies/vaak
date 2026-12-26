@@ -3,7 +3,12 @@ import type { TranscriptResult } from "./providers";
 
 export type CloudAccount = {id:string; email:string; displayName:string | null; status:string};
 export type CloudPrice = {id:string; amountMinor:number; currency:string; creditMs:number};
-export type CloudWallet = {balanceMs:number; reservedMs:number; availableMs:number; price:CloudPrice};
+export type CloudWallet = {balanceMs:number; reservedMs:number; availableMs:number; liveEligible?:boolean; price:CloudPrice};
+export function canDictateLive(account: CloudAccount | null, wallet: CloudWallet | null) {
+  // Older pilot servers report only the available balance.
+  return account?.status === "active" && wallet !== null && wallet.availableMs >= 1000 &&
+    (wallet.liveEligible === undefined || wallet.liveEligible === true);
+}
 export type CloudUsage = {items:{requestId:string;status:string;durationMs:number | null;chargedMs:number;createdAt:string}[];nextCursor:string | null};
 export type CloudCapabilities = {loginEnabled?:boolean;managedEnabled:boolean;paymentsEnabled:boolean;price:CloudPrice;maxDurationMs:number;model:string};
 export const cloudCapabilities = (): Promise<CloudCapabilities> => invokeTauri("cloud_capabilities");

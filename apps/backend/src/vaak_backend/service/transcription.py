@@ -46,7 +46,7 @@ class TranscriptionService:
 
     def check_enabled(self, user_id: uuid.UUID):
         """Reject non-pilot accounts before the API consumes any upload bytes."""
-        if not self.settings.managed_enabled or user_id not in self.settings.pilot_ids():
+        if not self.settings.managed_for(user_id):
             raise DomainError(
                 503, "managed_unavailable", "Managed transcription is not enabled for this account"
             )
@@ -540,6 +540,9 @@ class TranscriptionService:
                 "providerEvents": [],
             }
             record = await self.finish(record["id"], result, None)
+        except asyncio.CancelledError:
+            await self.finish(record["id"], None, "client_disconnected")
+            raise
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
             # Timeouts are uncertain vendor outcomes. Release customer credit,
             # retain estimated provider cost, and leave the key terminal forever.

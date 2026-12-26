@@ -398,13 +398,16 @@ pub async fn account() -> Result<Value> {
 fn managed_status(
     managed_enabled: bool,
     account: &Value,
-    available_ms: u64,
+    wallet: &Value,
 ) -> crate::providers::ProviderStatus {
     let configured = managed_enabled && account["status"].as_str() == Some("active");
+    let available_ms = wallet["availableMs"].as_u64().unwrap_or(0);
     crate::providers::ProviderStatus {
         provider_id: "vaak".to_string(),
         configured,
-        config_complete: configured && available_ms > 0,
+        config_complete: configured
+            && available_ms >= 1000
+            && wallet.get("liveEligible").is_none_or(|value| value == true),
     }
 }
 pub async fn status() -> Result<crate::providers::ProviderStatus> {
@@ -412,17 +415,15 @@ pub async fn status() -> Result<crate::providers::ProviderStatus> {
         .as_bool()
         .unwrap_or(false);
     if !enabled {
-        return Ok(managed_status(false, &Value::Null, 0));
+        return Ok(managed_status(false, &Value::Null, &Value::Null));
     }
     let current = account().await?;
-    let available = if current.is_null() {
-        0
+    let wallet = if current.is_null() {
+        Value::Null
     } else {
-        get("/v1/wallet").await?["availableMs"]
-            .as_u64()
-            .unwrap_or(0)
+        get("/v1/wallet").await?
     };
-    Ok(managed_status(enabled, &current, available))
+    Ok(managed_status(enabled, &current, &wallet))
 }
 pub async fn logout() -> Result<()> {
     clear_session(&SESSION, |current| async move {
@@ -843,11 +844,18 @@ mod tests {
     #[test]
     fn managed_readiness_needs_account_and_credits_instead_of_a_byok_key() {
         let account = json!({"id":"user-one","status":"active"});
-        let status = managed_status(true, &account, 1000);
+        let wallet = json!({"availableMs":1000});
+        let status = managed_status(true, &account, &wallet);
         assert!(status.configured && status.config_complete);
-        assert!(!managed_status(true, &account, 0).config_complete);
-        assert!(!managed_status(true, &Value::Null, 1000).configured);
-        assert!(!managed_status(false, &account, 1000).configured);
+        for unavailable in [
+            json!({"availableMs":0}),
+            json!({"availableMs":999,"liveEligible":true}),
+            json!({"availableMs":1000,"liveEligible":false}),
+        ] {
+            assert!(!managed_status(true, &account, &unavailable).config_complete);
+        }
+        assert!(!managed_status(true, &Value::Null, &wallet).configured);
+        assert!(!managed_status(false, &account, &wallet).configured);
     }
     #[test]
     fn lost_post_body_recovers_by_get_but_api_errors_never_retry() {

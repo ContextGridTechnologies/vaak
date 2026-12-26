@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import httpx
 from sqlalchemy import insert, select, update
-from sqlalchemy.engine import make_url
+from tests.support import disposable_database, isolate_settings
 
 from vaak_backend.api.application import create_app
 from vaak_backend.domain.clock import now
@@ -56,13 +56,8 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
 
     async def asyncSetUp(self):
         """Reset a guarded disposable database and provide mocked vendor HTTP."""
-        database = make_url(os.environ["TEST_DATABASE_URL"])
-        if database.host not in ("127.0.0.1", "localhost", "::1") or not database.database.endswith(
-            "_test"
-        ):
-            raise RuntimeError(
-                "Refusing destructive tests: require local PostgreSQL and a database ending _test"
-            )
+        isolate_settings(self)
+        disposable_database()
         asyncio.get_running_loop().slow_callback_duration = 5
         self.user = uuid.uuid4()
         self.settings = Settings(
@@ -150,6 +145,31 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
             content=data if data is not None else wav(),
             headers={**self.headers, "Idempotency-Key": str(key or uuid.uuid4())},
         )
+
+    async def test_cancelled_wav_releases_credit_and_never_redispatches(self):
+        key = uuid.uuid4()
+        started = asyncio.Event()
+
+        async def wait_for_cancel(*_args, **_kwargs):
+            started.set()
+            await asyncio.Event().wait()
+
+        service = TranscriptionService(self.database, self.wallet, self.http)
+        with patch.object(self.http, "post", side_effect=wait_for_cancel) as post:
+            task = asyncio.create_task(service.transcribe(self.user, key, wav(), "auto"))
+            await asyncio.wait_for(started.wait(), timeout=5)
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+            post.assert_awaited_once()
+        wallet = await self.wallet.wallet(self.user)
+        self.assertEqual((wallet["balanceMs"], wallet["reservedMs"]), (100000, 0))
+        replay = await self.post_audio(key)
+        self.assertEqual(replay.json()["error"]["code"], "client_disconnected")
+        self.assertEqual(self.calls, 0)
+        self.assertEqual((await self.post_audio()).status_code, 200)
+        self.assertEqual(self.calls, 1)
+        self.assertEqual(await self.wallet.reconcile(), [])
 
     async def test_credit_race_and_ledger_idempotency(self):
         # A locked wallet must never allow two 60-second holds against 100 seconds.
@@ -678,6 +698,36 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             (await self.client.get("/v1/usage?limit=101", headers=self.headers)).status_code, 422
         )
+
+    async def test_wallet_reports_eligibility_for_live_dictation(self):
+        async def eligible():
+            response = await self.client.get("/v1/wallet", headers=self.headers)
+            self.assertEqual(response.status_code, 200)
+            return response.json()["liveEligible"]
+
+        self.assertTrue(await eligible())
+        for field, disabled in (
+            ("managed_enabled", False),
+            ("pilot_user_ids", ""),
+            ("assemblyai_api_key", ""),
+        ):
+            with self.subTest(field=field), patch.object(self.settings, field, disabled):
+                self.assertFalse(await eligible())
+        async with self.database.engine.begin() as conn:
+            await conn.execute(
+                update(users).where(users.c.id == self.user).values(billing_hold=True)
+            )
+        self.assertFalse(await eligible())
+        async with self.database.engine.begin() as conn:
+            await conn.execute(
+                update(users).where(users.c.id == self.user).values(billing_hold=False)
+            )
+            await self.wallet.lock_account(conn, self.user)
+            await self.wallet.apply_entry(conn, self.user, "spent", -99001, 0, "test usage")
+        self.assertFalse(await eligible())
+        await self.wallet.grant(self.user, 1, "threshold", "one second available")
+        self.assertTrue(await eligible())
+        self.assertEqual(self.calls, 0)
 
     async def test_budget_rate_and_global_admission(self):
         """Keep all pilot admission checks inside the serialized reservation boundary."""

@@ -20,4 +20,5 @@ class WalletBalance(APIModel):
     balance_ms: int
     reserved_ms: int
     available_ms: int
+    live_eligible: bool
     price: Price

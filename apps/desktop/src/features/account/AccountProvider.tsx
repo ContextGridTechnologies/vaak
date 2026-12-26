@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { isManagedSessionError, normalizeError } from "@/lib/errors";
 import {
-  cloudAccount, cloudCapabilities, cloudLogin, cloudLogout, cloudWallet,
+  canDictateLive, cloudAccount, cloudCapabilities, cloudLogin, cloudLogout, cloudWallet,
   type CloudAccount, type CloudCapabilities, type CloudWallet,
 } from "@/lib/tauri/cloud";
 import {
@@ -19,9 +19,11 @@ function useAccountSession() {
   const [active, setActive] = useState(false);
   const [busy, setBusy] = useState<Action | null>(null);
   const [error, setError] = useState("");
+  const [canClearSession, setCanClearSession] = useState(false);
   const pending = useRef(false);
 
   const expire = useCallback(() => {
+    setCanClearSession(true);
     setAccount(null);
     setWallet(null);
     setError("Your session expired. Sign in again to use Managed Vaak.");
@@ -38,6 +40,7 @@ function useAccountSession() {
         setWallet(null);
         setAccount(null);
         await cloudLogout();
+        setCanClearSession(false);
         return;
       }
       if (action === "select") {
@@ -53,12 +56,16 @@ function useAccountSession() {
         setCapabilities(caps);
         current = caps.loginEnabled || caps.managedEnabled ? await cloudAccount() : null;
       }
+      setCanClearSession(false);
       setAccount(current);
       setWallet(current ? await cloudWallet() : null);
     } catch (err) {
       if (isManagedSessionError(err)) {
         expire();
       } else {
+        if (action === "logout") {
+          setCanClearSession(!!err && typeof err === "object" && "code" in err && err.code === "cloud_keychain");
+        }
         if (action === "refresh" || action === "login") setWallet(null);
         const loginTimeout = action === "login" && typeof err === "object" &&
           err !== null && "code" in err && err.code === "cloud_login_timeout";
@@ -114,8 +121,8 @@ function useAccountSession() {
 
   const enabled = capabilities?.managedEnabled ?? false;
   const loginEnabled = capabilities?.loginEnabled ?? enabled;
-  const ready = enabled && account?.status === "active" && (wallet?.availableMs ?? 0) > 0;
-  return { account, wallet, active, busy, error, enabled, loginEnabled, ready, run, expire, capabilities };
+  const ready = enabled && canDictateLive(account, wallet);
+  return { account, wallet, active, busy, error, enabled, loginEnabled, canClearSession, ready, run, expire, capabilities };
 }
 
 const AccountContext = createContext<ReturnType<typeof useAccountSession> | null>(null);
