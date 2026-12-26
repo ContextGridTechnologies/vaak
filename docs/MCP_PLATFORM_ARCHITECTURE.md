@@ -39,9 +39,13 @@ The current code implements the first reviewed local connector end to end:
   call.
 
 `windows_batch` and `windows_close` remain visible but blocked in this slice.
-Handle-based snapshot/focus paths are rejected, Vaak windows are excluded from
-discovery, and tools that act on the foreground window fail closed when the
-target cannot be verified.
+The agent sees application names in window lists. Launch and focus return only
+verification status. Neither accepts a window handle. A session must launch an
+unambiguous app or focus a unique app or exact window title before reading or
+acting. Vaak checks the foreground window, process and title immediately before
+and after each operation on that target. A failed check discards the binding.
+Focus the intended window again and take a new snapshot to refresh control
+references. A granted snapshot can include text from the verified window.
 
 ### Local Test
 
@@ -58,9 +62,9 @@ gitignored build cache, verifies it, and bundles it for Tauri. In the app:
    the approval UI.
 3. Select **Test connection**; the page should report `Ready · 12 tools
    discovered`.
-4. Open **Voice Agent**, select **Start voice agent**, and ask it to list open
-   windows. For a write test, open Notepad and grant snapshot plus the required
-   click/type tools before asking the agent to interact with it.
+4. For a write test, open a single blank Notepad window. Grant focus, snapshot
+   and type. In **Voice Agent**, select **Start voice agent** and ask it to focus
+   Notepad, inspect the controls and type a test phrase into the editor.
 
 Focused native verification commands:
 

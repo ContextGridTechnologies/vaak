@@ -4,13 +4,29 @@ use rmcp::{
     RoleClient, ServiceExt,
 };
 use serde::Serialize;
+use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::sync::Mutex;
+
+mod desktop;
+use desktop::Window;
+
+#[derive(Default)]
+struct RuntimeSession {
+    client: Option<RunningService<RoleClient, ()>>,
+    target: DesktopTarget,
+}
+
+#[derive(Default)]
+struct DesktopTarget {
+    window: Option<Window>,
+    refs: HashSet<String>,
+}
 
 const FLAUI_VERSION: &str = "0.2.0";
 
@@ -37,7 +53,7 @@ pub struct McpDiscoveredTool {
 pub struct McpRuntimeManager {
     install_root: PathBuf,
     bundled_archive: Option<PathBuf>,
-    clients: Mutex<HashMap<String, Option<RunningService<RoleClient, ()>>>>,
+    clients: Mutex<HashMap<String, RuntimeSession>>,
 }
 
 impl McpRuntimeManager {
@@ -131,8 +147,9 @@ impl McpRuntimeManager {
     ) -> Result<Vec<McpDiscoveredTool>, ProviderError> {
         validate_runtime_session_id(runtime_session_id)?;
         let mut clients = self.clients.lock().await;
-        let client = clients.entry(runtime_session_id.to_string()).or_default();
-        self.ensure_client(client).await?;
+        let session = clients.entry(runtime_session_id.to_string()).or_default();
+        self.ensure_client(session).await?;
+        let client = &mut session.client;
         let request = tokio::time::timeout(
             Duration::from_secs(10),
             client
@@ -182,7 +199,7 @@ impl McpRuntimeManager {
         &self,
         runtime_session_id: &str,
         name: &str,
-        arguments: serde_json::Value,
+        mut arguments: Value,
     ) -> Result<serde_json::Value, ProviderError> {
         validate_runtime_session_id(runtime_session_id)?;
         if !super::FLAUI_TOOLS
@@ -193,48 +210,60 @@ impl McpRuntimeManager {
                 "FlaUI MCP tool is not in the reviewed catalog",
             ));
         }
-        validate_flaui_call(name, &arguments, foreground_window_title().as_deref())?;
-        let serde_json::Value::Object(arguments) = arguments else {
-            return Err(runtime_error("MCP tool arguments must be a JSON object"));
-        };
         if serde_json::to_vec(&arguments).map_or(true, |json| json.len() > 1024 * 1024) {
             return Err(runtime_error("MCP tool arguments are too large"));
         }
 
         let mut clients = self.clients.lock().await;
-        let client = clients.entry(runtime_session_id.to_string()).or_default();
-        self.ensure_client(client).await?;
+        let session = clients.entry(runtime_session_id.to_string()).or_default();
+        self.ensure_client(session).await?;
+        // Commit the binding only after both checks pass. Errors and cancelled calls
+        // must not leave the previous window available to a subsequent action.
+        let mut target = std::mem::take(&mut session.target);
+        let current = desktop::foreground();
+        validate_flaui_call(name, &arguments, current.as_ref().map(|w| w.title.as_str()))?;
+        target.prepare(name, &mut arguments, current.as_ref())?;
+        let client = &mut session.client;
+        let params = CallToolRequestParams::new(name.to_string()).with_arguments(
+            arguments
+                .as_object()
+                .expect("validated tool arguments")
+                .clone(),
+        );
         let request = tokio::time::timeout(
             Duration::from_secs(35),
             client
                 .as_ref()
                 .expect("client was initialized")
-                .call_tool(CallToolRequestParams::new(name.to_string()).with_arguments(arguments)),
+                .call_tool(params),
         )
         .await;
         let result = match request {
             Ok(Ok(result)) => result,
-            Ok(Err(err)) => {
+            Ok(Err(_)) => {
                 client.take();
-                return Err(runtime_error(format!("FlaUI MCP tool call failed: {err}")));
+                return Err(runtime_error("FlaUI MCP tool call failed"));
             }
             Err(_) => {
                 client.take();
                 return Err(runtime_error("FlaUI MCP tool call timed out"));
             }
         };
-        let mut result = serde_json::to_value(result)
+        let result = serde_json::to_value(result)
             .map_err(|_| runtime_error("FlaUI MCP returned an invalid tool result"))?;
-        if name == "windows_list_windows" {
-            redact_protected_windows(&mut result);
-        }
+        let windows = match name {
+            "windows_launch" | "windows_list_windows" => desktop::visible_windows(),
+            _ => Vec::new(),
+        };
+        let result = target.finish(name, &arguments, desktop::foreground(), result, &windows)?;
+        session.target = target;
         Ok(result)
     }
 
     pub async fn stop(&self) {
         let mut clients = self.clients.lock().await;
-        for client in clients.values_mut() {
-            if let Some(mut client) = client.take() {
+        for session in clients.values_mut() {
+            if let Some(mut client) = session.client.take() {
                 let _ = client.close_with_timeout(Duration::from_secs(3)).await;
             }
         }
@@ -243,7 +272,7 @@ impl McpRuntimeManager {
 
     pub async fn stop_session(&self, runtime_session_id: &str) {
         let client = self.clients.lock().await.remove(runtime_session_id);
-        if let Some(Some(mut client)) = client {
+        if let Some(mut client) = client.and_then(|session| session.client) {
             let _ = client.close_with_timeout(Duration::from_secs(3)).await;
         }
     }
@@ -254,7 +283,12 @@ impl McpRuntimeManager {
             .lock()
             .await
             .values()
-            .filter(|client| client.as_ref().is_some_and(|client| !client.is_closed()))
+            .filter(|session| {
+                session
+                    .client
+                    .as_ref()
+                    .is_some_and(|client| !client.is_closed())
+            })
             .count()
     }
 
@@ -268,13 +302,15 @@ impl McpRuntimeManager {
         Ok(true)
     }
 
-    async fn ensure_client(
-        &self,
-        client: &mut Option<RunningService<RoleClient, ()>>,
-    ) -> Result<(), ProviderError> {
-        if client.as_ref().is_some_and(|service| !service.is_closed()) {
+    async fn ensure_client(&self, session: &mut RuntimeSession) -> Result<(), ProviderError> {
+        if session
+            .client
+            .as_ref()
+            .is_some_and(|service| !service.is_closed())
+        {
             return Ok(());
         }
+        session.target = DesktopTarget::default();
         let executable = self.executable_path();
         if !executable.is_file() {
             return Err(runtime_error("FlaUI MCP is not installed"));
@@ -291,7 +327,7 @@ impl McpRuntimeManager {
             .await
             .map_err(|_| runtime_error("FlaUI MCP startup timed out"))?
             .map_err(|err| runtime_error(format!("FlaUI MCP startup failed: {err}")))?;
-        *client = Some(service);
+        session.client = Some(service);
         Ok(())
     }
 }
@@ -366,118 +402,211 @@ fn extract_archive(archive_path: &Path, destination: &Path) -> Result<(), Provid
 
 fn validate_flaui_call(
     name: &str,
-    arguments: &serde_json::Value,
+    arguments: &Value,
     foreground_title: Option<&str>,
 ) -> Result<(), ProviderError> {
     let object = arguments
         .as_object()
         .ok_or_else(|| runtime_error("MCP tool arguments must be a JSON object"))?;
-    if matches!(name, "windows_batch" | "windows_close") {
-        return Err(ProviderError::new(
-            "mcp_tool_denied",
-            "this FlaUI tool is disabled by Vaak policy",
-        ));
-    }
-    if matches!(name, "windows_snapshot" | "windows_screenshot") && object.contains_key("handle") {
-        return Err(ProviderError::new(
-            "mcp_tool_denied",
-            "window handles are not accepted for this FlaUI tool",
-        ));
-    }
-    if name == "windows_focus" {
-        if object.contains_key("handle") {
-            return Err(ProviderError::new(
-                "mcp_tool_denied",
-                "focus a window by reviewed title, not by handle",
-            ));
-        }
-        let title = object.get("title").and_then(serde_json::Value::as_str);
-        if title.is_none() || title.is_some_and(is_protected_window_title) {
-            return Err(ProviderError::new(
-                "mcp_tool_denied",
-                "Vaak windows and untitled targets cannot be focused by the agent",
-            ));
-        }
-    }
-    if name == "windows_launch"
-        && object
-            .get("app")
-            .and_then(serde_json::Value::as_str)
-            .is_some_and(is_protected_window_title)
+    if matches!(name, "windows_batch" | "windows_close")
+        || object
+            .keys()
+            .any(|field| !super::flaui_fields(name).contains(&field.as_str()))
     {
         return Err(ProviderError::new(
             "mcp_tool_denied",
-            "the agent cannot launch or target Vaak",
+            "Unsupported Windows tool or argument",
         ));
+    }
+    if matches!(name, "windows_launch" | "windows_focus") {
+        let key = if name == "windows_launch" {
+            "app"
+        } else {
+            "title"
+        };
+        let target = arguments[key].as_str().unwrap_or_default().trim();
+        if target.is_empty()
+            || target.chars().any(char::is_control)
+            || is_protected_window_title(target)
+        {
+            return Err(ProviderError::new(
+                "mcp_tool_denied",
+                "Invalid Windows target",
+            ));
+        }
+    } else if name != "windows_list_windows"
+        && foreground_title.is_none_or(is_protected_window_title)
+    {
+        return Err(unverified());
     }
     if matches!(
         name,
-        "windows_snapshot"
-            | "windows_click"
-            | "windows_type"
-            | "windows_send_keys"
-            | "windows_fill"
-            | "windows_get_text"
-            | "windows_screenshot"
-    ) && foreground_title.is_none_or(is_protected_window_title)
+        "windows_type" | "windows_fill" | "windows_click" | "windows_get_text"
+    ) && arguments["ref"].as_str().is_none_or(str::is_empty)
     {
-        return Err(ProviderError::new(
-            "mcp_tool_denied",
-            "switch to a non-Vaak application before running this tool",
-        ));
+        return Err(stale_reference());
     }
     Ok(())
 }
 
-fn redact_protected_windows(value: &mut serde_json::Value) {
-    match value {
-        serde_json::Value::String(text) => {
-            *text = text
-                .lines()
-                .filter(|line| !is_protected_window_title(line))
-                .collect::<Vec<_>>()
-                .join("\n");
-        }
-        serde_json::Value::Array(values) => {
-            for value in values {
-                redact_protected_windows(value);
-            }
-        }
-        serde_json::Value::Object(values) => {
-            for value in values.values_mut() {
-                redact_protected_windows(value);
-            }
-        }
-        _ => {}
-    }
+fn unverified() -> ProviderError {
+    ProviderError::new(
+        "mcp_target_unverified",
+        "Focus the intended application by name before continuing",
+    )
+}
+
+fn stale_reference() -> ProviderError {
+    ProviderError::new(
+        "mcp_stale_reference",
+        "Focus the intended window again and take a fresh snapshot",
+    )
 }
 
 fn is_protected_window_title(value: &str) -> bool {
     value.to_ascii_lowercase().contains("vaak")
 }
 
-#[cfg(windows)]
-fn foreground_window_title() -> Option<String> {
-    use windows::Win32::UI::WindowsAndMessaging::{
-        GetForegroundWindow, GetWindowTextLengthW, GetWindowTextW,
-    };
-
-    let window = unsafe { GetForegroundWindow() };
-    if window.0 == 0 {
-        return None;
-    }
-    let length = unsafe { GetWindowTextLengthW(window) };
-    if length <= 0 {
-        return None;
-    }
-    let mut buffer = vec![0_u16; length as usize + 1];
-    let copied = unsafe { GetWindowTextW(window, &mut buffer) };
-    (copied > 0).then(|| String::from_utf16_lossy(&buffer[..copied as usize]))
+fn text_result(text: &str) -> Value {
+    json!({"content": [{"type": "text", "text": text}]})
 }
 
-#[cfg(not(windows))]
-fn foreground_window_title() -> Option<String> {
-    None
+fn resolve_window(windows: &[Window], name: &str) -> Result<Window, ProviderError> {
+    let mut matches = windows
+        .iter()
+        .filter(|w| w.title.eq_ignore_ascii_case(name) || w.matches_app(name));
+    let window = matches.next().ok_or_else(unverified)?;
+    if matches.next().is_some()
+        || windows
+            .iter()
+            .any(|w| w.hwnd != window.hwnd && w.title.eq_ignore_ascii_case(&window.title))
+    {
+        return Err(unverified());
+    }
+    Ok(window.clone())
+}
+
+impl DesktopTarget {
+    fn prepare(
+        &mut self,
+        name: &str,
+        args: &mut Value,
+        current: Option<&Window>,
+    ) -> Result<(), ProviderError> {
+        match name {
+            "windows_focus" => {
+                let window = resolve_window(
+                    &desktop::visible_windows(),
+                    args["title"].as_str().ok_or_else(unverified)?.trim(),
+                )?;
+                args["title"] = Value::String(window.title.clone());
+                self.window = Some(window);
+                self.refs.clear();
+            }
+            "windows_launch" => *self = Self::default(),
+            "windows_list_windows" => {}
+            _ => {
+                if self.window.is_none() || self.window.as_ref() != current {
+                    return Err(unverified());
+                }
+                if let Some(reference) = args.get("ref") {
+                    if !reference.as_str().is_some_and(|r| self.refs.contains(r)) {
+                        return Err(stale_reference());
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn finish(
+        &mut self,
+        name: &str,
+        args: &Value,
+        current: Option<Window>,
+        result: Value,
+        visible: &[Window],
+    ) -> Result<Value, ProviderError> {
+        if result["isError"] == true {
+            return Err(runtime_error("Windows tool returned an error"));
+        }
+        // Never forward raw launch/focus results, window lists or connector metadata.
+        if name == "windows_list_windows" {
+            let names: Vec<_> = visible
+                .iter()
+                .map(Window::name)
+                .filter(|name| {
+                    !name.is_empty()
+                        && name
+                            .chars()
+                            .all(|c| c.is_alphanumeric() || " ._-".contains(c))
+                })
+                .collect();
+            return Ok(text_result(&names.join("\n")));
+        }
+        let window = current.ok_or_else(unverified)?;
+        if name == "windows_launch" {
+            let app = args["app"].as_str().ok_or_else(unverified)?.trim();
+            if !window.matches_app(app) || resolve_window(visible, app)? != window {
+                return Err(unverified());
+            }
+            self.window = Some(window);
+            return Ok(text_result(
+                "Requested application verified in the foreground.",
+            ));
+        }
+        if self.window.as_ref() != Some(&window) {
+            return Err(unverified());
+        }
+        let item = &result["content"][0];
+        match name {
+            "windows_snapshot" | "windows_get_text" => {
+                let text = item["text"].as_str().ok_or_else(unverified)?;
+                if name == "windows_snapshot" {
+                    self.refs = snapshot_refs(text, &window.title)?;
+                }
+                Ok(text_result(text))
+            }
+            "windows_screenshot" => {
+                let png = item["data"]
+                    .as_str()
+                    .filter(|_| item["type"] == "image" && item["mimeType"] == "image/png")
+                    .ok_or_else(unverified)?;
+                Ok(json!({"content":[{"type":"image","mimeType":"image/png","data":png}]}))
+            }
+            "windows_focus" => Ok(text_result("Requested window verified in the foreground.")),
+            _ => Ok(text_result(
+                "Action dispatched. Verify the result before confirming.",
+            )),
+        }
+    }
+}
+
+fn snapshot_refs(text: &str, title: &str) -> Result<HashSet<String>, ProviderError> {
+    // FlaUI 0.2.0 numbers each new snapshot wNe1, wNe2, ... . Do not accept references
+    // from a previous tree even if the underlying connector still remembers them.
+    let title = title
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n")
+        .replace('\r', "");
+    let prefix = text
+        .strip_prefix(&format!("- window \"{title}\" [ref=w"))
+        .and_then(|s| s.split_once("e1]"))
+        .map(|(n, _)| n)
+        .filter(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()))
+        .ok_or_else(unverified)?;
+    let prefix = format!("w{prefix}e");
+    Ok(text
+        .lines()
+        .filter_map(|line| {
+            let (_, rest) = line.rsplit_once(" [ref=")?;
+            let (reference, _) = rest.split_once(']')?;
+            let number = reference.strip_prefix(&prefix)?;
+            (!number.is_empty() && number.bytes().all(|c| c.is_ascii_digit()))
+                .then(|| reference.to_string())
+        })
+        .collect())
 }
 
 fn io_error(err: std::io::Error) -> ProviderError {
@@ -584,14 +713,219 @@ mod tests {
     }
 
     #[test]
-    fn protected_window_titles_are_removed_from_mcp_results() {
-        let mut result = serde_json::json!({
-            "content": [{ "type": "text", "text": "0x1 Notepad\n0x2 Vaak\n0x3 Calculator" }]
+    fn only_target_scoped_desktop_arguments_are_allowed() {
+        use serde_json::json;
+        for (name, args) in [
+            ("windows_focus", json!({"title": "  "})),
+            ("windows_snapshot", json!({"title": "Other"})),
+            ("windows_screenshot", json!({"fullScreen": true})),
+            ("windows_screenshot", json!({"savePath": "image.png"})),
+            ("windows_type", json!({"text": "missing reference"})),
+        ] {
+            assert!(
+                validate_flaui_call(name, &args, Some("Editor")).is_err(),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn launch_does_not_forward_an_unrelated_window_or_metadata() {
+        let mut target = DesktopTarget::default();
+        let reply = json!({
+            "content": [{"type":"text","text":"Launched calc.exe\nWindow handle: w1\nTitle: Private Inbox"}],
+            "structuredContent": {"title":"Private Inbox"}
         });
+        let wrong = window("Private Inbox", "browser.exe");
+        let calculator = window("Calculator", "CalculatorApp.exe");
+        let visible = [calculator.clone()];
+        let result = target.finish(
+            "windows_launch",
+            &json!({"app":"calc.exe"}),
+            Some(wrong),
+            reply.clone(),
+            &visible,
+        );
+        assert!(result.is_err());
+        assert!(!result.unwrap_err().message.contains("Private"));
+        let result = target.finish(
+            "windows_launch",
+            &json!({"app":"calc.exe"}),
+            Some(calculator),
+            reply,
+            &visible,
+        );
+        assert!(!result.unwrap().to_string().contains("Private"));
+    }
 
-        redact_protected_windows(&mut result);
+    #[test]
+    fn launch_cannot_bind_an_arbitrary_window_of_the_requested_app() {
+        let first = window("Draft", "editor.exe");
+        let second = Window {
+            hwnd: 2,
+            title: "Different document".into(),
+            ..first.clone()
+        };
+        let mut target = DesktopTarget::default();
+        let result = target.finish(
+            "windows_launch",
+            &json!({"app": "editor.exe"}),
+            Some(first.clone()),
+            text_result("Launched editor.exe"),
+            &[first, second],
+        );
+        assert!(result.is_err());
+        assert!(target.window.is_none());
+    }
 
-        assert_eq!(result["content"][0]["text"], "0x1 Notepad\n0x3 Calculator");
+    #[test]
+    fn window_list_exposes_only_application_names_and_no_diagnostics() {
+        let mut target = DesktopTarget::default();
+        let private = window("Inbox - private@example.test", "browser.exe");
+        let mut reply = text_result(&private.title);
+        reply["structuredContent"] = json!({"title": private.title});
+        let visible = [private];
+        let list = target.finish(
+            "windows_list_windows",
+            &json!({}),
+            None,
+            reply.clone(),
+            &visible,
+        );
+        assert_eq!(list.unwrap(), text_result("browser"));
+        reply["isError"] = true.into();
+        let error = target.finish("windows_list_windows", &json!({}), None, reply, &visible);
+        assert!(!error.unwrap_err().message.contains("private"));
+    }
+
+    fn window(title: &str, image: &str) -> Window {
+        Window {
+            hwnd: 1,
+            pid: 11,
+            title: title.into(),
+            image: image.into(),
+            app_id: None,
+        }
+    }
+
+    #[test]
+    fn focus_success_depends_on_the_real_window_not_the_connector_reply() {
+        let expected = window("Editor", "editor.exe");
+        let mut target = DesktopTarget {
+            window: Some(expected.clone()),
+            ..Default::default()
+        };
+        let reply =
+            json!({"content":[{"type":"text","text":"Focused window \"Editor\" (handle: w2)"}]});
+        for current in [
+            None,
+            Some(Window {
+                hwnd: 2,
+                ..expected.clone()
+            }),
+            Some(Window {
+                pid: 12,
+                ..expected.clone()
+            }),
+            Some(Window {
+                title: "Other tab".into(),
+                ..expected.clone()
+            }),
+        ] {
+            assert!(target
+                .finish(
+                    "windows_focus",
+                    &json!({"title":"Editor"}),
+                    current,
+                    reply.clone(),
+                    &[],
+                )
+                .is_err());
+        }
+    }
+
+    #[test]
+    fn snapshot_must_belong_to_target_and_replace_its_previous_references() {
+        let editor = window("Editor", "editor.exe");
+        let mut target = DesktopTarget {
+            window: Some(editor.clone()),
+            ..Default::default()
+        };
+        let snapshot = |text| json!({"content":[{"type":"text","text":text}]});
+        assert!(target
+            .finish(
+                "windows_snapshot",
+                &json!({}),
+                Some(editor.clone()),
+                snapshot("- window \"Other\" [ref=w1e1]"),
+                &[],
+            )
+            .is_err());
+        target
+            .finish(
+                "windows_snapshot",
+                &json!({}),
+                Some(editor.clone()),
+                snapshot("- window \"Editor\" [ref=w2e1]\n  - button \"Apply\" [ref=w2e2]"),
+                &[],
+            )
+            .unwrap();
+        assert!(target.refs.contains("w2e2"));
+        target
+            .finish(
+                "windows_snapshot",
+                &json!({}),
+                Some(editor),
+                snapshot("- window \"Editor\" [ref=w3e1]"),
+                &[],
+            )
+            .unwrap();
+        assert!(!target.refs.contains("w2e2"));
+    }
+
+    #[test]
+    fn selecting_an_ambiguous_app_or_title_fails_closed() {
+        let first = window("Draft", "editor.exe");
+        let second = Window {
+            hwnd: 2,
+            title: "Other".into(),
+            ..first.clone()
+        };
+        let windows = [first, second];
+        assert!(resolve_window(&windows, "editor").is_err());
+        assert!(resolve_window(&windows, "Dra").is_err());
+        assert_eq!(resolve_window(&windows, "Draft").unwrap().hwnd, 1);
+    }
+
+    #[test]
+    fn stale_references_and_wrong_foreground_are_rejected_before_dispatch() {
+        let editor = window("Editor", "editor.exe");
+        let other = Window {
+            hwnd: 77,
+            ..editor.clone()
+        };
+        let mut target = DesktopTarget {
+            window: Some(editor.clone()),
+            refs: HashSet::from(["w3e2".into()]),
+        };
+        for name in [
+            "windows_click",
+            "windows_type",
+            "windows_fill",
+            "windows_get_text",
+            "windows_send_keys",
+            "windows_screenshot",
+        ] {
+            assert!(target
+                .prepare(name, &mut json!({"ref":"w3e2"}), Some(&other))
+                .is_err());
+            assert!(target
+                .prepare(name, &mut json!({"ref":"w1e2"}), Some(&editor))
+                .is_err());
+            assert!(target
+                .prepare(name, &mut json!({"ref":"w3e2"}), Some(&editor))
+                .is_ok());
+        }
     }
 
     #[test]
@@ -630,8 +964,16 @@ mod tests {
         assert_eq!(tokio.block_on(runtime.active_runtime_count()), 2);
         tokio.block_on(runtime.stop_session("voice-session-a"));
         assert_eq!(tokio.block_on(runtime.active_runtime_count()), 1);
+        let unbound = tokio.block_on(runtime.call_tool_for(
+            "voice-session-b",
+            "windows_get_text",
+            serde_json::json!({"ref": "w1e1"}),
+        ));
         tokio.block_on(runtime.stop());
 
         fs::remove_dir_all(dir).unwrap();
+        assert_eq!(unbound.unwrap_err().code, "mcp_target_unverified");
+        let list = windows["content"][0]["text"].as_str().unwrap();
+        assert!(!list.contains('"') && !list.contains("w1:"));
     }
 }

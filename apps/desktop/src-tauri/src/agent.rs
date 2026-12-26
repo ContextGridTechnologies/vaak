@@ -180,7 +180,11 @@ impl AgentToolBroker {
             definitions.push(AgentToolDefinition {
                 alias: alias.clone(),
                 description: tool.description,
-                input_schema: tool.input_schema,
+                input_schema: if tool.connector_id == crate::mcp::DEFAULT_CONNECTOR_ID {
+                    crate::mcp::voice_tool_schema(&tool.name, tool.input_schema)
+                } else {
+                    tool.input_schema
+                },
             });
             session_tools.insert(
                 alias,
@@ -653,6 +657,48 @@ mod tests {
                 arguments: serde_json::json!({ "window": "Notepad" }),
             }
         );
+    }
+
+    #[test]
+    fn flaui_session_exposes_only_supported_window_arguments() {
+        let broker = AgentToolBroker::for_home(test_home());
+        for (name, fields) in [
+            ("windows_focus", vec!["title"]),
+            ("windows_snapshot", vec![]),
+            ("windows_screenshot", vec!["ref"]),
+        ] {
+            let raw = serde_json::json!({
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string"}, "handle": {"type": "string"},
+                    "ref": {"type":"string"}, "fullScreen": {"type":"boolean"}
+                }
+            });
+            let snapshot = broker.create_snapshot_with_mcp(
+                "main",
+                vec![AgentMcpTool {
+                    connector_id: crate::mcp::DEFAULT_CONNECTOR_ID.into(),
+                    name: name.into(),
+                    description: String::new(),
+                    input_schema: raw,
+                    policy: "always".into(),
+                    risk: "read".into(),
+                }],
+            );
+            let schema = &snapshot.tools[1].input_schema;
+            assert_eq!(
+                schema["properties"]
+                    .as_object()
+                    .unwrap()
+                    .keys()
+                    .collect::<Vec<_>>(),
+                fields
+            );
+            assert_eq!(schema["additionalProperties"], false);
+            if name == "windows_focus" {
+                assert_eq!(schema["required"], serde_json::json!(["title"]));
+            }
+        }
     }
 
     #[test]

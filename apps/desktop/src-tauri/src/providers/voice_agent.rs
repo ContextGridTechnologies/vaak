@@ -300,12 +300,13 @@ mod tests {
                     .await
                     .unwrap();
 
-                let _ = wait_for_reply_done(&mut socket, true).await;
                 let folder_path = dirs::home_dir().unwrap().join(created_path);
                 assert!(
                     folder_path.is_dir(),
                     "the live agent tool did not create its requested folder"
                 );
+                std::fs::remove_dir(folder_path).unwrap();
+                wait_for_audio_reply(&mut socket).await;
                 socket
                     .send(Message::Text(
                         serde_json::json!({ "type": "session.end" })
@@ -314,7 +315,6 @@ mod tests {
                     ))
                     .await
                     .unwrap();
-                std::fs::remove_dir(folder_path).unwrap();
             });
     }
 
@@ -407,7 +407,25 @@ mod tests {
             .unwrap();
     }
 
-    async fn wait_for_reply_done<S>(socket: &mut S, require_audio: bool) -> Vec<u8>
+    #[test]
+    fn tool_only_reply_does_not_end_the_audio_check() {
+        let mut events = futures_util::stream::iter(
+            [
+                serde_json::json!({"type":"reply.done","reply_id":"tool","status":"completed"}),
+                serde_json::json!({"type":"reply.started","reply_id":"answer"}),
+                serde_json::json!({"type":"reply.audio","reply_id":"answer","data":"AQI="}),
+                serde_json::json!({"type":"reply.done","reply_id":"answer","status":"completed"}),
+            ]
+            .map(|event| Ok(Message::Text(event.to_string().into()))),
+        );
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()
+            .unwrap();
+        assert_eq!(runtime.block_on(wait_for_audio_reply(&mut events)), [1, 2]);
+    }
+
+    async fn wait_for_audio_reply<S>(socket: &mut S) -> Vec<u8>
     where
         S: futures_util::Stream<Item = Result<Message, tokio_tungstenite::tungstenite::Error>>
             + Unpin,
@@ -425,13 +443,10 @@ mod tests {
                             .decode(event["data"].as_str().unwrap())
                             .unwrap(),
                     ),
-                    Some("reply.done") => {
-                        assert!(
-                            !require_audio || !audio.is_empty(),
-                            "AssemblyAI reply contained no audio"
-                        );
-                        return audio;
-                    }
+                    // The tool-only turn can finish before the spoken confirmation starts.
+                    Some("reply.started") => audio.clear(),
+                    Some("reply.done") if event["status"] == "interrupted" => audio.clear(),
+                    Some("reply.done") if !audio.is_empty() => return audio,
                     Some("session.error") => panic!("{event}"),
                     _ => {}
                 }

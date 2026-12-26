@@ -727,12 +727,49 @@ fn is_blocked_raw_tool(name: &str) -> bool {
     matches!(name, "windows_batch" | "windows_close")
 }
 
+fn flaui_fields(name: &str) -> &'static [&'static str] {
+    match name {
+        "windows_launch" => &["app", "args"],
+        "windows_focus" => &["title"],
+        "windows_click" => &["ref", "button", "doubleClick"],
+        "windows_type" => &["ref", "text", "submit"],
+        "windows_fill" => &["ref", "value"],
+        "windows_send_keys" => &["ref", "chord", "keys"],
+        "windows_get_text" | "windows_screenshot" => &["ref"],
+        _ => &[],
+    }
+}
+
+// Apply local policy after checking the original connector schema against the grant.
+pub fn voice_tool_schema(name: &str, mut schema: serde_json::Value) -> serde_json::Value {
+    if let Some(properties) = schema["properties"].as_object_mut() {
+        properties.retain(|field, _| flaui_fields(name).contains(&field.as_str()));
+    }
+    schema["additionalProperties"] = false.into();
+    match name {
+        "windows_focus" => {
+            schema["properties"]["title"] = serde_json::json!({
+                "type": "string", "minLength": 1,
+                "description": "Exact window title or unique application name."
+            });
+            schema["required"] = serde_json::json!(["title"]);
+        }
+        "windows_type" => {
+            schema["properties"]["ref"]["description"] =
+                "Text control reference from the latest snapshot.".into();
+            schema["required"] = serde_json::json!(["ref", "text"]);
+        }
+        _ => {}
+    }
+    schema
+}
+
 pub fn reviewed_tool_description(name: &str) -> Option<&'static str> {
     match name {
         "windows_launch" => {
             Some("Launch a Windows application by its reviewed executable or app identifier.")
         }
-        "windows_snapshot" => Some("Inspect the accessibility tree of a Windows application."),
+        "windows_snapshot" => Some("After focusing or launching the intended app, inspect its controls with no arguments. Use only the latest references."),
         "windows_click" => Some("Click a referenced control in a Windows application."),
         "windows_type" => Some("Type text into a referenced Windows control."),
         "windows_send_keys" => {
@@ -743,8 +780,8 @@ pub fn reviewed_tool_description(name: &str) -> Option<&'static str> {
         "windows_screenshot" => {
             Some("Capture a screenshot of a Windows window or referenced control.")
         }
-        "windows_list_windows" => Some("List open top-level Windows application windows."),
-        "windows_focus" => Some("Bring a selected Windows application window to the foreground."),
+        "windows_list_windows" => Some("List open applications without document titles."),
+        "windows_focus" => Some("Focus and verify the intended window by exact title or unique application name before inspecting it."),
         "windows_close" => Some("Close a selected Windows application window."),
         "windows_batch" => Some("Run a reviewed sequence of Windows automation operations."),
         _ => None,

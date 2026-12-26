@@ -373,34 +373,18 @@ export function useAssemblyAiVoiceAgent({
       approvalPendingRef.current = false;
       setPendingApproval(null);
       setState("working");
-      try {
-        const result = await resolveVoiceAgentToolApproval({
-          sessionId: session.sessionId,
-          approvalId: approval.approvalId,
-          approved,
-        });
-        socket.send(
-          JSON.stringify({
-            type: "tool.result",
-            call_id: approval.callId,
-            result: JSON.stringify(result),
-            is_error: false,
-          }),
-        );
-        setState("listening");
-      } catch (error) {
-        socket.send(
-          JSON.stringify({
-            type: "tool.result",
-            call_id: approval.callId,
-            result: JSON.stringify({ error: getErrorMessage(error) }),
-            is_error: true,
-          }),
-        );
-        fail(error);
+      const result = await resolveVoiceAgentToolApproval({
+        sessionId: session.sessionId,
+        approvalId: approval.approvalId,
+        approved,
+      }).catch(toolFailure);
+      if (socketRef.current !== socket || endingRef.current) {
+        return;
       }
+      sendToolResult(socket, approval.callId, result);
+      setState("listening");
     },
-    [fail, pendingApproval],
+    [pendingApproval],
   );
 
   useEffect(() => cleanup, [cleanup]);
@@ -472,23 +456,9 @@ export async function handleAgentEvent(
             });
             break;
           }
-          socket.send(
-            JSON.stringify({
-              type: "tool.result",
-              call_id: event.call_id,
-              result: JSON.stringify(result),
-              is_error: false,
-            }),
-          );
+          sendToolResult(socket, event.call_id, result);
         } catch (error) {
-          socket.send(
-            JSON.stringify({
-              type: "tool.result",
-              call_id: event.call_id,
-              result: JSON.stringify({ error: getErrorMessage(error) }),
-              is_error: true,
-            }),
-          );
+          sendToolResult(socket, event.call_id, toolFailure(error));
         }
       }
       break;
@@ -509,6 +479,37 @@ export async function handleAgentEvent(
       );
       break;
   }
+}
+
+function toolFailure(error: unknown) {
+  return { isError: true, code: isRecord(error) ? error.code : undefined };
+}
+
+function sendToolResult(
+  socket: WebSocket,
+  callId: string,
+  result: Record<string, unknown>,
+) {
+  // Native errors and connector diagnostics can contain unrelated window titles.
+  const failed = result.isError === true;
+  const denied = result.status === "denied";
+  let message = "Tool failed. Do not assume the action succeeded.";
+  if (result.code === "mcp_target_unverified") {
+    message =
+      "Window not verified. Ask the user to bring the intended window forward, then focus it by name.";
+  } else if (result.code === "mcp_stale_reference") {
+    message = "Focus the intended window again and take a fresh snapshot before using references.";
+  } else if (denied) {
+    message = "The user denied this action. Do not retry.";
+  }
+  socket.send(
+    JSON.stringify({
+      type: "tool.result",
+      call_id: callId,
+      result: JSON.stringify(failed || denied ? { error: message } : result),
+      is_error: failed || denied,
+    }),
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -263,7 +263,7 @@ describe("AssemblyAI voice-agent events", () => {
     expect(result.current.state).toBe("ending");
   });
 
-  it("records non-silent PCM after scheduling it on the output", async () => {
+  async function startAgent() {
     getAssemblyAiVoiceAgentToken.mockResolvedValue({
       token: "voice-token",
       session: toolSession,
@@ -338,9 +338,14 @@ describe("AssemblyAI voice-agent events", () => {
     );
 
     await act(async () => result.current.start());
+    return { result, socket: sockets[0], startSource };
+  }
+
+  it("records non-silent PCM after scheduling it on the output", async () => {
+    const { socket, startSource } = await startAgent();
     const pcm = new Uint8Array([0, 0, 255, 127]);
     await act(async () => {
-      sockets[0]?.onmessage?.({
+      socket.onmessage?.({
         data: JSON.stringify({
           type: "reply.audio",
           data: btoa(String.fromCharCode(...pcm)),
@@ -354,6 +359,76 @@ describe("AssemblyAI voice-agent events", () => {
       checkpoint: "voice_agent_audio_playback_scheduled",
       detail: "samples=2_peak=1_state=running",
     });
+  });
+
+  it.each(["direct", "approved", "denied"])(
+    "reports a failed or denied MCP call without leaking details (%s)",
+    async (policy) => {
+      const { result, socket } = await startAgent();
+      const failure = {
+        isError: true,
+        content: [{ type: "text", text: "Private window title" }],
+      };
+      const pending = {
+        status: "approvalRequired",
+        approval: { approvalId: "once", toolName: "windows_focus", risk: "mutating" },
+      };
+      executeVoiceAgentTool.mockResolvedValue(policy === "direct" ? failure : pending);
+      if (policy === "approved") {
+        resolveVoiceAgentToolApproval.mockResolvedValue(failure);
+      }
+      await act(async () => {
+        socket.onmessage?.({
+          data: JSON.stringify({
+            type: "tool.call",
+            call_id: "focus",
+            name: "tool_opaque",
+            arguments: { title: "Editor" },
+          }),
+        });
+      });
+      if (policy !== "direct") {
+        expect(socket.send).not.toHaveBeenCalled();
+        await act(async () => result.current.respondToApproval(policy === "approved"));
+      }
+      expect(socket.send).toHaveBeenCalledTimes(1);
+      const response = JSON.parse(socket.send.mock.calls[0][0]);
+      expect(response).toMatchObject({ type: "tool.result", call_id: "focus", is_error: true });
+      expect(response.result).not.toContain("Private window title");
+      if (policy === "denied") {
+        expect(response.result).toMatch(/denied.*do not retry/i);
+      }
+    },
+  );
+
+  it("requests a new focus and snapshot after an invalidated reference", async () => {
+    executeVoiceAgentTool.mockRejectedValue({
+      code: "mcp_stale_reference",
+      message: "Private window title",
+    });
+    const send = vi.fn();
+    await handleAgentEvent(
+      { type: "tool.call", call_id: "old", name: "tool_opaque", arguments: {} },
+      { send } as unknown as WebSocket,
+      toolSession,
+      createHandlers(),
+    );
+    const response = JSON.parse(send.mock.calls[0][0]);
+    expect(response.is_error).toBe(true);
+    expect(response.result).toMatch(/focus.*snapshot/i);
+    expect(response.result).not.toContain("Private");
+  });
+  it("does not send raw native exceptions to the voice provider", async () => {
+    executeVoiceAgentTool.mockRejectedValue(new Error("Private window title"));
+    const send = vi.fn();
+    await handleAgentEvent(
+      { type: "tool.call", call_id: "oops", name: "tool_opaque", arguments: {} },
+      { send } as unknown as WebSocket,
+      toolSession,
+      createHandlers(),
+    );
+    expect(JSON.parse(send.mock.calls[0][0]).is_error).toBe(true);
+    expect(send.mock.calls[0][0]).not.toContain("Private window title");
   });
 
   it("executes and returns a tool result as soon as tool.call arrives", async () => {
