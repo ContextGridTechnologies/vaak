@@ -2,8 +2,8 @@
 
 Python 3.12, FastAPI, PostgreSQL 16, SQLAlchemy async, and Alembic. This service
 does not participate in local or BYOK dictation. Managed mode defaults off;
-payments are deliberately unavailable. Pilot credit is granted by an operator,
-not purchased. The public future price is $5 for 500 minutes ($1 / 100 minutes).
+production purchases stay disabled. The [Dodo sandbox guide](../../docs/DODO_PAYMENTS_PLAN.md)
+covers a one-time USD 5 pack of 500 credits on a separate local database.
 
 ## Source layout
 
@@ -201,8 +201,8 @@ SELECT id, email FROM users ORDER BY created_at DESC LIMIT 20;
 
 Add only the intended UUID to the comma-separated `PILOT_USER_IDS`, grant test
 credits below, restart the backend and refresh the desktop balance. An empty
-allowlist admits nobody to speech requests. `PAYMENTS_ENABLED` must stay false;
-true causes startup to fail. `MANAGED_ENABLED=false` disables paid transcription;
+allowlist admits nobody to speech requests. Keep `PAYMENTS_ENABLED=false` outside
+the isolated Dodo sandbox. `MANAGED_ENABLED=false` disables paid transcription;
 Google sign-in remains available when Supabase is configured.
 
 Current native builds post PCM16 mono at 16 kHz to `POST /v1/transcriptions/live`

@@ -1,13 +1,16 @@
-"""Validate server-only configuration; payments remain disabled in this pilot."""
+"""Validate server-only configuration; hosted checkout is sandbox-only."""
 
+import base64
 from decimal import Decimal
+from typing import Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
-SCHEMA_REVISION = "0002_supabase"
+SCHEMA_REVISION = "0003_billing"
 
 
 class Settings(BaseSettings):
@@ -26,14 +29,74 @@ class Settings(BaseSettings):
     managed_concurrency_limit: int = Field(default=2, ge=1, le=20)
     managed_enabled: bool = False
     payments_enabled: bool = False
+    dodo_mode: Literal["test"] = "test"
+    dodo_api_key: SecretStr = SecretStr("")
+    dodo_webhook_secret: SecretStr = SecretStr("")
+    dodo_product_id: str = ""
+    dodo_product_id_1100: str = ""
+    dodo_product_id_2500: str = ""
+    dodo_business_id: str = ""
+    billing_allowed_countries: str = ""
+    billing_pilot_user_ids: str = ""
+
     pilot_user_ids: str = ""
     daily_provider_budget_usd: Decimal | None = None
+
+    def billing_ids(self):
+        return {UUID(v.strip()) for v in self.billing_pilot_user_ids.split(",") if v.strip()}
+
+    def billing_countries(self):
+        return {v.strip().upper() for v in self.billing_allowed_countries.split(",") if v.strip()}
 
     @model_validator(mode="after")
     def validate_enablement(self):
         """Fail startup when enablement could produce unbounded provider spending."""
-        if self.payments_enabled:
-            raise ValueError("Payments are not implemented; PAYMENTS_ENABLED must remain false")
+        if self.payments_enabled or self.dodo_api_key or self.dodo_webhook_secret:
+            if (
+                self.app_env != "development"
+                or make_url(self.database_url).host not in {"localhost", "127.0.0.1", "::1"}
+                or make_url(self.database_url).query
+                or not (make_url(self.database_url).database or "").endswith("_sandbox")
+                or urlsplit(self.public_base_url).hostname != "127.0.0.1"
+            ):
+                raise ValueError(
+                    "Dodo Test Mode requires a dedicated loopback *_sandbox database and API"
+                )
+            if not all(
+                (
+                    self.dodo_api_key,
+                    self.dodo_webhook_secret,
+                    self.dodo_business_id,
+                    self.dodo_product_id,
+                )
+            ):
+                raise ValueError("Incomplete Dodo Test Mode configuration")
+            products = [
+                x
+                for x in (
+                    self.dodo_product_id,
+                    self.dodo_product_id_1100,
+                    self.dodo_product_id_2500,
+                )
+                if x
+            ]
+            if len(set(products)) != len(products) or any(x.strip() != x for x in products):
+                raise ValueError("Each pack requires a distinct Dodo product ID")
+            secret = self.dodo_webhook_secret.get_secret_value()
+            raw = secret.removeprefix("whsec_")
+            if not secret.startswith("whsec_") or not base64.b64decode(
+                raw + "=" * (-len(raw) % 4), validate=True
+            ):
+                raise ValueError("Invalid Dodo signing secret")
+            if self.payments_enabled and (
+                not self.managed_enabled
+                or not self.assemblyai_api_key
+                or not self.billing_ids()
+                or not self.billing_ids() <= self.pilot_ids()
+                or not self.billing_countries()
+                or not self.billing_countries() <= {"US", "GB", "CA", "AU", "DE", "FR"}
+            ):
+                raise ValueError("Specify supported USD test markets and eligible managed pilots")
         if (
             self.daily_provider_budget_usd is not None
             and not self.daily_provider_budget_usd.is_finite()

@@ -22,7 +22,12 @@ class Database:
     async def is_ready(self) -> bool:
         """Check the deployed migration marker without creating or updating schema."""
         async with self.engine.connect() as conn:
-            return (
-                await conn.scalar(sa.text("SELECT version_num FROM alembic_version"))
-                == SCHEMA_REVISION
+            revision = (
+                await conn.execute(sa.text("SELECT version_num FROM alembic_version"))
+            ).scalar_one_or_none()
+            # A bridge image can serve dictation before the additive billing migration.
+            return revision == SCHEMA_REVISION or (
+                revision == "0002_supabase"
+                and not self.settings.dodo_api_key
+                and not self.settings.payments_enabled
             )

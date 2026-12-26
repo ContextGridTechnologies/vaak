@@ -55,6 +55,7 @@ const APP_COMMANDS: &[&str] = &[
     "cloud_login",
     "cloud_logout",
     "cloud_wallet",
+    "cloud_billing",
     "cloud_usage",
     "cloud_poll",
     "cloud_live",

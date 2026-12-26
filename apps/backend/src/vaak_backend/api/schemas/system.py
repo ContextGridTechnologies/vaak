@@ -23,7 +23,7 @@ class Capabilities(APIModel):
 
     login_enabled: bool
     managed_enabled: bool
-    payments_enabled: Literal[False]
+    payments_enabled: bool
     price: Price
     max_duration_ms: int
     model: str

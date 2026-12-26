@@ -13,6 +13,7 @@ import { creditAmount, creditLabel } from "@/features/account/credits";
 import { isManagedSessionError, normalizeError } from "@/lib/errors";
 import { cloudUsage, type CloudUsage } from "@/lib/tauri/cloud";
 import { cn } from "@/lib/utils";
+import { CreditCheckout } from "./CreditCheckout";
 import { useSettingsNavigation } from "./SettingsNavigationContext";
 
 type SetupProps = { onReady?: (ready: boolean) => void };
@@ -52,6 +53,7 @@ export function AccountDetails({ onReady }: SetupProps) {
       <LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" /> Connecting to Managed Vaak…
     </p>
   );
+  const testingPayments = import.meta.env.DEV && enabled && capabilities?.paymentsEnabled === true;
   const price = wallet?.price ?? capabilities?.price;
 
   return (
@@ -106,6 +108,9 @@ export function AccountDetails({ onReady }: SetupProps) {
             {account.status !== "active" ? (
               <p role="status">Your account is inactive. Managed dictation is unavailable.</p>
             ) : wallet && wallet.availableMs <= 0 && <p role="status">You need credits to use Managed Vaak.</p>}
+            {testingPayments && account.status === "active" && (
+              <CreditCheckout key={account.id} />
+            )}
             <p className="text-xs text-muted-foreground">Managed Vaak sends your audio to Vaak for transcription.</p>
           </>
         ) : (
@@ -180,10 +185,10 @@ export function AccountDetails({ onReady }: SetupProps) {
             <ChevronDownIcon className="ml-auto size-4 text-muted-foreground group-open/billing:rotate-180" aria-hidden />
           </summary>
           <p className="mt-2 max-w-prose leading-relaxed">
-            {price && price.currency === "USD" && `$${price.amountMinor / 100} for ${creditLabel(price.creditMs)}. `}
+            {price && price.currency === "USD" && `From $${price.amountMinor / 100} for ${creditLabel(price.creditMs)}. `}
             Managed dictation uses 1 credit per minute. Each recording rounds up to the next whole second.
             Other features may use credits at different rates.
-            Signing in does not add credits. Payments are not enabled yet.
+            Signing in does not add credits. {testingPayments ? "Only test payments are enabled." : "Payments are not enabled yet."}
           </p>
         </details>
       </section>

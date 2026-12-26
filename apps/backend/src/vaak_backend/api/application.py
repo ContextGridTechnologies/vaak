@@ -4,6 +4,7 @@ Provider clients and the PostgreSQL engine are closed on shutdown. No access
 logging is enabled here because OAuth query strings contain short-lived secrets.
 """
 
+import asyncio
 import logging
 import uuid
 from contextlib import asynccontextmanager
@@ -17,8 +18,10 @@ from starlette.exceptions import HTTPException
 from vaak_backend.domain.errors import DomainError, InvalidSessionError
 from vaak_backend.infra.config import Settings
 from vaak_backend.infra.database import Database
+from vaak_backend.service.billing import Billing
+from vaak_backend.service.billing_worker import run_billing
 
-from .routers import account, auth, system, transcription
+from .routers import account, auth, billing, system, transcription
 
 
 async def domain_error(request: Request, exc: DomainError):
@@ -72,9 +75,15 @@ def create_app(settings: Settings | None = None, database: Database | None = Non
             timeout=httpx.Timeout(90, connect=10), follow_redirects=False
         ) as http:
             app.state.http = http
+            worker = None
+            if database.settings.dodo_api_key:
+                worker = asyncio.create_task(run_billing(Billing(database, http)))
             try:
                 yield
             finally:
+                if worker:
+                    worker.cancel()
+                    await asyncio.gather(worker, return_exceptions=True)
                 await database.engine.dispose()
 
     app = FastAPI(title="Vaak managed dictation", version="0.1.0", lifespan=lifespan)
@@ -94,6 +103,13 @@ def create_app(settings: Settings | None = None, database: Database | None = Non
     app.add_exception_handler(DomainError, domain_error)
     app.add_exception_handler(RequestValidationError, validation_error)
     app.add_exception_handler(HTTPException, http_error)
-    for router in (system.router, auth.router, account.router, transcription.router):
+    for router in (
+        system.router,
+        auth.router,
+        account.router,
+        transcription.router,
+    ):
         app.include_router(router)
+    if database.settings.dodo_api_key:
+        app.include_router(billing.router)
     return app

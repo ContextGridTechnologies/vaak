@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2260" height="2000" viewBox="0 0 2260 2000" role="img" aria-labelledby="title desc">
-<title id="title">PostgreSQL / complete relational schema</title><desc id="desc">Vaak backend database, public schema  |  7 tables  /  60 columns  /  5 foreign keys. Arrows point from a foreign key to its referenced parent; all columns are shown in the detail sheets.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="2260" height="3010" viewBox="0 0 2260 3010" role="img" aria-labelledby="title desc">
+<title id="title">PostgreSQL / complete relational schema</title><desc id="desc">Vaak backend database, public schema  |  9 tables  /  91 columns  /  6 foreign keys. Arrows point from a foreign key to its referenced parent; all columns are shown in the detail sheets.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#526b80" stroke-width="1.6"/></marker></defs>
-<rect x="0" y="0" width="2260" height="2000" rx="0" fill="#f3f6f8" stroke="none"/>
+<rect x="0" y="0" width="2260" height="3010" rx="0" fill="#f3f6f8" stroke="none"/>
 <rect x="60" y="48" width="7" height="63" rx="2" fill="#087f73" stroke="none"/>
 <text x="85" y="64" font-family="Arial, sans-serif" font-size="16" fill="#087f73" font-weight="700" text-anchor="start">VAAK  /  DATABASE ATLAS  /  02</text>
 <text x="85" y="108" font-family="Arial, sans-serif" font-size="38" fill="#152d43" font-weight="700" text-anchor="start">PostgreSQL / complete relational schema</text>
-<text x="85" y="143" font-family="Arial, sans-serif" font-size="18" fill="#526b80" font-weight="400" text-anchor="start">Vaak backend database, public schema  |  7 tables  /  60 columns  /  5 foreign keys</text>
+<text x="85" y="143" font-family="Arial, sans-serif" font-size="18" fill="#526b80" font-weight="400" text-anchor="start">Vaak backend database, public schema  |  9 tables  /  91 columns  /  6 foreign keys</text>
 <text x="60" y="194" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">PK = primary key    FK = foreign key    UQ = single-column unique    NULL yes = optional field</text>
 <text x="60" y="222" font-family="Arial, sans-serif" font-size="17" fill="#526b80" font-weight="400" text-anchor="start">Solid arrows: child FK references parent key. Relationship labels give children per parent; all PostgreSQL FKs use NO ACTION.</text>
 <g data-table="auth_attempts">
@@ -507,7 +507,7 @@
 <text x="1306" y="1526" font-family="Arial, sans-serif" font-size="12" fill="#9d6400" font-weight="700" text-anchor="start">PK</text>
 <text x="1362" y="1526" font-family="Arial, sans-serif" font-size="13" fill="#526b80" font-weight="400" text-anchor="middle">no</text>
 </g>
-<text x="884" y="1555" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">Source snapshot revision: 0002_supabase</text>
+<text x="884" y="1555" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">Source snapshot revision: 0003_billing</text>
 </g>
 <path d="M 700 450 L 860 450" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#arrow)" data-fk="auth_attempts.user_id-&gt;users.id"/>
 <path d="M 1560 450 L 1400 450" fill="none" stroke="#526b80" stroke-width="2.4" stroke-linejoin="round"  marker-end="url(#arrow)" data-fk="auth_sessions.user_id-&gt;users.id"/>
@@ -541,4 +541,172 @@
 <path d="M 60 1936 L 2200 1936" fill="none" stroke="#526b80" stroke-width="1" stroke-linejoin="round"   />
 <text x="60" y="1968" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="start">All 59 application columns + Alembic version_num. UUIDs are application-generated; timestamps are timestamptz.</text>
 <text x="2200" y="1968" font-family="Arial, sans-serif" font-size="15" fill="#526b80" font-weight="400" text-anchor="end">SOURCE SNAPSHOT  /  19 NOV 2026</text>
+<path d="M 700 2174 H 825 V 660 H 860" fill="none" stroke="#526b80" stroke-width="2.4" marker-end="url(#arrow)" data-fk="billing_orders.user_id-&gt;users.id"/>
+<g data-table="billing_orders"><rect x="60" y="2020" width="640" height="956" fill="white" rx="15" stroke="#ccd8df"/>
+<text x="83" y="2063" font-family="Consolas,monospace" font-size="26" fill="#087f73">billing_orders</text>
+<text x="83" y="2097" font-family="Consolas,monospace" font-size="19" fill="#526b80">Sandbox credit purchases</text>
+<g data-column="id" data-type="uuid" data-nullable="false" data-keys="PK">
+<text x="83" y="2140" font-family="Consolas,monospace" font-size="19" fill="#152d43">id</text>
+<text x="378" y="2140" font-family="Consolas,monospace" font-size="19" fill="#526b80">uuid</text>
+<text x="600" y="2140" font-family="Consolas,monospace" font-size="19" fill="#087f73">PK</text>
+</g>
+<g data-column="user_id" data-type="uuid" data-nullable="false" data-keys="FK">
+<text x="83" y="2180" font-family="Consolas,monospace" font-size="19" fill="#152d43">user_id</text>
+<text x="378" y="2180" font-family="Consolas,monospace" font-size="19" fill="#526b80">uuid</text>
+<text x="600" y="2180" font-family="Consolas,monospace" font-size="19" fill="#087f73">FK</text>
+</g>
+<g data-column="request_key" data-type="uuid" data-nullable="false" data-keys="">
+<text x="83" y="2220" font-family="Consolas,monospace" font-size="19" fill="#152d43">request_key</text>
+<text x="378" y="2220" font-family="Consolas,monospace" font-size="19" fill="#526b80">uuid</text>
+<text x="600" y="2220" font-family="Consolas,monospace" font-size="19" fill="#087f73"></text>
+</g>
+<g data-column="business" data-type="text" data-nullable="false" data-keys="">
+<text x="83" y="2260" font-family="Consolas,monospace" font-size="19" fill="#152d43">business</text>
+<text x="378" y="2260" font-family="Consolas,monospace" font-size="19" fill="#526b80">text</text>
+<text x="600" y="2260" font-family="Consolas,monospace" font-size="19" fill="#087f73"></text>
+</g>
+<g data-column="mode" data-type="text" data-nullable="false" data-keys="">
+<text x="83" y="2300" font-family="Consolas,monospace" font-size="19" fill="#152d43">mode</text>
+<text x="378" y="2300" font-family="Consolas,monospace" font-size="19" fill="#526b80">text</text>
+<text x="600" y="2300" font-family="Consolas,monospace" font-size="19" fill="#087f73"></text>
+</g>
+<g data-column="product" data-type="text" data-nullable="false" data-keys="">
+<text x="83" y="2340" font-family="Consolas,monospace" font-size="19" fill="#152d43">product</text>
+<text x="378" y="2340" font-family="Consolas,monospace" font-size="19" fill="#526b80">text</text>
+<text x="600" y="2340" font-family="Consolas,monospace" font-size="19" fill="#087f73"></text>
+</g>
+<g data-column="pack" data-type="text" data-nullable="false" data-keys="">
+<text x="83" y="2380" font-family="Consolas,monospace" font-size="19" fill="#152d43">pack</text>
+<text x="378" y="2380" font-family="Consolas,monospace" font-size="19" fill="#526b80">text</text>
+<text x="600" y="2380" font-family="Consolas,monospace" font-size="19" fill="#087f73"></text>
+</g>
+<g data-column="country" data-type="text" data-nullable="false" data-keys="">
+<text x="83" y="2420" font-family="Consolas,monospace" font-size="19" fill="#152d43">country</text>
+<text x="378" y="2420" font-family="Consolas,monospace" font-size="19" fill="#526b80">text</text>
+<text x="600" y="2420" font-family="Consolas,monospace" font-size="19" fill="#087f73"></text>
+</g>
+<g data-column="currency" data-type="text" data-nullable="false" data-keys="">
+<text x="83" y="2460" font-family="Consolas,monospace" font-size="19" fill="#152d43">currency</text>
+<text x="378" y="2460" font-family="Consolas,monospace" font-size="19" fill="#526b80">text</text>
+<text x="600" y="2460" font-family="Consolas,monospace" font-size="19" fill="#087f73"></text>
+</g>
+<g data-column="price" data-type="integer" data-nullable="false" data-keys="">
+<text x="83" y="2500" font-family="Consolas,monospace" font-size="19" fill="#152d43">price</text>
+<text x="378" y="2500" font-family="Consolas,monospace" font-size="19" fill="#526b80">integer</text>
+<text x="600" y="2500" font-family="Consolas,monospace" font-size="19" fill="#087f73"></text>
+</g>
+<g data-column="units" data-type="bigint" data-nullable="false" data-keys="">
+<text x="83" y="2540" font-family="Consolas,monospace" font-size="19" fill="#152d43">units</text>
+<text x="378" y="2540" font-family="Consolas,monospace" font-size="19" fill="#526b80">bigint</text>
+<text x="600" y="2540" font-family="Consolas,monospace" font-size="19" fill="#087f73"></text>
+</g>
+<g data-column="session_id" data-type="text" data-nullable="true" data-keys="">
+<text x="83" y="2580" font-family="Consolas,monospace" font-size="19" fill="#152d43">session_id</text>
+<text x="378" y="2580" font-family="Consolas,monospace" font-size="19" fill="#526b80">text</text>
+<text x="600" y="2580" font-family="Consolas,monospace" font-size="19" fill="#087f73">NULL</text>
+</g>
+<g data-column="payment_id" data-type="text" data-nullable="true" data-keys="">
+<text x="83" y="2620" font-family="Consolas,monospace" font-size="19" fill="#152d43">payment_id</text>
+<text x="378" y="2620" font-family="Consolas,monospace" font-size="19" fill="#526b80">text</text>
+<text x="600" y="2620" font-family="Consolas,monospace" font-size="19" fill="#087f73">NULL</text>
+</g>
+<g data-column="invoice_id" data-type="text" data-nullable="true" data-keys="">
+<text x="83" y="2660" font-family="Consolas,monospace" font-size="19" fill="#152d43">invoice_id</text>
+<text x="378" y="2660" font-family="Consolas,monospace" font-size="19" fill="#526b80">text</text>
+<text x="600" y="2660" font-family="Consolas,monospace" font-size="19" fill="#087f73">NULL</text>
+</g>
+<g data-column="gross" data-type="integer" data-nullable="true" data-keys="">
+<text x="83" y="2700" font-family="Consolas,monospace" font-size="19" fill="#152d43">gross</text>
+<text x="378" y="2700" font-family="Consolas,monospace" font-size="19" fill="#526b80">integer</text>
+<text x="600" y="2700" font-family="Consolas,monospace" font-size="19" fill="#087f73">NULL</text>
+</g>
+<g data-column="tax" data-type="integer" data-nullable="true" data-keys="">
+<text x="83" y="2740" font-family="Consolas,monospace" font-size="19" fill="#152d43">tax</text>
+<text x="378" y="2740" font-family="Consolas,monospace" font-size="19" fill="#526b80">integer</text>
+<text x="600" y="2740" font-family="Consolas,monospace" font-size="19" fill="#087f73">NULL</text>
+</g>
+<g data-column="refunded" data-type="integer" data-nullable="false" data-keys="">
+<text x="83" y="2780" font-family="Consolas,monospace" font-size="19" fill="#152d43">refunded</text>
+<text x="378" y="2780" font-family="Consolas,monospace" font-size="19" fill="#526b80">integer</text>
+<text x="600" y="2780" font-family="Consolas,monospace" font-size="19" fill="#087f73"></text>
+</g>
+<g data-column="status" data-type="text" data-nullable="false" data-keys="">
+<text x="83" y="2820" font-family="Consolas,monospace" font-size="19" fill="#152d43">status</text>
+<text x="378" y="2820" font-family="Consolas,monospace" font-size="19" fill="#526b80">text</text>
+<text x="600" y="2820" font-family="Consolas,monospace" font-size="19" fill="#087f73"></text>
+</g>
+<g data-column="created_at" data-type="timestamptz" data-nullable="false" data-keys="">
+<text x="83" y="2860" font-family="Consolas,monospace" font-size="19" fill="#152d43">created_at</text>
+<text x="378" y="2860" font-family="Consolas,monospace" font-size="19" fill="#526b80">timestamptz</text>
+<text x="600" y="2860" font-family="Consolas,monospace" font-size="19" fill="#087f73"></text>
+</g>
+<g data-column="updated_at" data-type="timestamptz" data-nullable="false" data-keys="">
+<text x="83" y="2900" font-family="Consolas,monospace" font-size="19" fill="#152d43">updated_at</text>
+<text x="378" y="2900" font-family="Consolas,monospace" font-size="19" fill="#526b80">timestamptz</text>
+<text x="600" y="2900" font-family="Consolas,monospace" font-size="19" fill="#087f73"></text>
+</g>
+<g data-column="next_check" data-type="timestamptz" data-nullable="false" data-keys="">
+<text x="83" y="2940" font-family="Consolas,monospace" font-size="19" fill="#152d43">next_check</text>
+<text x="378" y="2940" font-family="Consolas,monospace" font-size="19" fill="#526b80">timestamptz</text>
+<text x="600" y="2940" font-family="Consolas,monospace" font-size="19" fill="#087f73"></text>
+</g>
+</g>
+<g data-table="billing_events"><rect x="900" y="2020" width="640" height="516" fill="white" rx="15" stroke="#ccd8df"/>
+<text x="923" y="2063" font-family="Consolas,monospace" font-size="26" fill="#087f73">billing_events</text>
+<text x="923" y="2097" font-family="Consolas,monospace" font-size="19" fill="#526b80">Verified webhook inbox</text>
+<g data-column="mode" data-type="text" data-nullable="false" data-keys="PK">
+<text x="923" y="2140" font-family="Consolas,monospace" font-size="19" fill="#152d43">mode</text>
+<text x="1218" y="2140" font-family="Consolas,monospace" font-size="19" fill="#526b80">text</text>
+<text x="1440" y="2140" font-family="Consolas,monospace" font-size="19" fill="#087f73">PK</text>
+</g>
+<g data-column="business" data-type="text" data-nullable="false" data-keys="PK">
+<text x="923" y="2180" font-family="Consolas,monospace" font-size="19" fill="#152d43">business</text>
+<text x="1218" y="2180" font-family="Consolas,monospace" font-size="19" fill="#526b80">text</text>
+<text x="1440" y="2180" font-family="Consolas,monospace" font-size="19" fill="#087f73">PK</text>
+</g>
+<g data-column="event_id" data-type="text" data-nullable="false" data-keys="PK">
+<text x="923" y="2220" font-family="Consolas,monospace" font-size="19" fill="#152d43">event_id</text>
+<text x="1218" y="2220" font-family="Consolas,monospace" font-size="19" fill="#526b80">text</text>
+<text x="1440" y="2220" font-family="Consolas,monospace" font-size="19" fill="#087f73">PK</text>
+</g>
+<g data-column="kind" data-type="text" data-nullable="false" data-keys="">
+<text x="923" y="2260" font-family="Consolas,monospace" font-size="19" fill="#152d43">kind</text>
+<text x="1218" y="2260" font-family="Consolas,monospace" font-size="19" fill="#526b80">text</text>
+<text x="1440" y="2260" font-family="Consolas,monospace" font-size="19" fill="#087f73"></text>
+</g>
+<g data-column="object_id" data-type="text" data-nullable="false" data-keys="">
+<text x="923" y="2300" font-family="Consolas,monospace" font-size="19" fill="#152d43">object_id</text>
+<text x="1218" y="2300" font-family="Consolas,monospace" font-size="19" fill="#526b80">text</text>
+<text x="1440" y="2300" font-family="Consolas,monospace" font-size="19" fill="#087f73"></text>
+</g>
+<g data-column="payment_id" data-type="text" data-nullable="false" data-keys="">
+<text x="923" y="2340" font-family="Consolas,monospace" font-size="19" fill="#152d43">payment_id</text>
+<text x="1218" y="2340" font-family="Consolas,monospace" font-size="19" fill="#526b80">text</text>
+<text x="1440" y="2340" font-family="Consolas,monospace" font-size="19" fill="#087f73"></text>
+</g>
+<g data-column="received_at" data-type="timestamptz" data-nullable="false" data-keys="">
+<text x="923" y="2380" font-family="Consolas,monospace" font-size="19" fill="#152d43">received_at</text>
+<text x="1218" y="2380" font-family="Consolas,monospace" font-size="19" fill="#526b80">timestamptz</text>
+<text x="1440" y="2380" font-family="Consolas,monospace" font-size="19" fill="#087f73"></text>
+</g>
+<g data-column="attempts" data-type="integer" data-nullable="false" data-keys="">
+<text x="923" y="2420" font-family="Consolas,monospace" font-size="19" fill="#152d43">attempts</text>
+<text x="1218" y="2420" font-family="Consolas,monospace" font-size="19" fill="#526b80">integer</text>
+<text x="1440" y="2420" font-family="Consolas,monospace" font-size="19" fill="#087f73"></text>
+</g>
+<g data-column="next_check" data-type="timestamptz" data-nullable="false" data-keys="">
+<text x="923" y="2460" font-family="Consolas,monospace" font-size="19" fill="#152d43">next_check</text>
+<text x="1218" y="2460" font-family="Consolas,monospace" font-size="19" fill="#526b80">timestamptz</text>
+<text x="1440" y="2460" font-family="Consolas,monospace" font-size="19" fill="#087f73"></text>
+</g>
+<g data-column="processed_at" data-type="timestamptz" data-nullable="true" data-keys="">
+<text x="923" y="2500" font-family="Consolas,monospace" font-size="19" fill="#152d43">processed_at</text>
+<text x="1218" y="2500" font-family="Consolas,monospace" font-size="19" fill="#526b80">timestamptz</text>
+<text x="1440" y="2500" font-family="Consolas,monospace" font-size="19" fill="#087f73">NULL</text>
+</g>
+</g>
+<text x="925" y="2620" font-family="Consolas,monospace" font-size="22" fill="#087f73">One pending checkout per account.</text>
+<text x="925" y="2660" font-family="Consolas,monospace" font-size="19" fill="#152d43">Events may arrive before orders can be matched.</text>
+<text x="925" y="2700" font-family="Consolas,monospace" font-size="19" fill="#152d43">The worker verifies the provider payment before</text>
+<text x="925" y="2740" font-family="Consolas,monospace" font-size="19" fill="#152d43">updating the order and wallet in one transaction.</text>
 </svg>

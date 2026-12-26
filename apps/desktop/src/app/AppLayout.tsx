@@ -20,6 +20,8 @@ import {
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { Tabs } from "@/components/ui/tabs";
 import {
   getAppShellPreferences,
@@ -171,6 +173,26 @@ export function AppLayout({ notice, children }: AppLayoutProps) {
   }, [previousSectionBeforeSettings]);
 
   const openAccount = useCallback(() => setActiveSection("account"), []);
+
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let disposed = false;
+    let navigated = false;
+    function route(urls: unknown) {
+      if (disposed || !Array.isArray(urls) || urls.length !== 1 || urls[0] !== "vaak://account/credits") return;
+      navigated = true;
+      openAccount();
+    }
+    const listener = listen<string[]>("deep-link://new-url", event => route(event.payload));
+    void listener.then(async () => {
+      const initial = await invoke<string[] | null>("plugin:deep-link|get_current");
+      if (!navigated) route(initial);
+    }).catch(() => { /* Browser previews and previous app builds lack the plugin. */ });
+    return () => {
+      disposed = true;
+      void listener.then(stop => stop()).catch(() => {});
+    };
+  }, [openAccount]);
 
   return (
     <Tabs

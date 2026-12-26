@@ -20,17 +20,17 @@ credits in a separate PostgreSQL database. Supabase Auth is not our credit ledge
 | OS credential store | Desktop refresh credential and BYOK provider credentials | Native keychain; not React/browser storage |
 | AssemblyAI Sync / Groq | Turn managed audio into transcript text | Live PCM upload uses AssemblyAI Sync. The older completed-WAV route uses Groq. |
 
-The six tables below are created by **our backend Alembic migrations in Vaak
+The eight tables below are created by **our backend Alembic migrations in Vaak
 PostgreSQL**. They are not custom tables we have created in Supabase Auth. The
 Supabase-managed auth schema is outside these migrations.
 
-## Current setup
+## Historical local setup
 
 | Item | Observed state |
 | --- | --- |
 | Local backend | `http://127.0.0.1:18080`; live/readiness checks passed in the November 19 setup audit |
 | Application database | Six application tables and `alembic_version` exist locally; all application column names match the SQLAlchemy models |
-| Current migration | `0002_supabase` |
+| Migration at audit | `0002_supabase` |
 | Local account / credits | One account, total balance **0 ms**, reserved **0 ms**; aggregate values checked read-only |
 | Supabase configuration | Project URL and publishable key set; Google provider enabled in the November 19 audit |
 | Real desktop Google login | Passed November 15; a fresh login and real restart/logout checks remain pending |
@@ -46,7 +46,7 @@ Full setup evidence and unresolved issues are tracked in
 
 For the complete visual reference, open the [database diagram atlas](DATABASE_DIAGRAMS.md):
 one system overview plus full PostgreSQL and desktop SQLite diagrams showing all
-11 tables and 135 columns, with types, keys, nullability and relationships.
+13 tables and 166 columns, with types, keys, nullability and relationships.
 
 | Table | Purpose | Relationship |
 | --- | --- | --- |
@@ -56,6 +56,8 @@ one system overview plus full PostgreSQL and desktop SQLite diagrams showing all
 | `wallet_accounts` | Current credit balance and reserved credit | At most one wallet per user |
 | `wallet_entries` | Auditable credit/reservation changes | Many entries per wallet |
 | `transcription_requests` | Idempotency, provider dispatch, charges and short-lived result | Many requests per user |
+| `billing_orders` | One-time orders | One pending purchase per user |
+| `billing_events` | Webhook deliveries | Durable retries by provider event ID |
 | `alembic_version` | Applied schema revision | Managed by Alembic, not an application entity |
 
 ```mermaid
@@ -65,6 +67,7 @@ erDiagram
     users ||--o| wallet_accounts : owns
     wallet_accounts ||--o{ wallet_entries : records
     users ||--o{ transcription_requests : submits
+    users ||--o{ billing_orders : purchases
 ```
 
 `PK` means primary key; `FK` means foreign key. All timestamps below are
@@ -213,10 +216,51 @@ Constraints and indexes:
 Current maintenance records abandoned requests as `failed` with an expiry error;
 the permitted `expired` status does not imply a separate expiry worker/state transition.
 
+### `billing_orders` - Sandbox credit purchases
+
+| Column | Type | Nullable | Purpose |
+|---|---|---|---|
+| `id` | uuid | No | Order ID |
+| `user_id` | uuid | No | Wallet owner |
+| `request_key` | uuid | No | Client retry key per user |
+| `business` | text | No | Provider business ID |
+| `mode` | text | No | Provider environment |
+| `product` | text | No | Product ID |
+| `pack` | text | No | Pack identifier |
+| `country` | text | No | Declared billing country |
+| `currency` | text | No | Expected currency |
+| `price` | integer | No | Principal in cents |
+| `units` | bigint | No | Wallet milliseconds |
+| `session_id` | text | Yes | Hosted checkout ID |
+| `payment_id` | text | Yes | Confirmed payment ID |
+| `invoice_id` | text | Yes | Provider invoice reference |
+| `gross` | integer | Yes | Total charged in cents |
+| `tax` | integer | Yes | Tax in cents |
+| `refunded` | integer | No | Reversed principal in cents |
+| `status` | text | No | Fulfilment state |
+| `created_at` | timestamptz | No | Order creation |
+| `updated_at` | timestamptz | No | Last state change |
+| `next_check` | timestamptz | No | Next reconciliation |
+
+### `billing_events` - Verified webhook inbox
+
+| Column | Type | Nullable | Purpose |
+|---|---|---|---|
+| `mode` | text | No | Provider environment |
+| `business` | text | No | Provider business ID |
+| `event_id` | text | No | Delivery identifier |
+| `kind` | text | No | Provider event type |
+| `object_id` | text | No | Payment, refund or dispute reference |
+| `payment_id` | text | No | Payment to fetch |
+| `received_at` | timestamptz | No | Arrival time |
+| `attempts` | integer | No | Processing attempts |
+| `next_check` | timestamptz | No | Retry or lease deadline |
+| `processed_at` | timestamptz | Yes | Successful processing time |
+
 ### `alembic_version` - schema tracking
 
 `version_num` is a non-null `varchar(32)` primary key managed by Alembic. The local
-value is `0002_supabase`. It is not a business table and must not be edited by the API.
+value is `0003_billing`. It is not a business table and must not be edited by the API.
 
 ## Migrations and runtime access
 
@@ -224,11 +268,12 @@ value is `0002_supabase`. It is not a business table and must not be edited by t
 | --- | --- | --- |
 | `0001_managed` | Creates the six application tables, constraints and indexes | Initial auth-attempt proof column is `nonce_hash`; downgrading this initial revision drops application tables |
 | `0002_supabase` | Replaces `nonce_hash` with nullable `provider_verifier` | Deletes temporary in-flight login attempts; preserves users, wallets, ledger, requests and Vaak sessions. Downgrade also discards in-flight login attempts. |
+| `0003_billing` | Creates sandbox order and event tables | Preserve history on rollback |
 
 Migrations are self-contained; importing current model definitions must not change
 old revision behavior. Startup/health never creates tables. Current readiness
-requires exactly `0002_supabase`. Automatic image rollback is still incompatible
-with this exact-version check and the renamed proof column; see CR-02 in the
+accepts `0003_billing` or, without billing configuration, `0002_supabase`.
+Older images still reject newer revisions. See CR-02 in the
 [review queue](CHANGE_REVIEW.md#ordered-resolution-queue).
 
 The hosted role design separates `vaak_migrator` (table owner/DDL) from `vaak_api`
@@ -267,7 +312,7 @@ Reconciliation compares wallet snapshots with ledger sums and puts mismatched
 accounts on `billing_hold` rather than rewriting the ledger.
 
 The pilot budget is computed from request cost estimates; there is no separate
-budget table. There are no payments, subscriptions or purchases tables in this schema.
+budget table. Sandbox purchases use billing_orders and billing_events.
 
 ## Desktop database boundary
 
@@ -297,7 +342,7 @@ backend `.env` for development and the authorized secret store for hosting.
 | `PILOT_USER_IDS` | Backend account UUID allowlist | Empty; choose intended pilot accounts |
 | Pilot credit grant | Operator CLI and wallet ledger | No credits granted; select an amount and unique audit reference before granting |
 | `MANAGED_ENABLED` | Backend speech feature gate | False; login still works when Supabase is configured |
-| `PAYMENTS_ENABLED` | Backend | Must remain false; payments are not implemented |
+| `PAYMENTS_ENABLED` | Backend | Local sandbox only. Keep false in production. |
 | `VITE_CLOUD_BASE_URL` | Vite and Rust build, public API origin | Use the local backend origin for development; production repo variable is not configured |
 | Hosted DB passwords and secret references | Private operator / Key Vault | Production setup pending; never embed in desktop or Git |
 

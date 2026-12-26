@@ -144,7 +144,7 @@ for (const text of ["Bring your own provider", "Free", "pay your speech provider
   if (!byoPricing.includes(text)) throw new Error(`Missing BYO pricing requirement: ${text}`);
 }
 
-for (const text of ["$5", "USD for 500 credits", "1 credit per minute", "0.5 credits", "No monthly plan", "refunds.html", "terms.html"]) {
+for (const text of ['href="vaak://account/credits"', "Get credits in Vaak", "$5", "USD for 500 credits", "$10", "USD for 1,100 credits", "+10% credits", "$20", "USD for 2,500 credits", "+25% credits", "1 credit per minute", "0.5 credits", "No monthly plan", "refunds.html", "terms.html"]) {
   if (!managedPricing.includes(text)) throw new Error(`Missing managed pricing requirement: ${text}`);
 }
 

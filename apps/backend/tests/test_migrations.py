@@ -207,6 +207,14 @@ class MigrationTests(unittest.IsolatedAsyncioTestCase):
                             "uri": "http://127.0.0.1:49152/callback",
                         },
                     )
+                await asyncio.to_thread(command.upgrade, Config("alembic.ini"), "0002_supabase")
+                self.assertTrue(await store.is_ready())
+                self.assertEqual((await client.get("/v1/billing/offer")).status_code, 404)
+                store.settings.payments_enabled = True
+                try:
+                    self.assertFalse(await store.is_ready())
+                finally:
+                    store.settings.payments_enabled = False
                 await asyncio.to_thread(command.upgrade, Config("alembic.ini"), "head")
                 async with store.engine.connect() as conn:
                     self.assertEqual(

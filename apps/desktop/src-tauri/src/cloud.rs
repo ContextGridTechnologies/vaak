@@ -16,6 +16,8 @@ use tokio::{
 };
 use uuid::Uuid;
 
+pub mod billing;
+
 type Result<T> = std::result::Result<T, ProviderError>;
 struct Session {
     access: String,

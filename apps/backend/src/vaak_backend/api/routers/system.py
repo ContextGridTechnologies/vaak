@@ -37,7 +37,7 @@ async def capabilities(database: DatabaseDep):
             database.settings.supabase_url and database.settings.supabase_publishable_key
         ),
         "managedEnabled": database.settings.managed_enabled,
-        "paymentsEnabled": False,
+        "paymentsEnabled": database.settings.payments_enabled,
         "price": PRICE,
         "maxDurationMs": MAX_DURATION_MS,
         "model": MODEL,

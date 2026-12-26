@@ -3,7 +3,7 @@
   "productName": "Vaak",
   "version": "0.1.17",
   "identifier": "ai.vaak.desktop",
-  "plugins": {},
+  "plugins": { "deep-link": { "desktop": { "schemes": ["vaak"] } } },
   "build": {
     "beforeDevCommand": "node scripts/ensure-dev-server.mjs",
     "devUrl": "http://localhost:1420",

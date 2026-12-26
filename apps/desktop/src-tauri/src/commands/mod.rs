@@ -109,6 +109,7 @@ fn command_window_policy(command: &str) -> Option<CommandWindowPolicy> {
         | "cloud_login"
         | "cloud_logout"
         | "cloud_wallet"
+        | "cloud_billing"
         | "cloud_usage"
         | "cloud_capabilities"
         | "get_diagnostics_locations"
@@ -1880,6 +1881,15 @@ pub async fn cloud_login(
 pub async fn cloud_logout(window: WebviewWindow) -> Result<(), ProviderError> {
     ensure_command_allowed_for_window("cloud_logout", window.label())?;
     crate::cloud::logout().await
+}
+#[tauri::command]
+pub async fn cloud_billing(
+    window: WebviewWindow,
+    app: AppHandle,
+    action: crate::cloud::billing::BillingAction,
+) -> Result<serde_json::Value, ProviderError> {
+    ensure_command_allowed_for_window("cloud_billing", window.label())?;
+    crate::cloud::billing::execute(app, action).await
 }
 #[tauri::command]
 pub async fn cloud_wallet(window: WebviewWindow) -> Result<serde_json::Value, ProviderError> {

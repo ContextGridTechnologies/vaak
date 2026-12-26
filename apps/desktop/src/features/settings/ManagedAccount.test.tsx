@@ -129,3 +129,146 @@ describe("ManagedAccount", () => {
     expect(screen.getByText("0")).toBeVisible();
   });
 });
+
+describe("Managed credit checkout", () => {
+  const offer = {
+    eligible: true, countries: ["US", "GB"], currency: "USD", amountMinor: 500,
+    creditMs: 30_000_000, packId: "usd_5_500m", pendingOrderId: null,
+  };
+  const orderId = "5028f508-f303-41f0-957a-c4dd2d2042b4";
+
+  function setup(paymentsEnabled = true) {
+    const tauri = createTauriCommandHarness();
+    tauri.resolveCommand("get_selected_speech_provider", "vaak");
+    tauri.resolveCommand("cloud_capabilities", { managedEnabled: true, paymentsEnabled });
+    tauri.resolveCommand("cloud_account", { id: "a", email: "a@example.test", status: "active" });
+    tauri.resolveCommand("cloud_wallet", { availableMs: 0, reservedMs: 0 });
+    tauri.resolveCommand("cloud_usage", { items: [] });
+    return tauri;
+  }
+
+  it("never asks for checkout when payments are disabled", async () => {
+    const tauri = setup(false);
+    renderApp(<ManagedAccount />);
+    expect(await screen.findByText("Available credits")).toBeVisible();
+    expect(tauri.calls.some(call => call.command === "cloud_billing")).toBe(false);
+  });
+
+  it("does not sell credits to an ineligible account", async () => {
+    const tauri = setup();
+    tauri.resolveCommand("cloud_billing", { ...offer, eligible: false, countries: [] });
+    renderApp(<ManagedAccount />);
+    expect(await screen.findByText(/purchases are unavailable/)).toBeVisible();
+    expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
+  it("requires fresh consent when switching packs and sends only the selected ID", async () => {
+    const tauri = setup();
+    const user = userEvent.setup();
+    tauri.resolveCommand("cloud_billing", ({ action }: { action: { type: string } }) =>
+      action.type === "offer" ? { ...offer, packs: [
+        offer,
+        { ...offer, packId: "usd_10_1100", amountMinor: 1000, creditMs: 66_000_000 },
+        { ...offer, packId: "usd_20_2500", amountMinor: 2000, creditMs: 150_000_000 },
+      ] } : { orderId, status: "pending" });
+    renderApp(<ManagedAccount />);
+    const radios = await screen.findAllByRole("radio");
+    expect(radios[0]).toBeChecked();
+    await user.selectOptions(screen.getByRole("combobox"), "US");
+    const consent = screen.getByRole("checkbox");
+    const start = screen.getByRole("button", { name: "Open test checkout" });
+    await user.click(radios[1]);
+    await user.click(consent);
+    await user.click(radios[2]);
+    expect(start).toBeDisabled();
+    expect(consent).not.toBeChecked();
+    await user.click(consent);
+    await user.click(start);
+    expect(await screen.findByText(/Waiting for payment/)).toBeVisible();
+    expect(tauri.calls.filter(call => call.command === "cloud_billing")[1].args).toEqual(
+      { action: { type: "checkout", key: expect.any(String), packId: "usd_20_2500", country: "US" } },
+    );
+  });
+
+  it("reuses the checkout key after uncertain responses and waits for confirmed credit", async () => {
+    const tauri = setup();
+    const user = userEvent.setup();
+    const keys: string[] = [];
+    let paid = false;
+    tauri.resolveCommand("cloud_billing", ({ action }: {action: {type:string; key:string}}) => {
+      if (action.type === "offer") return offer;
+      if (action.type === "checkout") {
+        keys.push(action.key);
+        if (keys.length === 1) return Promise.reject(new Error("private-provider-url"));
+        return { orderId, status: "pending", opened: true };
+      }
+      return { orderId, status: paid ? "credited" : "pending" };
+    });
+    renderApp(<ManagedAccount />);
+    const select = await screen.findByRole("combobox", { name: "Billing country" });
+    expect(screen.queryByRole("option", { name: "India" })).toBeNull();
+    const start = screen.getByRole("button", { name: "Open test checkout" });
+    expect(start).toBeDisabled();
+    await user.selectOptions(select, "US");
+    expect(start).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: /I agree to the Terms/ }));
+    await user.click(start);
+    expect(await screen.findByRole("alert")).not.toHaveTextContent("private-provider-url");
+    expect(select).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Retry checkout" }));
+    expect(await screen.findByText(/Waiting for payment/)).toBeVisible();
+    expect(keys).toEqual([expect.any(String), keys[0]]);
+    expect(tauri.calls.filter(call => call.command === "cloud_billing")[1].args).toEqual(
+      { action: { type: "checkout", key: keys[0], packId: offer.packId, country: "US" } },
+    );
+    expect(screen.getByText("0")).toBeVisible();
+    tauri.resolveCommand("cloud_wallet", { availableMs: 30_000_000, reservedMs: 0 });
+    paid = true;
+    await user.click(screen.getByRole("button", { name: "Check status" }));
+    expect(await screen.findByText("500")).toBeVisible();
+    expect(screen.getByText(/Test credits added/)).toBeVisible();
+  });
+
+  it("allows a fresh purchase after an expired order without carrying over consent", async () => {
+    const tauri = setup();
+    const user = userEvent.setup();
+    tauri.resolveCommand("cloud_billing", ({ action }: {action: {type:string}}) =>
+      action.type === "offer" ? offer : { orderId, status: "failed" },
+    );
+    renderApp(<ManagedAccount />);
+    await user.selectOptions(await screen.findByRole("combobox"), "US");
+    await user.click(screen.getByRole("checkbox", { name: /I agree/ }));
+    await user.click(screen.getByRole("button", { name: "Open test checkout" }));
+    expect(await screen.findByText(/No credits were added/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Back to credit packs" }));
+    expect(await screen.findByRole("combobox")).toHaveValue("");
+    expect(screen.getByRole("checkbox", { name: /I agree/ })).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Open test checkout" })).toBeDisabled();
+  });
+
+  it("reopens only the recovered order after restarting", async () => {
+    const tauri = setup();
+    const user = userEvent.setup();
+    tauri.resolveCommand("cloud_billing", ({ action }: {action: {type:string}}) =>
+      action.type === "offer" ? { ...offer, pendingOrderId: orderId } : { orderId, status: "pending" },
+    );
+    renderApp(<ManagedAccount />);
+    await user.click(await screen.findByRole("button", { name: "Reopen checkout" }));
+    const actions = tauri.calls.filter(call => call.command === "cloud_billing").map(call => call.args);
+    expect(actions).toContainEqual({ action: { type: "resume", orderId } });
+    expect(actions).not.toContainEqual({ action: expect.objectContaining({ type: "checkout" }) });
+    expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
+  it("recovers pending orders on restart without creating another checkout", async () => {
+    const tauri = setup();
+    tauri.resolveCommand("cloud_billing", ({ action }: {action: {type:string}}) =>
+      action.type === "offer" ? { ...offer, pendingOrderId: orderId } : { orderId, status: "review" },
+    );
+    renderApp(<ManagedAccount />);
+    expect(await screen.findByText(/Payment is under review/)).toBeVisible();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(tauri.calls.filter(call => call.command === "cloud_billing").map(call => call.args))
+      .toEqual([{ action: { type: "offer" } }, { action: { type: "order", orderId } }]);
+  });
+});

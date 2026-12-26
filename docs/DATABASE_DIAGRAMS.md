@@ -2,7 +2,7 @@
 
 Source snapshot: **2026-11-19**, current working tree. Start with the overview,
 then open either detailed SVG in a browser and zoom in. The detailed sheets
-include **all 135 columns across 11 tables**, including migration bookkeeping.
+include **all 166 columns across 13 tables**, including migration bookkeeping.
 Each column shows its SQL type, keys and nullability. These diagrams describe
 the schema in [Managed cloud setup and database](MANAGED_CLOUD_DATABASE.md),
 with the desktop columns expanded from the Rust SQLite schema.
@@ -22,7 +22,7 @@ the schema documented here.
 
 ## 2. PostgreSQL: every table and column
 
-**7 tables, 60 columns, 5 foreign keys.** `users` is the account parent.
+**9 tables, 91 columns, 6 foreign keys.** `users` is the account parent.
 `wallet_accounts.user_id` is both its primary key and a foreign key, so a user
 can have at most one wallet. Ledger entries belong to that wallet.
 
@@ -39,6 +39,8 @@ can have at most one wallet. Ledger entries belong to that wallet.
 | `wallet_accounts` | 4 | A user's current credit and reserved-credit snapshot |
 | `wallet_entries` | 7 | An auditable credit or reservation change |
 | `transcription_requests` | 17 | An idempotent managed request, charge and temporary result |
+| `billing_orders` | 21 | One pending purchase per user |
+| `billing_events` | 10 | Durable retries by provider event ID |
 | `alembic_version` | 1 | Applied backend migration revision |
 
 `UQ` marks a **single-column** unique constraint. Composite and partial unique
