@@ -2,8 +2,8 @@
 
 Python 3.12, FastAPI, PostgreSQL 16, SQLAlchemy async, and Alembic. This service
 does not participate in local or BYOK dictation. Managed mode defaults off;
-payments are deliberately unavailable. Pilot credit is granted by an operator,
-not purchased. The public future price is $5 for 500 minutes ($1 / 100 minutes).
+production purchases stay disabled. The [Dodo sandbox guide](../../docs/DODO_PAYMENTS_PLAN.md)
+covers a one-time USD 5 pack of 500 credits on a separate local database.
 
 ## Source layout
 
@@ -55,7 +55,9 @@ Run from `apps/backend` after `uv sync --frozen` (includes the locked Ruff dev d
 ```powershell
 uv run --frozen ruff check .
 uv run --frozen ruff format --check .
-$env:TEST_DATABASE_URL='postgresql+asyncpg://vaak:vaak@127.0.0.1:5432/vaak_test'
+# Use the disposable test cluster described in Verify below.
+$env:TEST_DATABASE_URL='postgresql+asyncpg://vaak:vaak@127.0.0.1:55432/vaak_test'
+$env:VAAK_TEST_DISPOSABLE_CLUSTER='1'
 uv run --frozen python -m unittest discover -s tests -v
 ```
 
@@ -65,7 +67,7 @@ import sorting, naming, bugbear, upgrade and security checks, following Copilot'
 rule families. Both checks run in backend CI alongside the database tests and
 image build. Production images use `--no-dev` and do not install Ruff.
 
-Database tests reset tables, so use only a disposable local `*_test` database.
+Database tests reset tables and migration tests reset cluster-wide role passwords.
 CI rejects an entirely skipped suite. `/docs` exposes the typed OpenAPI contract,
 including bearer auth, the raw `audio/wav` upload and stable sanitized errors.
 
@@ -177,6 +179,10 @@ refresh tokens are not persisted by Vaak; Supabase is used at sign-in, while
 Vaak session revocation and account disabling remain local to this backend.
 Revision `0002_supabase` preserves accounts, credit history and Vaak sessions,
 but in-flight direct-Google browser logins must restart.
+The migration renames the login proof column. An API built for `0001_managed`
+cannot serve the new schema. Coordinate that cutover separately and only use
+automatic image rollback when the previous images support the target schema.
+Never automatically downgrade the database during image rollback.
 
 Setup references: [Google provider](https://supabase.com/docs/guides/auth/social-login/auth-google),
 [PKCE](https://supabase.com/docs/guides/auth/sessions/pkce-flow),
@@ -201,8 +207,8 @@ SELECT id, email FROM users ORDER BY created_at DESC LIMIT 20;
 
 Add only the intended UUID to the comma-separated `PILOT_USER_IDS`, grant test
 credits below, restart the backend and refresh the desktop balance. An empty
-allowlist admits nobody to speech requests. `PAYMENTS_ENABLED` must stay false;
-true causes startup to fail. `MANAGED_ENABLED=false` disables paid transcription;
+allowlist admits nobody to speech requests. Keep `PAYMENTS_ENABLED=false` outside
+the isolated Dodo sandbox. `MANAGED_ENABLED=false` disables paid transcription;
 Google sign-in remains available when Supabase is configured.
 
 Current native builds post PCM16 mono at 16 kHz to `POST /v1/transcriptions/live`
@@ -311,12 +317,21 @@ operator-only, changes role passwords on rerun, and must target a dedicated DB.
 
 ## Verify
 
-Create a separate disposable **local** PostgreSQL database whose name ends
-`_test` (for example `docker compose exec postgres createdb -U vaak vaak_test`).
-The suite refuses destructive setup for remote hosts or other database names.
+Use a dedicated disposable **local PostgreSQL cluster**. Migration tests change
+the passwords of `vaak_api` and `vaak_migrator` across every database in the
+cluster. A second database in the developer cluster would share those roles.
+Use a loopback URL ending in `_test` without query parameters. For example, run
+this in a separate shell and wait until PostgreSQL is ready.
 
 ```powershell
-$env:TEST_DATABASE_URL='postgresql+asyncpg://vaak:vaak@127.0.0.1:5432/vaak_test'
+docker run --rm -p 127.0.0.1:55432:5432 -e POSTGRES_USER=vaak -e POSTGRES_PASSWORD=vaak -e POSTGRES_DB=vaak_test postgres:16
+```
+
+In a test-only shell run the suite against that cluster.
+
+```powershell
+$env:TEST_DATABASE_URL='postgresql+asyncpg://vaak:vaak@127.0.0.1:55432/vaak_test'
+$env:VAAK_TEST_DISPOSABLE_CLUSTER='1'
 uv run --frozen python -m unittest discover -s tests -v
 ```
 

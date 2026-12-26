@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 
@@ -17,6 +17,37 @@ function renderLayout(children: ReactElement) {
 }
 
 describe("AppLayout", () => {
+  it("routes only the exact website credit link and never starts a purchase", async () => {
+    const tauri = createTauriCommandHarness();
+    tauri.resolveCommand("plugin:deep-link|get_current", null);
+    renderLayout(
+      <AppLayout>
+        <TabsContent value="home">Home content</TabsContent>
+        <TabsContent value="account">Account content</TabsContent>
+      </AppLayout>,
+    );
+    await waitFor(() => expect(tauri.listenerCount("deep-link://new-url")).toBe(1));
+    for (const urls of [["vaak://account/credits?user=other"], ["https://example.com"], ["vaak://account/credits", "vaak://other"]]) {
+      await act(() => tauri.emitEvent("deep-link://new-url", urls));
+      expect(screen.getByText("Home content")).toBeVisible();
+    }
+    await act(() => tauri.emitEvent("deep-link://new-url", ["vaak://account/credits"]));
+    expect(await screen.findByText("Account content")).toBeVisible();
+    expect(tauri.calls.some(call => ["cloud_login", "cloud_billing"].includes(call.command))).toBe(false);
+  });
+
+  it("opens Account on startup for a credit link", async () => {
+    const tauri = createTauriCommandHarness();
+    tauri.resolveCommand("plugin:deep-link|get_current", ["vaak://account/credits"]);
+    renderLayout(
+      <AppLayout>
+        <TabsContent value="home">Home content</TabsContent>
+        <TabsContent value="account">Account content</TabsContent>
+      </AppLayout>,
+    );
+    expect(await screen.findByText("Account content")).toBeVisible();
+  });
+
   it("renders a sidebar-first shell without the old app header", () => {
     renderLayout(
       <AppLayout>

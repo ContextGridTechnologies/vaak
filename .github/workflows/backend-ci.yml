@@ -27,6 +27,7 @@ jobs:
         working-directory: apps/backend
     env:
       TEST_DATABASE_URL: postgresql+asyncpg://vaak:vaak@127.0.0.1:5432/vaak_test
+      VAAK_TEST_DISPOSABLE_CLUSTER: "1"
     steps:
       - uses: actions/checkout@v7
         with:

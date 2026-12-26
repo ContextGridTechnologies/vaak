@@ -102,6 +102,8 @@
     "allow-cloud-login",
     "allow-cloud-logout",
     "allow-cloud-wallet",
+    "allow-cloud-billing",
+    "deep-link:allow-get-current",
     "allow-cloud-usage",
     "allow-cloud-poll",
     "allow-cloud-live"

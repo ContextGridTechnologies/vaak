@@ -3,7 +3,12 @@ import type { TranscriptResult } from "./providers";
 
 export type CloudAccount = {id:string; email:string; displayName:string | null; status:string};
 export type CloudPrice = {id:string; amountMinor:number; currency:string; creditMs:number};
-export type CloudWallet = {balanceMs:number; reservedMs:number; availableMs:number; price:CloudPrice};
+export type CloudWallet = {balanceMs:number; reservedMs:number; availableMs:number; liveEligible?:boolean; price:CloudPrice};
+export function canDictateLive(account: CloudAccount | null, wallet: CloudWallet | null) {
+  // Older pilot servers report only the available balance.
+  return account?.status === "active" && wallet !== null && wallet.availableMs >= 1000 &&
+    (wallet.liveEligible === undefined || wallet.liveEligible === true);
+}
 export type CloudUsage = {items:{requestId:string;status:string;durationMs:number | null;chargedMs:number;createdAt:string}[];nextCursor:string | null};
 export type CloudCapabilities = {loginEnabled?:boolean;managedEnabled:boolean;paymentsEnabled:boolean;price:CloudPrice;maxDurationMs:number;model:string};
 export const cloudCapabilities = (): Promise<CloudCapabilities> => invokeTauri("cloud_capabilities");
@@ -11,6 +16,30 @@ export const cloudAccount = (): Promise<CloudAccount | null> => invokeTauri("clo
 export const cloudLogin = (): Promise<CloudAccount> => invokeTauri("cloud_login");
 export const cloudLogout = (): Promise<void> => invokeTauri("cloud_logout");
 export const cloudWallet = (): Promise<CloudWallet> => invokeTauri("cloud_wallet");
+export type BillingPack = {
+  packId: string;
+  amountMinor: number;
+  currency: "USD";
+  creditMs: number;
+};
+export type BillingOffer = BillingPack & {
+  eligible: boolean;
+  countries: string[];
+  packs?: BillingPack[];
+  pendingOrderId: string | null;
+};
+export type BillingOrder = {
+  orderId: string;
+  status: "pending" | "credited" | "review" | "failed" | "refunded";
+  opened?: boolean;
+};
+export const billingOffer = () => invokeTauri<BillingOffer>("cloud_billing", { action: { type: "offer" } });
+export const billingOrder = (orderId: string) =>
+  invokeTauri<BillingOrder>("cloud_billing", { action: { type: "order", orderId } });
+export const billingResume = (orderId: string) =>
+  invokeTauri<BillingOrder>("cloud_billing", { action: { type: "resume", orderId } });
+export const billingCheckout = (packId: string, country: string, key: string) =>
+  invokeTauri<BillingOrder>("cloud_billing", { action: { type: "checkout", packId, country, key } });
 export const cloudUsage = (): Promise<CloudUsage> => invokeTauri("cloud_usage");
 export const cloudPoll = (requestId:string): Promise<TranscriptResult> => invokeTauri("cloud_poll",{requestId});
 

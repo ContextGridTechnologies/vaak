@@ -5,6 +5,7 @@ import os
 import unittest
 import uuid
 from pathlib import Path
+from unittest.mock import patch
 
 import httpx
 import sqlalchemy as sa
@@ -12,7 +13,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
-from sqlalchemy.engine import make_url
+from tests.support import disposable_database, isolate_settings
 
 from vaak_backend.api.application import create_app
 from vaak_backend.domain.models import entries, metadata, users, wallets
@@ -27,15 +28,21 @@ from vaak_backend.infra.database import Database
 class MigrationTests(unittest.IsolatedAsyncioTestCase):
     """Verify migrations and deployed API privileges against disposable PostgreSQL."""
 
+    async def asyncSetUp(self):
+        isolate_settings(self)
+        self.database = disposable_database(changes_roles=True)
+        asyncio.get_running_loop().slow_callback_duration = 5
+        self.store = Database(Settings(database_url=os.environ["TEST_DATABASE_URL"]))
+        self.addAsyncCleanup(self.store.engine.dispose)
+        # Service tests can leave a model-only schema without an Alembic marker.
+        async with self.store.engine.begin() as conn:
+            await conn.run_sync(metadata.drop_all)
+            await conn.execute(sa.text("DROP TABLE IF EXISTS alembic_version"))
+
     async def test_bootstrap_under_nonsuperuser_role_creator(self):
         """Exercise the complete hosted role-bootstrap flow without superuser privileges."""
-        database = make_url(os.environ["TEST_DATABASE_URL"])
-        if database.host not in ("localhost", "127.0.0.1", "::1") or not database.database.endswith(
-            "_test"
-        ):
-            raise RuntimeError("Refusing database creation: use a local database ending _test")
-        asyncio.get_running_loop().slow_callback_duration = 5
-        admin = Database(Settings(database_url=database.render_as_string(hide_password=False)))
+        database = self.database
+        admin = self.store
         suffix = uuid.uuid4().hex
         operator = "vaak_test_operator_" + suffix
         isolated_database = "vaak_bootstrap_" + suffix + "_test"
@@ -48,8 +55,6 @@ class MigrationTests(unittest.IsolatedAsyncioTestCase):
             )
         )
         role_created = database_created = False
-        environment = ("VAAK_MIGRATION_DB_PASSWORD", "VAAK_API_DB_PASSWORD", "DATABASE_URL")
-        previous_environment = {key: os.environ.get(key) for key in environment}
         try:
             os.environ["VAAK_MIGRATION_DB_PASSWORD"] = "test-migration-only-password-123"
             os.environ["VAAK_API_DB_PASSWORD"] = "test-api-only-password-123456789"
@@ -117,44 +122,24 @@ class MigrationTests(unittest.IsolatedAsyncioTestCase):
                 )
         finally:
             await operator_store.engine.dispose()
-            try:
-                if database_created:
-                    async with admin.engine.connect() as conn:
-                        conn = await conn.execution_options(isolation_level="AUTOCOMMIT")
-                        # Only this unique database is removed. FORCE also closes
-                        # a migration connection left behind if the fixture fails.
-                        await conn.exec_driver_sql(
-                            f"DROP DATABASE {isolated_database} WITH (FORCE)"
-                        )
-                if role_created:
-                    async with admin.engine.begin() as conn:
-                        await conn.exec_driver_sql(f"DROP ROLE {operator}")
-            finally:
-                await admin.engine.dispose()
-                for key, value in previous_environment.items():
-                    if value is None:
-                        os.environ.pop(key, None)
-                    else:
-                        os.environ[key] = value
+            if database_created:
+                async with admin.engine.connect() as conn:
+                    conn = await conn.execution_options(isolation_level="AUTOCOMMIT")
+                    # Only this unique database is removed. FORCE also closes
+                    # a migration connection left behind if the fixture fails.
+                    await conn.exec_driver_sql(f"DROP DATABASE {isolated_database} WITH (FORCE)")
+            if role_created:
+                async with admin.engine.begin() as conn:
+                    await conn.exec_driver_sql(f"DROP ROLE {operator}")
 
     async def test_initial_migration_readiness_and_model_parity(self):
-        # Never let a mistyped CI/developer URL drop a deployed schema.
         """Prove migration readiness, table parity, and restricted API database privileges."""
-        url = os.environ["TEST_DATABASE_URL"]
-        database = make_url(url)
-        if database.host not in ("localhost", "127.0.0.1", "::1") or not database.database.endswith(
-            "_test"
-        ):
-            raise RuntimeError("Refusing destructive tests: use a local database ending _test")
-        asyncio.get_running_loop().slow_callback_duration = 5
-        store = Database(Settings(database_url=url))
+        database = self.database
+        store = self.store
         client = httpx.AsyncClient(
             transport=httpx.ASGITransport(app=create_app(database=store)), base_url="http://test"
         )
         try:
-            async with store.engine.begin() as conn:
-                await conn.run_sync(metadata.drop_all)
-                await conn.execute(sa.text("DROP TABLE IF EXISTS alembic_version"))
             self.assertEqual((await client.get("/health/ready")).status_code, 503)
             previous = os.environ.get("DATABASE_URL")
             migration_password = "test-migration-only-password-123"
@@ -207,6 +192,14 @@ class MigrationTests(unittest.IsolatedAsyncioTestCase):
                             "uri": "http://127.0.0.1:49152/callback",
                         },
                     )
+                await asyncio.to_thread(command.upgrade, Config("alembic.ini"), "0002_supabase")
+                self.assertTrue(await store.is_ready())
+                self.assertEqual((await client.get("/v1/billing/offer")).status_code, 404)
+                store.settings.payments_enabled = True
+                try:
+                    self.assertFalse(await store.is_ready())
+                finally:
+                    store.settings.payments_enabled = False
                 await asyncio.to_thread(command.upgrade, Config("alembic.ini"), "head")
                 async with store.engine.connect() as conn:
                     self.assertEqual(
@@ -269,11 +262,29 @@ class MigrationTests(unittest.IsolatedAsyncioTestCase):
                 await api_store.engine.dispose()
         finally:
             await client.aclose()
-            await store.engine.dispose()
 
 
 class ConfigurationTests(unittest.TestCase):
     """Lock fail-closed startup and secret-redaction behavior."""
+
+    def setUp(self):
+        isolate_settings(self)
+
+    def test_destructive_database_guards(self):
+        url = "postgresql+asyncpg://127.0.0.1/vaak_test"
+        with patch.dict(os.environ, TEST_DATABASE_URL=url, VAAK_TEST_DISPOSABLE_CLUSTER=""):
+            with self.assertRaisesRegex(RuntimeError, "VAAK_TEST_DISPOSABLE_CLUSTER"):
+                disposable_database(changes_roles=True)
+            os.environ["VAAK_TEST_DISPOSABLE_CLUSTER"] = "1"
+            self.assertEqual(disposable_database(changes_roles=True).database, "vaak_test")
+            for unsafe in (
+                url + "?host=elsewhere",
+                url.removesuffix("_test"),
+                url.replace("127.0.0.1", "remote"),
+            ):
+                os.environ["TEST_DATABASE_URL"] = unsafe
+                with self.assertRaises(RuntimeError):
+                    disposable_database()
 
     def test_example_environment_starts_with_managed_disabled(self):
         """Keep the documented copy-and-run setup usable with empty optional values."""

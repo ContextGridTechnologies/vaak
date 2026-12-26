@@ -112,6 +112,7 @@ pub fn run() {
         }));
     }
     builder
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(build_log_plugin(runtime_config))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
@@ -337,6 +338,7 @@ pub fn run() {
             commands::cloud_login,
             commands::cloud_logout,
             commands::cloud_wallet,
+            commands::cloud_billing,
             commands::cloud_usage,
             commands::cloud_poll,
             commands::cloud_live,

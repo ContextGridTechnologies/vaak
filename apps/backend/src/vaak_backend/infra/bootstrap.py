@@ -78,6 +78,12 @@ async def bootstrap(database: Database):
             )
             await conn.execute(sa.text("REVOKE UPDATE, DELETE ON wallet_entries FROM vaak_api"))
             await conn.execute(sa.text("REVOKE DELETE ON users, wallet_accounts FROM vaak_api"))
+            if await conn.scalar(
+                sa.text("SELECT to_regclass('public.billing_orders') IS NOT NULL")
+            ):
+                await conn.execute(
+                    sa.text("REVOKE DELETE ON billing_orders, billing_events FROM vaak_api")
+                )
             await conn.execute(sa.text("REVOKE ALL ON alembic_version FROM vaak_api"))
             await conn.execute(sa.text("GRANT SELECT ON alembic_version TO vaak_api"))
     print(json.dumps({"roles": ["vaak_migrator", "vaak_api"], "database": database}))

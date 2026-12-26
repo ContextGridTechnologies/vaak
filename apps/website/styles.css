@@ -289,6 +289,11 @@ nav a:hover, .github:hover, footer a:not(.button):hover, .proof-bar a:hover, .te
 .pricing-option .price { font-size: 52px; color: inherit; line-height: 1.1; font-weight: 580; margin-bottom: 26px; letter-spacing: -.05em; }
 .price small { display: inline-block; font-size: 16px; letter-spacing: -.015em; font-weight: 480; }
 .pricing-option ul { padding-left: 19px; line-height: 1.8; margin-bottom: 24px; }
+.managed-price { margin-bottom: 20px; }
+.managed-price > div { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; border-bottom: 1px solid #465566; padding: 10px 0; }
+.managed-price strong { min-width: 48px; color: #ffb398; font-size: 26px; }
+.managed-price span { font-size: 15px; font-weight: 560; }
+.managed-price b { margin-left: auto; color: #ffb398; font-size: 13px; }
 .pricing-option-managed p { color: #dbe4ef; }
 .pricing-option .credit-terms { font-size: 14px; margin: 20px 0 0; }
 .pricing > p { margin-bottom: 0; }

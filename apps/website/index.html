@@ -11,7 +11,7 @@
     <link rel="preload" as="font" href="/public/geist-latin.woff2" type="font/woff2" crossorigin />
     <link rel="preload" as="image" href="/public/lake.webp" media="(width > 700px)" />
     <link rel="preload" as="image" href="/public/lake-mobile.webp" media="(max-width: 700px)" />
-    <link rel="stylesheet" href="styles.css?v=9aa2c4bc60e2" />
+    <link rel="stylesheet" href="styles.css?v=2e2a621344ca" />
   </head>
   <body class="home" id="top">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -151,10 +151,16 @@
           <article class="pricing-option pricing-option-managed">
             <span class="status-badge">Private pilot · Top-ups coming soon</span>
             <h3>Managed Vaak credits</h3>
-            <p class="price">$5 <small>USD for 500 credits</small></p>
+            <div class="managed-price" role="list" aria-label="One-time credit packs">
+              <div role="listitem"><strong>$5</strong><span>USD for 500 credits</span></div>
+              <div role="listitem"><strong>$10</strong><span>USD for 1,100 credits</span><b>+10% credits</b></div>
+              <div role="listitem"><strong>$20</strong><span>USD for 2,500 credits</span><b>+25% credits</b></div>
+            </div>
             <p>Use Vaak without setting up a provider key. Dictation costs <strong>1 credit per minute</strong>, rounded up to the next whole second per recording.</p>
             <p>A 30-second recording uses 0.5 credits. Other features may use credits at different rates.</p>
-            <p class="credit-terms">No monthly plan. No automatic renewal. Purchases are final, subject to <a href="refunds.html">refund exceptions</a>. Read the <a href="terms.html">terms</a>.</p>
+            <a class="button button-primary" href="vaak://account/credits">Get credits in Vaak</a>
+            <p class="credit-terms">Choose your pack in the desktop app. <a href="#download">Need the app?</a></p>
+            <p class="credit-terms">No monthly plan. No automatic renewal. Tax may apply. Purchases are final, subject to <a href="refunds.html">refund exceptions</a>. Read the <a href="terms.html">terms</a>.</p>
           </article>
         </div>
         <p>If you stop topping up, you can continue with your own provider. <a class="text-link" href="/blog/pay-as-you-go-vs-subscription-dictation/">Compare dictation costs</a></p>
