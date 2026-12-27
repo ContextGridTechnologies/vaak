@@ -5,13 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Type with your voice in any desktop app. Vaak is open-source dictation for Windows and macOS. Bring your own speech provider key and skip the subscription." />
     <meta name="theme-color" content="#eaf6ff" />
+    <meta name="google-site-verification" content="sV_vxEWLbz_quPl58Wupxzi3IQdSNrKvxY5OLvcbh28" />
     <title>Vaak — Open-source voice typing for Windows and macOS</title>
     <link rel="canonical" href="https://vaak.dev/" />
     <link rel="icon" href="/public/vaak.png" />
     <link rel="preload" as="font" href="/public/geist-latin.woff2" type="font/woff2" crossorigin />
     <link rel="preload" as="image" href="/public/lake.webp" media="(width > 700px)" />
     <link rel="preload" as="image" href="/public/lake-mobile.webp" media="(max-width: 700px)" />
-    <link rel="stylesheet" href="styles.css?v=2e2a621344ca" />
+    <link rel="stylesheet" href="styles.css?v=e61ea34fa390" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Vaak — Open-source voice typing for Windows and macOS" />
+    <meta property="og:description" content="Type with your voice in any desktop app. Vaak is open-source dictation for Windows and macOS. Bring your own speech provider key and skip the subscription." />
+    <meta property="og:url" content="https://vaak.dev/" />
+    <meta property="og:image" content="https://vaak.dev/preview.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Vaak — Open-source voice typing for Windows and macOS" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script src="/site-analytics.js"></script>
   </head>
   <body class="home" id="top">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -42,7 +53,7 @@
         <h1 id="intro">Type with your voice.</h1>
         <p class="hero-copy">Hold a shortcut and speak naturally. Vaak turns your words into clean text wherever your cursor is.</p>
         <div class="hero-actions">
-          <a class="button button-primary" href="https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-Windows-Setup.exe">
+          <a class="button button-primary" data-installer="windows" href="https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-Windows-Setup.exe">
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="currentColor"><path d="M0 0h9.2v9.2H0zM10.8 0H20v9.2h-9.2zM0 10.8h9.2V20H0zM10.8 10.8H20V20h-9.2z"/></svg>
             Download for Windows
           </a>
@@ -158,8 +169,8 @@
             </div>
             <p>Use Vaak without setting up a provider key. Dictation costs <strong>1 credit per minute</strong>, rounded up to the next whole second per recording.</p>
             <p>A 30-second recording uses 0.5 credits. Other features may use credits at different rates.</p>
-            <a class="button button-primary" href="vaak://account/credits">Get credits in Vaak</a>
-            <p class="credit-terms">Choose your pack in the desktop app. <a href="#download">Need the app?</a></p>
+            <a class="button button-primary" href="/terms#credits">How credits work</a>
+            <p class="credit-terms">Public purchases are not open yet. <a href="#download">Try Vaak with your own key</a>.</p>
             <p class="credit-terms">No monthly plan. No automatic renewal. Tax may apply. Purchases are final, subject to <a href="refunds.html">refund exceptions</a>. Read the <a href="terms.html">terms</a>.</p>
           </article>
         </div>
@@ -199,9 +210,9 @@
         <h2 id="download-heading">Download Vaak</h2>
         <p>Choose the preview for your computer. These early builds are unsigned.</p>
         <div class="download-actions">
-          <a class="button button-primary" href="https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-Windows-Setup.exe">Windows installer</a>
-          <a class="button button-mac" href="https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-macOS-AppleSilicon-Preview.dmg">Mac with Apple silicon</a>
-          <a class="button button-mac" href="https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-macOS-Intel-Preview.dmg">Mac with Intel</a>
+          <a class="button button-primary" data-installer="windows" href="https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-Windows-Setup.exe">Windows installer</a>
+          <a class="button button-mac" data-installer="mac-apple-silicon" href="https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-macOS-AppleSilicon-Preview.dmg">Mac with Apple silicon</a>
+          <a class="button button-mac" data-installer="mac-intel" href="https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-macOS-Intel-Preview.dmg">Mac with Intel</a>
         </div>
         <a class="text-link" href="https://github.com/ContextGridTechnologies/vaak/releases/latest/download/Vaak-Windows-Setup.exe.sha256">Windows SHA-256 checksum</a>
         <a class="text-link" href="https://github.com/ContextGridTechnologies/vaak/releases">All releases on GitHub</a>

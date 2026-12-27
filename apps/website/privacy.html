@@ -6,8 +6,10 @@
     <meta name="description" content="How the Vaak website and desktop application handle data." />
     <meta name="theme-color" content="#ffffff" />
     <link rel="icon" href="/public/vaak.png" />
+    <link rel="canonical" href="https://vaak.dev/privacy" />
     <title>Privacy Policy — Vaak</title>
-    <link rel="stylesheet" href="styles.css?v=2e2a621344ca" />
+    <link rel="stylesheet" href="styles.css?v=e61ea34fa390" />
+    <script src="/site-analytics.js"></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -28,7 +30,7 @@
       <header class="legal-hero">
         <p class="eyebrow"><span></span> Trust should be legible</p>
         <h1>Privacy Policy</h1>
-        <p class="legal-effective">Effective October 18, 2026</p>
+        <p class="legal-effective">Effective December 27, 2026</p>
         <p class="legal-lead">Vaak is built around a local-first promise. This policy explains what stays on your device, what leaves it when you choose a provider, and the limited information involved in operating our website and optional telemetry.</p>
       </header>
 
@@ -64,6 +66,9 @@
 
             <h3>Website and hosting data</h3>
             <p>The website is static. It has no account forms or advertising trackers, and it does not set its own marketing cookies. We use Cloudflare Web Analytics to measure aggregate visits, page views, referrers, country, device and browser information, and page performance. Vaak does not use this data to identify individual visitors or track them across websites.</p>
+            <p>When you click an installer link, your browser requests a small file on this site for Windows, Mac with Apple silicon or Mac with Intel. We use aggregate Cloudflare request counts to estimate clicks. They cannot tell us whether a download finished or the app was installed.</p>
+            <p id="website-analytics">You can turn off website analytics and installer click measurement for this browser on this hostname. We save this preference in local storage. Reload any open tabs to apply it to page views. This setting leaves site delivery, security logs, GitHub downloads and the app’s own telemetry settings unchanged.</p>
+            <button type="button" id="analytics-toggle" class="text-link" hidden></button>
             <p>When the site is hosted on Cloudflare, Cloudflare may process technical request information such as your IP address, browser and device information, requested URL, timestamps, and security signals to deliver and protect the site. Cloudflare may set strictly necessary security cookies when required by its services.</p>
 
             <h3>Local desktop data</h3>

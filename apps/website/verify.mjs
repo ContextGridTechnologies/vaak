@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const siteRoot = new URL(".", import.meta.url);
@@ -75,7 +75,7 @@ for (const [page, source] of Object.entries(pages)) {
 
 for (const text of [
   "<title>Privacy Policy — Vaak</title>",
-  "Effective October 18, 2026",
+  "Effective December 27, 2026",
   "Website and hosting data",
   "Local desktop data",
   "Speech and rewrite providers",
@@ -144,7 +144,10 @@ for (const text of ["Bring your own provider", "Free", "pay your speech provider
   if (!byoPricing.includes(text)) throw new Error(`Missing BYO pricing requirement: ${text}`);
 }
 
-for (const text of ['href="vaak://account/credits"', "Get credits in Vaak", "$5", "USD for 500 credits", "$10", "USD for 1,100 credits", "+10% credits", "$20", "USD for 2,500 credits", "+25% credits", "1 credit per minute", "0.5 credits", "No monthly plan", "refunds.html", "terms.html"]) {
+if (html.includes("vaak://account/credits") || !pages.terms.includes('id="credits"')) {
+  throw new Error("Public top-ups are closed. Link to the credit terms instead.");
+}
+for (const text of ['href="/terms#credits"', "Public purchases are not open yet", "$5", "USD for 500 credits", "$10", "USD for 1,100 credits", "+10% credits", "$20", "USD for 2,500 credits", "+25% credits", "1 credit per minute", "0.5 credits", "No monthly plan", "refunds.html", "terms.html"]) {
   if (!managedPricing.includes(text)) throw new Error(`Missing managed pricing requirement: ${text}`);
 }
 
@@ -163,21 +166,79 @@ const posts = (await readdir(new URL("blog/", siteRoot), { withFileTypes: true }
 if (!html.includes('href="/blog/"') || !posts.length) {
   throw new Error("The homepage must link to a blog with at least one article");
 }
-for (const path of ["/blog/", ...posts.map(entry => `/blog/${entry.name}/`)]) {
+const blogPaths = ["/blog/", ...posts.map(entry => `/blog/${entry.name}/`).sort()];
+for (const path of blogPaths) {
   const source = path === "/blog/" ? blog : await readFile(new URL(path.slice(1) + "index.html", siteRoot), "utf8");
   if (!source.includes(`rel="canonical" href="https://vaak.dev${path}"`) ||
       !source.includes(`href="/${stylesheetHref}"`)) {
     throw new Error(`Check the canonical URL and versioned stylesheet for ${path}`);
   }
+  if (!source.includes('href="/#download"')) throw new Error(`Missing download link on ${path}`);
+  pages[path] = source;
   if (path === "/blog/") continue;
   if (!blog.includes(`href="${path}"`)) throw new Error(`Missing blog link to ${path}`);
   const metadata = JSON.parse(source.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1] ?? "null");
   const headline = source.match(/<h1>(.*?)<\/h1>/)?.[1].replace(/<[^>]*>/g, "");
   if (metadata?.["@type"] !== "BlogPosting" || !headline || metadata.headline !== headline ||
+      metadata.image !== `https://vaak.dev${path}preview.jpg` ||
       metadata.mainEntityOfPage !== `https://vaak.dev${path}` || !metadata.inLanguage ||
       !source.includes(`<html lang="${metadata.inLanguage}">`)) {
     throw new Error(`Check the article headline, URL and language metadata for ${path}`);
   }
 }
 
-console.log("Website structure check passed.");
+const notFound = await readFile(new URL("404.html", siteRoot), "utf8");
+if (!notFound.includes('content="noindex"') || !notFound.includes('href="/blog/"') ||
+    !notFound.includes(`href="/${stylesheetHref}"`)) throw new Error("Check the Pages 404 fallback");
+const robots = await readFile(new URL("robots.txt", siteRoot), "utf8");
+if (!robots.includes("Sitemap: https://vaak.dev/sitemap.xml") || robots.includes("<html")) {
+  throw new Error("Check the sitemap directive in robots.txt");
+}
+const paths = [];
+for (const [key, source] of Object.entries({ ...pages, "404": notFound })) {
+  if (!source.split("</head>")[0].includes('<script src="/site-analytics.js"></script>')) {
+    throw new Error(`Missing early analytics preference check on ${key}`);
+  }
+  if (key === "404") continue;
+  const path = key === "index" ? "/" : key.startsWith("/") ? key : "/" + key;
+  if (!source.includes(`rel="canonical" href="https://vaak.dev${path}"`)) {
+    throw new Error(`Invalid canonical URL on ${path}`);
+  }
+  paths.push(path);
+  if (path === "/" || path.startsWith("/blog/")) {
+    if (!source.includes(`property="og:image" content="https://vaak.dev${path}preview.jpg"`) ||
+        !source.includes('name="twitter:card" content="summary_large_image"')) {
+      throw new Error(`Missing social card on ${path}`);
+    }
+    await readFile(new URL(path.slice(1) + "preview.jpg", siteRoot));
+  }
+}
+
+await readFile(new URL("site-analytics.js", siteRoot));
+if (!privacy.includes('id="analytics-toggle"')) throw new Error("Missing website analytics control");
+const installers = {
+  "Vaak-Windows-Setup.exe": "windows",
+  "Vaak-macOS-AppleSilicon-Preview.dmg": "mac-apple-silicon",
+  "Vaak-macOS-Intel-Preview.dmg": "mac-intel",
+};
+for (const [link, file] of html.matchAll(/<a [^>]*href="[^"]+\/releases\/latest\/download\/([^"]+)"/g)) {
+  const platform = installers[file];
+  if (platform) await readFile(new URL(`signals/download/${platform}.txt`, siteRoot));
+  if (link.match(/data-installer="([^"]+)"/)?.[1] !== platform) {
+    throw new Error(`Check installer click measurement on ${file}`);
+  }
+}
+
+const sitemap = [
+  '<?xml version="1.0" encoding="UTF-8"?>',
+  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+  ...paths.sort().map(path => `  <url><loc>https://vaak.dev${path}</loc></url>`),
+  "</urlset>",
+  "",
+].join("\n");
+const output = new URL("sitemap.xml", siteRoot);
+if (process.argv.includes("--write-sitemap")) await writeFile(output, sitemap);
+if ((await readFile(output, "utf8")).replace(/\r\n/g, "\n") !== sitemap) {
+  throw new Error("Refresh the sitemap with node apps/website/verify.mjs --write-sitemap");
+}
+console.log(`Website structure check passed (${paths.length} canonical URLs in sitemap).`);
