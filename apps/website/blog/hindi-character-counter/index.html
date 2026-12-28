@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="hi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="अपनी हिंदी लाइन की गिनती तुरंत देखें। ‘कि📚’ लिखकर जाँचें कि फ़ॉर्म दिखने वाले समूह, कोड पॉइंट या UTF-16 इकाइयाँ गिन रहा है।" />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" href="/public/vaak.png" />
+    <title>‘किताब’ में 3 अक्षर हैं या 5? हिंदी कैरेक्टर काउंटर | Vaak</title>
+    <link rel="canonical" href="https://vaak.dev/blog/hindi-character-counter/" />
+    <link rel="stylesheet" href="/styles.css?v=e61ea34fa390" />
+    <style>
+      .journal :is(h1, h2) { line-height: 1.35; letter-spacing: normal; }
+      .journal h1 { font-size: clamp(36px, 6vw, 55px); }
+      .counter { padding: clamp(16px, 4vw, 28px); border: 1px solid var(--line); border-radius: 20px; background: #f4f9fd; }
+      .counter h2 { margin: 0 0 12px; font-size: 25px; }
+      .counter label { font-weight: 550; }
+      .counter input { width: 100%; margin-top: 6px; border: 1px solid var(--muted); border-radius: 8px; padding: 10px 12px; font: inherit; font-size: 22px; color: inherit; }
+      .counter .samples { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 14px 0 22px; font-size: 15px; }
+      .samples button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 20px; background: white; }
+      .samples button:hover { border-color: var(--coral); }
+      .counter output { display: flex; border-block: 1px solid var(--line); padding: 14px 0; font-size: 16px; font-variant-numeric: tabular-nums; }
+      .counter output span { flex: 1; }
+      .counter strong { display: block; font-size: 30px; line-height: 1.3; color: var(--coral); }
+      .counter p { margin: 14px 0 0; font-size: 15px; color: var(--muted); }
+      @media (max-width: 580px) {
+        .samples span { width: 100%; }
+        .counter output { flex-direction: column; gap: 6px; }
+        .counter output span { display: flex; justify-content: space-between; align-items: center; }
+        .counter strong { font-size: 23px; }
+      }
+    </style>
+    <meta property="og:type" content="article" />
+    <meta property="og:locale" content="hi_IN" />
+    <meta property="og:title" content="‘किताब’ में 3 अक्षर हैं या&#160;5? हिंदी कैरेक्टर काउंटर" />
+    <meta property="og:description" content="अपनी हिंदी लाइन की गिनती तुरंत देखें। ‘कि📚’ लिखकर जाँचें कि फ़ॉर्म दिखने वाले समूह, कोड पॉइंट या UTF-16 इकाइयाँ गिन रहा है।" />
+    <meta property="og:url" content="https://vaak.dev/blog/hindi-character-counter/" />
+    <meta property="og:image" content="https://vaak.dev/blog/hindi-character-counter/preview.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="‘किताब’ में 3 अक्षर हैं या 5? हिंदी कैरेक्टर काउंटर" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        "image": "https://vaak.dev/blog/hindi-character-counter/preview.jpg",
+        "headline": "‘किताब’ में 3 अक्षर हैं या 5? हिंदी कैरेक्टर काउंटर",
+        "description": "अपनी हिंदी लाइन की गिनती तुरंत देखें। ‘कि📚’ लिखकर जाँचें कि फ़ॉर्म दिखने वाले समूह, कोड पॉइंट या UTF-16 इकाइयाँ गिन रहा है।",
+        "mainEntityOfPage": "https://vaak.dev/blog/hindi-character-counter/",
+        "datePublished": "2026-12-28",
+        "inLanguage": "hi",
+        "author": { "@type": "Organization", "name": "Vaak", "url": "https://vaak.dev/" }
+      }
+    </script>
+    <script src="/site-analytics.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">लेख पढ़ें</a>
+
+    <header class="site-header blog-header">
+      <a class="brand" href="/" aria-label="Vaak का होम पेज">
+        <img src="/public/vaak.png" width="40" height="40" alt="" />Vaak
+      </a>
+      <nav aria-label="मुख्य मेन्यू">
+        <a href="/#how-it-works">कैसे काम करता है</a>
+        <a href="/#pricing">कीमत</a>
+      </nav>
+      <a class="text-link" href="/blog/">सभी लेख</a>
+      <a class="button button-small" href="/#download">डाउनलोड</a>
+    </header>
+
+    <main class="journal" id="main">
+      <article>
+        <header>
+          <p class="byline">Vaak टीम · <time datetime="2026-12-28">28 दिसंबर 2026</time></p>
+          <h1>‘किताब’ में 3 अक्षर हैं <span>या 5?</span> हिंदी कैरेक्टर काउंटर</h1>
+          <p class="intro">फ़ॉर्म में 10 अक्षरों की जगह थी। आपने “किताब” लिखा और अब सिर्फ़ 5 बचे हैं। उँगली रखकर गिनें तो कि, ता, ब। बाक़ी दो कहाँ गए?</p>
+        </header>
+
+        <p><strong>छोटी इ और आ की मात्राएँ</strong> एक-एक जगह ले गईं। पढ़ते समय हम हर मात्रा को उसके अक्षर के साथ देखते हैं। यह फ़ॉर्म उन्हें अलग गिनता है। इसलिए एक ही शब्द के तीन दिखने वाले समूह और पाँच कोड पॉइंट हैं।</p>
+
+        <section class="counter" aria-labelledby="counter-heading" hidden>
+          <h2 id="counter-heading">अपनी लाइन की गिनती देखें</h2>
+          <label for="sample">हिंदी में लिखें या एक लाइन पेस्ट करें</label>
+          <input id="sample" type="text" value="किताब" maxlength="2000" autocomplete="off" spellcheck="false" aria-describedby="counter-note" />
+          <div class="samples">
+            <span>उदाहरण आज़माएँ</span>
+            <button type="button">किताब</button>
+            <button type="button">कि📚</button>
+            <button type="button">किताब मिली 📚</button>
+          </div>
+          <output for="sample" aria-live="polite" aria-atomic="true">
+            <span>दिखने वाले समूह <strong></strong></span>
+            <span>कोड पॉइंट <strong></strong></span>
+            <span>UTF-16 इकाइयाँ <strong></strong></span>
+          </output>
+          <p id="counter-note">स्पेस भी गिने जाते हैं। इस बॉक्स में 2,000 UTF-16 इकाइयों तक की जगह है। गिनती इसी ब्राउज़र में होती है।</p>
+        </section>
+
+        <h2>एक शब्द की तीन गिनतियाँ कैसे होती हैं?</h2>
+        <p><strong>दिखने वाले समूह।</strong> “किताब” को <strong>कि · ता · ब</strong> में बाँटकर देखें। हर हिस्से को यहाँ एक समूह गिना है। <a href="https://www.unicode.org/reports/tr29/">यूनिकोड में इन्हें ग्रैफ़ीम क्लस्टर कहते हैं</a>। ये पढ़ते समय दिखने वाले अक्षरों का एक अंदाज़ा देते हैं।</p>
+        <p><strong>कोड पॉइंट।</strong> कंप्यूटर में इस शब्द के लिए पाँच अलग संकेत दर्ज हैं। पहले क, फिर छोटी इ की मात्रा, फिर त, आ की मात्रा और ब। छोटी इ की मात्रा स्क्रीन पर क के बाईं ओर दिखती है, लेकिन इस शब्द में उसका कोड पॉइंट क के बाद आता है।</p>
+        <p><strong>UTF-16 इकाइयाँ।</strong> टेक्स्ट को सहेजने के इस तरीके में “किताब” के पाँचों कोड पॉइंट एक-एक इकाई लेते हैं। किताबों वाली इमोजी 📚 का एक ही कोड पॉइंट है और उसे दो इकाइयाँ चाहिए। यहीं से दूसरी और तीसरी गिनती अलग होती हैं।</p>
+
+        <table aria-label="हिंदी शब्दों और इमोजी की तीन तरह से गिनती">
+          <thead>
+            <tr><th scope="col">टेक्स्ट</th><th scope="col">समूह</th><th scope="col">कोड पॉइंट</th><th scope="col">UTF-16 इकाइयाँ</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">किताब</th><td>3</td><td>5</td><td>5</td></tr>
+            <tr><th scope="row">📚</th><td>1</td><td>1</td><td>2</td></tr>
+            <tr><th scope="row">कि📚</th><td>2</td><td>3</td><td>4</td></tr>
+            <tr><th scope="row">किताब मिली</th><td>6</td><td>10</td><td>10</td></tr>
+            <tr><th scope="row">किताब मिली 📚</th><td>8</td><td>12</td><td>13</td></tr>
+          </tbody>
+        </table>
+
+        <h2>आपका फ़ॉर्म क्या गिनता है? “कि📚” से जाँचें</h2>
+        <p>“किताब” से एक उलझन रह जाती है। काउंटर ने 5 गिने तो कैसे पता चलेगा कि वह कोड पॉइंट गिन रहा है या UTF-16 इकाइयाँ?</p>
+        <p>अगर फ़ॉर्म में इमोजी लिख सकते हैं और साथ में गिनती दिखती है, तो खाली बॉक्स में सिर्फ़ <strong>कि📚</strong> लिखकर देखें। बीच में स्पेस न दें। पहले और बाद की गिनती का फ़र्क देखें।</p>
+        <ul>
+          <li><strong>2 का फ़र्क</strong> “कि” और “📚” के दो समूहों से मेल खाता है।</li>
+          <li><strong>3 का फ़र्क</strong> क, मात्रा और इमोजी के तीन कोड पॉइंट से।</li>
+          <li><strong>4 का फ़र्क</strong> क और मात्रा की एक-एक इकाई और इमोजी की दो UTF-16 इकाइयों से।</li>
+        </ul>
+        <p>यह एक सुराग है। कोई साइट अपना अलग नियम भी लगा सकती है। उदाहरण मिटाकर असली टेक्स्ट डालें और भेजने से पहले उसी फ़ॉर्म की गिनती देखें। साधारण <a href="https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fe-maxlength">HTML इनपुट का <code>maxlength</code></a> टेक्स्ट की <a href="https://infra.spec.whatwg.org/#string-length">UTF-16 इकाइयाँ</a> गिनता है।</p>
+
+        <h2>12 की सीमा में “किताब मिली 📚” कैसे लिखें?</h2>
+        <p>मान लीजिए आपके बुक क्लब के फ़ॉर्म में किताब मिलने की पुष्टि के लिए एक छोटी लाइन है। उसकी सीमा 12 UTF-16 इकाइयाँ है। “किताब मिली 📚” में किताब के 5, मिली के 4, दो स्पेस के 2 और इमोजी के 2 मिलाकर <strong>13</strong> हुए।</p>
+        <p>अगर 📚 रखनी है तो उसके ठीक पहले का स्पेस हटाएँ। “<strong>किताब मिली📚</strong>” लिखने पर ठीक 12 इकाइयाँ लगती हैं। चाहें तो “<strong>किताब मिली।</strong>” लिखें। पूर्णविराम समेत 11 इकाइयाँ लगेंगी। दोनों में पूरी बात बची रही।</p>
+
+        <p>इस पेज पर समूह गिनने के लिए ब्राउज़र का <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Segmenter"><code>Intl.Segmenter</code></a> इस्तेमाल हुआ है। संयुक्त अक्षरों की गिनती ब्राउज़र के संस्करण के साथ बदल सकती है। अगर आप AI का ख़र्च निकाल रहे हैं, तो उसके लिए <a href="/blog/hindi-vs-roman-hindi-token-count/">हिंदी के टोकन गिनने का तरीका</a> अलग है।</p>
+      </article>
+      <aside class="try-vaak">
+        कंप्यूटर पर अंग्रेज़ी में कोई छोटा जवाब बोलकर लिखना हो तो अपनी स्पीच सर्विस की API कुंजी के साथ <a href="/#how-it-works">Vaak आज़माएँ</a>। भेजने से पहले जवाब की लंबाई उसी फ़ॉर्म में जाँच लें।
+        <a class="button button-small" href="/#download">Windows या Mac के लिए Vaak डाउनलोड करें</a>
+      </aside>
+    </main>
+
+    <footer lang="en">
+      <a class="brand" href="/" aria-label="Vaak home"><img src="/public/vaak.png" width="40" height="40" alt="" />Vaak</a>
+      <p>Open-source voice tooling for desktop workflows.</p>
+      <div>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms &amp; Conditions</a>
+        <a href="/refunds">Refunds &amp; Cancellation</a>
+        <a class="button button-small" href="/support">Support</a>
+      </div>
+    </footer>
+    <script>
+      if (typeof Intl.Segmenter === "function") {
+        const counter = document.querySelector(".counter");
+        const input = counter.querySelector("input");
+        const [groups, points, units] = counter.querySelectorAll("output strong");
+        const segmenter = new Intl.Segmenter("hi", { granularity: "grapheme" });
+
+        function countText() {
+          const text = input.value;
+          groups.textContent = [...segmenter.segment(text)].length;
+          points.textContent = [...text].length;
+          units.textContent = text.length;
+        }
+
+        input.addEventListener("input", countText);
+        for (const button of counter.querySelectorAll("button")) {
+          button.addEventListener("click", () => {
+            input.value = button.textContent;
+            countText();
+          });
+        }
+        countText();
+        counter.hidden = false;
+      }
+    </script>
+  </body>
+</html>
