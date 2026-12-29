@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Estimate Groq Whisper Large V3 Turbo costs with a clip calculator. See why an hour of two-second voice notes can cost 20¢ at a 4¢ hourly rate." />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" href="/public/vaak.png" />
+    <title>How much does Groq Whisper cost for short clips? | Vaak</title>
+    <link rel="canonical" href="https://vaak.dev/blog/groq-whisper-pricing-short-clips/" />
+    <link rel="stylesheet" href="/styles.css?v=e61ea34fa390" />
+    <style>
+      .journal code { overflow-wrap: anywhere; font-size: .9em; }
+      .journal td { white-space: nowrap; }
+      .estimate { margin: 30px 0; padding: clamp(16px, 4vw, 28px); border: 1px solid var(--line); border-radius: 20px; background: #f4f9fd; }
+      .estimate h3 { margin-bottom: 20px; line-height: 1.2; }
+      .estimate label { font-size: 17px; font-weight: 600; }
+      .estimate p { color: var(--muted); font-size: 15px; line-height: 1.5; margin: 6px 0 0; }
+      .estimate textarea { display: block; width: 100%; margin: 12px 0; padding: 10px 12px; resize: vertical; border: 1px solid var(--muted); border-radius: 8px; font: inherit; color: inherit; }
+      .clip-presets { display: flex; gap: 8px; flex-wrap: wrap; }
+      .clip-presets button { padding: 7px 14px; font-size: 15px; border: 1px solid var(--line); border-radius: 20px; background: white; }
+      .clip-presets button:hover { border-color: var(--coral); }
+      .estimate output { display: block; margin-top: 18px; border-top: 1px solid var(--line); padding: 16px 0 8px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    </style>
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="How much does Groq&#160;Whisper cost for short clips?" />
+    <meta property="og:description" content="Estimate Groq Whisper Large V3 Turbo costs with a clip calculator. See why an hour of two-second voice notes can cost 20¢ at a 4¢ hourly rate." />
+    <meta property="og:url" content="https://vaak.dev/blog/groq-whisper-pricing-short-clips/" />
+    <meta property="og:image" content="https://vaak.dev/blog/groq-whisper-pricing-short-clips/preview.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="How much does Groq Whisper cost for short clips?" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        "image": "https://vaak.dev/blog/groq-whisper-pricing-short-clips/preview.jpg",
+        "headline": "How much does Groq Whisper cost for short clips?",
+        "description": "Estimate Groq Whisper Large V3 Turbo costs with a clip calculator. See why an hour of two-second voice notes can cost 20¢ at a 4¢ hourly rate.",
+        "mainEntityOfPage": "https://vaak.dev/blog/groq-whisper-pricing-short-clips/",
+        "datePublished": "2026-12-29",
+        "inLanguage": "en",
+        "author": { "@type": "Organization", "name": "Vaak", "url": "https://vaak.dev/" }
+      }
+    </script>
+    <script src="/site-analytics.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header blog-header">
+      <a class="brand" href="/" aria-label="Vaak home">
+        <img src="/public/vaak.png" width="40" height="40" alt="" />Vaak
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="/#how-it-works">How it works</a>
+        <a href="/#pricing">Pricing</a>
+      </nav>
+      <a class="text-link" href="/blog/">Blog</a>
+      <a class="button button-small" href="/#download">Download Vaak</a>
+    </header>
+
+    <main class="journal" id="main">
+      <article>
+        <header>
+          <p class="byline">By the Vaak team · <time datetime="2026-12-29">December 29, 2026</time></p>
+          <h1>How much does <span>Groq Whisper</span> cost for short clips?</h1>
+          <p class="intro">Imagine you’re sorting a photo archive. You record a short label for each picture, like “East entrance” or “Balcony, row six.” By the end of the month, you’ve sent an hour of audio for transcription. How does a 4¢ hourly rate turn into a 20¢ bill?</p>
+        </header>
+
+        <p>Groq lists <a href="https://console.groq.com/docs/model/whisper-large-v3-turbo">Whisper Large V3 Turbo at $0.04 per audio hour</a>. The detail that matters for short clips is the <a href="https://console.groq.com/docs/speech-to-text#working-with-audio-files">10-second billing minimum per request</a>. Send a two-second recording on its own and it uses ten billable seconds. For an 18-second recording, the estimate uses all 18 seconds.</p>
+        <p>Say each of your 1,800 labels lasts exactly two seconds and you send each one separately. You recorded 3,600 seconds. Groq would bill 1,800 × 10 = 18,000 seconds, or <strong>five hours at 4¢ each</strong>.</p>
+
+        <h2>What does an hour of audio cost?</h2>
+        <p>Each row below contains exactly one hour of speech. The only thing that changes is how you split it into requests.</p>
+        <table aria-label="Estimated Groq Whisper Large V3 Turbo charges for one hour of recorded audio">
+          <thead>
+            <tr><th scope="col">Clips sent separately</th><th scope="col">Billed time</th><th scope="col">Cost</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">60 × 60 seconds</th><td>1 hour</td><td>4¢</td></tr>
+            <tr><th scope="row">360 × 10 seconds</th><td>1 hour</td><td>4¢</td></tr>
+            <tr><th scope="row">180 × 2 seconds and 180 × 18 seconds</th><td>1 hour 24 min</td><td>5.6¢</td></tr>
+            <tr><th scope="row">1,800 × 2 seconds</th><td>5 hours</td><td>20¢</td></tr>
+          </tbody>
+        </table>
+
+        <p>Look at the middle two rows. Both have 360 clips averaging ten seconds. In the mixed batch, each short clip adds eight billable seconds. The 18-second clips can’t offset them. That leaves 180 × 8 = 1,440 extra seconds, or 24 minutes.</p>
+        <p><strong>Apply the minimum to each clip before you add the times.</strong> An average clip length can hide the entire difference.</p>
+
+        <h2>Try four clips with the same total time</h2>
+        <p>Four ten-second clips add up to 40 billable seconds. Now move most of the speech into the last clip. At 2, 2, 2 and 34 seconds, you still have 40 seconds of audio. The billable total rises to 10 + 10 + 10 + 34 = <strong>64 seconds</strong>.</p>
+
+        <section class="estimate" aria-labelledby="estimate-title" hidden>
+          <h3 id="estimate-title">Groq Whisper Turbo cost calculator</h3>
+          <label for="lengths">Clip lengths in whole seconds</label>
+          <p id="format">Separate lengths with spaces or paste a column of durations. Use one number per request.</p>
+          <textarea id="lengths" rows="2" spellcheck="false" aria-describedby="format">2 2 2 34</textarea>
+          <div class="clip-presets">
+            <button type="button" data-lengths="10 10 10 10">Four equal clips</button>
+            <button type="button" data-lengths="2 2 2 34">Three short, one long</button>
+          </div>
+          <output for="lengths" aria-live="polite" aria-atomic="true"></output>
+          <p>Estimated USD at $0.04 per billed hour. The calculation runs in your browser and needs no audio.</p>
+        </section>
+
+        <p>For a longer list, put one duration in seconds per row in a spreadsheet, starting at A2. Enter <code>=MAX(A2,10)</code> in B2 and copy it down to the last clip. For 100 clips, <code>=SUM(B2:B101)*0.04/3600</code> gives the estimated cost in dollars. Keep at least six decimal places when checking small batches. Rounding each request to the nearest cent would make all four clips above look free.</p>
+        <p>These are list-price estimates for paid transcription as of December 29, 2026. They assume each clip goes through once. Free allowances, retries and any separate AI rewrite step can change what you pay.</p>
+
+        <h2>Is it worth combining recordings?</h2>
+        <p>For the photo archive, grouping five labels into each ten-second request would save 16¢ across all 1,800 photos, assuming no extra pauses. You’d also have to match each label back to a photo. I’d keep the separate files if even one misplaced label would mean opening the archive again.</p>
+        <p>For a single paragraph, the choice is easier. If you already know the next sentence, keep speaking. If you’ve finished after two seconds, release the shortcut. Recording eight more seconds of silence leaves the same ten-second charge.</p>
+
+        <h2>Does the ten-second rule apply to Vaak credits?</h2>
+        <p>In the <a href="/#pricing">Managed Vaak private pilot</a>, a successful recording uses one credit per minute, rounded up to whole seconds per recording. A 2.4-second clip uses three seconds of credit, or <strong>0.05 credits</strong>. The <a href="https://github.com/ContextGridTechnologies/vaak/blob/v0.1.17/apps/backend/src/vaak_backend/service/transcription.py#L129">completed-recording code</a> keeps Groq’s minimum in the provider cost estimate, separate from the user’s balance.</p>
+        <p>The calculator models direct Groq API usage. In Vaak v0.1.17, the <a href="https://github.com/ContextGridTechnologies/vaak/blob/v0.1.17/apps/desktop/src/features/providers/providerCatalog.ts#L71-L78">desktop provider list</a> marks Groq as “Coming soon.” If you bring your own key, check your selected speech service’s minimum and hourly rate. Then you can <a href="/blog/pay-as-you-go-vs-subscription-dictation/">compare your monthly usage with a subscription</a>.</p>
+      </article>
+      <aside class="try-vaak">
+        Try dictating two sentences in one take. Set up a supported speech provider with your own key in Vaak, put the cursor in a draft and hold your shortcut until the second sentence is finished.
+        <a class="button button-small" href="/#download">Download Vaak for Windows or Mac</a>
+      </aside>
+    </main>
+
+    <footer>
+      <a class="brand" href="/" aria-label="Vaak home"><img src="/public/vaak.png" width="40" height="40" alt="" />Vaak</a>
+      <p>Open-source voice tooling for desktop workflows.</p>
+      <div>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms &amp; Conditions</a>
+        <a href="/refunds">Refunds &amp; Cancellation</a>
+        <a class="button button-small" href="/support">Support</a>
+      </div>
+    </footer>
+    <script>
+      const panel = document.querySelector(".estimate");
+      const lengths = panel.querySelector("textarea");
+      const result = panel.querySelector("output");
+
+      function calculate() {
+        const input = lengths.value.trim();
+        if (!input) {
+          result.textContent = "Enter at least one clip length.";
+          return;
+        }
+
+        let recorded = 0;
+        let billed = 0;
+        for (const value of input.split(/\s+/)) {
+          const seconds = Number(value);
+          if (!/^\d+$/.test(value) || seconds < 1 || !Number.isSafeInteger(billed + Math.max(10, seconds))) {
+            result.textContent = "Use positive whole seconds separated by spaces, like 2 2 2 34.";
+            return;
+          }
+          recorded += seconds;
+          billed += Math.max(10, seconds);
+        }
+        const cost = (billed * 0.04 / 3600).toFixed(6);
+        result.textContent = recorded + " s recorded · " + billed + " s billed · $" + cost;
+      }
+
+      lengths.addEventListener("input", calculate);
+      for (const button of panel.querySelectorAll("button")) {
+        button.addEventListener("click", () => {
+          lengths.value = button.dataset.lengths;
+          calculate();
+        });
+      }
+      calculate();
+      panel.hidden = false;
+    </script>
+  </body>
+</html>
