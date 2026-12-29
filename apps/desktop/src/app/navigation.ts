@@ -4,12 +4,13 @@ import {
   BotIcon,
   ChartNoAxesCombinedIcon,
   InfoIcon,
+  MicVocalIcon,
   SlidersHorizontalIcon,
   type LucideIcon,
 } from "lucide-react";
 
 type AppSectionConfig = {
-  value: "home" | "voiceAgent" | "mcps" | "analytics" | "settings" | "info";
+  value: "home" | "meetings" | "voiceAgent" | "mcps" | "analytics" | "settings" | "info";
   label: string;
   icon: LucideIcon;
 };
@@ -19,6 +20,11 @@ export const primarySections: readonly AppSectionConfig[] = [
     value: "home",
     label: "Voice",
     icon: AudioLinesIcon,
+  },
+  {
+    value: "meetings",
+    label: "Meetings",
+    icon: MicVocalIcon,
   },
   {
     value: "analytics",

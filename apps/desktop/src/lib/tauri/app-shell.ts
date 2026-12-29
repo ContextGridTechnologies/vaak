@@ -35,6 +35,7 @@ export type VoiceCapsuleSizeMode =
   | "compactFromRecoveryAbove"
   | "compactFromRecoveryRight"
   | "compactFromRecoveryAboveRight"
+  | "meetingControls"
   | "insertionErrorCollapsed"
   | "insertionRecoveryOpen";
 

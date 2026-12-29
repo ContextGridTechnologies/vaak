@@ -10,7 +10,7 @@ import {
   TextCursorInputIcon,
   XIcon,
 } from "lucide-react";
-import { useEffect, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { DictationLifecycleState } from "@/features/dictation/hooks/useDictationLoop";
@@ -28,6 +28,7 @@ type VoiceCapsuleProps = {
   agentDisabled: boolean;
   agentState: VoiceAgentState;
   canRecoverInsertion: boolean;
+  meetingPrompt?: ReactNode;
   message: string;
   onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
   onPointerMove: (event: ReactPointerEvent<HTMLElement>) => void;
@@ -51,6 +52,7 @@ export function VoiceCapsule({
   agentDisabled,
   agentState,
   canRecoverInsertion,
+  meetingPrompt,
   message,
   onPointerDown,
   onPointerMove,
@@ -70,8 +72,9 @@ export function VoiceCapsule({
   const agentActive = agentState !== "idle" && agentState !== "error";
   const recoveryVisible =
     Boolean(recoverableTranscript) && recovery === "open" && !agentActive;
-  const above = recoveryVisible && placement?.popupPlacement === "above";
-  const right = recoveryVisible && placement?.popupHorizontalPlacement === "right";
+  const expanded = recoveryVisible || Boolean(meetingPrompt);
+  const above = expanded && placement?.popupPlacement === "above";
+  const right = expanded && placement?.popupHorizontalPlacement === "right";
   const isRecording = state === "recording";
   const progress =
     state === "transcribing"
@@ -84,18 +87,18 @@ export function VoiceCapsule({
     state === "inserted" || (recoverableTranscript && recovery === "copied");
   const failed = state === "error" && !recoverableTranscript;
   const recordLabel = isRecording
-    ? "Stop recording"
+    ? "Stop dictation"
     : isBusy
       ? "Dictation busy"
-      : "Start recording";
+      : "Start dictation";
   const agentLabel = agentActive ? "Stop voice agent" : "Start voice agent";
   const recordHint = recordingDisabled
-    ? "Stop the voice agent to record"
+    ? "Stop the voice agent to dictate"
     : failed
       ? message
       : recordLabel;
   const agentHint = isRecording
-    ? "Stop recording to use the voice agent"
+    ? "Stop dictation to use the voice agent"
     : agentState === "error"
       ? message
       : agentLabel;
@@ -114,7 +117,7 @@ export function VoiceCapsule({
   }, [recoverableTranscript]);
 
   useEffect(() => {
-    if (!recoveryVisible) return;
+    if (!expanded) return;
 
     // Each native resize is relative to the current position. Open only once,
     // then use the returned edges to put the capsule back in the same spot.
@@ -135,7 +138,7 @@ export function VoiceCapsule({
         .then((result) => setVoiceCapsuleSizeMode(compactModeForRecovery(result)))
         .catch(() => {});
     };
-  }, [recoveryVisible]);
+  }, [expanded]);
 
   const reopenAfterTimeout = () => {
     if (recovery === "timedOut" && !agentActive) setRecovery("open");
@@ -232,6 +235,7 @@ export function VoiceCapsule({
         </span>
       </section>
 
+      {placement && meetingPrompt}
       {recoveryVisible && recoverableTranscript && (
         <RecoveryTray
           transcript={recoverableTranscript}

@@ -334,6 +334,70 @@ describe("useDictationSession", () => {
     expect(result.current.activeMode).toBe("dictation");
   });
 
+  it("releases the capsule after managed dictation finds no writable target and permits a retry", async () => {
+    useAvailableMicrophone();
+    getSelectedSpeechProvider.mockResolvedValue("vaak");
+    captureDictationTarget.mockRejectedValueOnce(new Error("no_focused_target"));
+    const { result } = renderHook(() => useDictationSession());
+    await waitFor(() => expect(getSystemSettings).toHaveBeenCalled());
+
+    await act(async () => { await result.current.startManualDictation(); });
+    expect(startRecording).not.toHaveBeenCalled();
+    expect(result.current.focusedFieldError).toContain("no_focused_target");
+    expect(result.current.activeMode).toBe("idle");
+    expect(result.current.isRecording).toBe(false);
+
+    await act(async () => { await result.current.startManualDictation(); });
+    expect(startRecording).toHaveBeenCalledTimes(1);
+    expect(result.current.focusedFieldError).toBeNull();
+    expect(result.current.activeMode).toBe("dictation");
+  });
+
+  it("keeps ownership on a focus failure when the provider already started the mic", async () => {
+    useAvailableMicrophone();
+    captureDictationTarget.mockRejectedValueOnce(new Error("no_focused_target"));
+    const { result } = renderHook(() => useDictationSession());
+    await waitFor(() => expect(getSystemSettings).toHaveBeenCalled());
+
+    await act(async () => { await result.current.startManualDictation(); });
+    expect(startRecording).toHaveBeenCalledTimes(1);
+    expect(result.current.activeMode).toBe("dictation");
+  });
+
+  it("ignores a late focus failure from an earlier attempt after a successful retry", async () => {
+    useAvailableMicrophone();
+    getSelectedSpeechProvider.mockResolvedValue("vaak");
+    let rejectFirst!: (error: Error) => void;
+    captureDictationTarget.mockReturnValueOnce(new Promise((_, reject) => {
+      rejectFirst = reject;
+    }));
+    const { result } = renderHook(() => useDictationSession());
+    await waitFor(() => expect(getSystemSettings).toHaveBeenCalled());
+
+    let first!: Promise<void>;
+    await act(async () => { first = result.current.startManualDictation(); });
+    expect(captureDictationTarget).toHaveBeenCalledTimes(1);
+    await act(async () => { await result.current.startManualDictation(); });
+    await act(async () => {
+      rejectFirst(new Error("no_focused_target"));
+      await first;
+    });
+
+    expect(startRecording).toHaveBeenCalledTimes(1);
+    expect(result.current.focusedFieldError).toBeNull();
+    expect(result.current.activeMode).toBe("dictation");
+  });
+
+  it("releases the capsule when manual recorder startup rejects", async () => {
+    useAvailableMicrophone();
+    startRecording.mockRejectedValueOnce(new Error("Microphone denied"));
+    const { result } = renderHook(() => useDictationSession());
+    await act(async () => { await result.current.startManualDictation(); });
+
+    expect(result.current.focusedFieldError).toContain("Microphone denied");
+    expect(result.current.activeMode).toBe("idle");
+  });
+
   it("captures an asynchronous recorder error once for the active attempt", async () => {
     useAvailableMicrophone();
     let recorderError: string | null = null;
@@ -362,6 +426,7 @@ describe("useDictationSession", () => {
     recorderError = "Microphone stream ended.";
     rerender();
     rerender();
+    expect(result.current.activeMode).toBe("idle");
 
     await waitFor(() => {
       expect(analytics.capture).toHaveBeenCalledWith("dictation_failed", {

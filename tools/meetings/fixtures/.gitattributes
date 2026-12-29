@@ -1,0 +1,3 @@
+# Replays verify the original bytes of both inputs.
+self_loopback.cpp text eol=lf
+loopback-results.json text eol=crlf

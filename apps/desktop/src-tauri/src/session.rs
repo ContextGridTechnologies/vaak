@@ -407,6 +407,12 @@ fn is_alt_down() -> bool {
 }
 
 fn transition_mode<R: Runtime>(app: &AppHandle<R>, from: ActiveMode, to: ActiveMode) {
+    if !app
+        .state::<crate::meetings::Recorder>()
+        .hotkey(to != ActiveMode::Idle)
+    {
+        return;
+    }
     match from {
         ActiveMode::Dictation => emit_dictation_stop(app),
         ActiveMode::Command => emit_command_stop(app),

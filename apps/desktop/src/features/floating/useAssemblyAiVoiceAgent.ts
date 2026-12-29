@@ -1,8 +1,11 @@
+import { openVoiceMicrophone } from "@/hooks/voiceMicrophone";
+import { microphoneConstraints } from "@/hooks/useMicrophoneSelection";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   executeVoiceAgentTool,
   getAssemblyAiVoiceAgentToken,
+  getMicrophoneSelection,
   recordStartupCheckpoint,
   releaseVoiceAgentToolSnapshot,
   resolveVoiceAgentToolApproval,
@@ -209,14 +212,9 @@ export function useAssemblyAiVoiceAgent({
         return;
       }
       toolSessionRef.current = session;
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-          sampleRate: SAMPLE_RATE,
-        },
-      });
+      const selection = await getMicrophoneSelection();
+      if (generation !== generationRef.current) return;
+      const stream = await openVoiceMicrophone(microphoneConstraints(selection, SAMPLE_RATE));
       recordVoiceAgentCheckpoint(windowLabel, "voice_agent_microphone_ready", {
         tracks: stream.getAudioTracks().length,
       });

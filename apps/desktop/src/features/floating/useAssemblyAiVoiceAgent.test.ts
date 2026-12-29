@@ -9,12 +9,14 @@ import {
 const {
   executeVoiceAgentTool,
   getAssemblyAiVoiceAgentToken,
+  getMicrophoneSelection,
   recordStartupCheckpoint,
   releaseVoiceAgentToolSnapshot,
   resolveVoiceAgentToolApproval,
 } = vi.hoisted(() => ({
   executeVoiceAgentTool: vi.fn(),
   getAssemblyAiVoiceAgentToken: vi.fn(),
+  getMicrophoneSelection: vi.fn(async () => ({ mode: "manual", deviceId: "shared-input" })),
   recordStartupCheckpoint: vi.fn(),
   releaseVoiceAgentToolSnapshot: vi.fn(),
   resolveVoiceAgentToolApproval: vi.fn(),
@@ -23,6 +25,7 @@ const {
 vi.mock("@/lib/tauri", () => ({
   executeVoiceAgentTool,
   getAssemblyAiVoiceAgentToken,
+  getMicrophoneSelection,
   recordStartupCheckpoint,
   releaseVoiceAgentToolSnapshot,
   resolveVoiceAgentToolApproval,
@@ -183,6 +186,9 @@ describe("AssemblyAI voice-agent events", () => {
 
     await act(async () => result.current.start());
 
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith({
+      audio: expect.objectContaining({ deviceId: { exact: "shared-input" } }),
+    });
     expect(releaseVoiceAgentToolSnapshot).toHaveBeenCalledWith("agent-session");
   });
 

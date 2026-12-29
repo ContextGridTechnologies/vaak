@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, type ReactNode, type RefObject } from "react";
 
 import { Button } from "@/components/ui/button";
 import { recordStartupCheckpoint, setVoiceCapsuleSizeMode } from "@/lib/tauri";
@@ -7,7 +7,10 @@ import { useAssemblyAiVoiceAgent } from "./useAssemblyAiVoiceAgent";
 import { useVoiceCapsuleDictation } from "./useVoiceCapsuleDictation";
 import { useVoiceCapsuleDrag } from "./useVoiceCapsuleDrag";
 
-export function FloatingVoiceWindow() {
+export function FloatingVoiceWindow({ canYield, meetingPrompt }: {
+  canYield?: RefObject<boolean>;
+  meetingPrompt?: ReactNode;
+}) {
   const { dictation, session } = useVoiceCapsuleDictation();
   const agent = useAssemblyAiVoiceAgent();
   const drag = useVoiceCapsuleDrag();
@@ -31,6 +34,15 @@ export function FloatingVoiceWindow() {
     state === "error" &&
     dictation.error?.kind === "insertion" &&
     Boolean(dictation.transcript?.trim());
+
+  const available = !isRecording && !isBusy && !canRecoverInsertion &&
+    !session.isRecording && session.activeMode === "idle" && !agent.isActive && !agent.pendingApproval;
+
+  useLayoutEffect(() => {
+    if (!canYield) return;
+    canYield.current = available;
+    return () => { canYield.current = false; };
+  }, [available, canYield]);
 
   useEffect(() => {
     void recordStartupCheckpoint({
@@ -88,6 +100,7 @@ export function FloatingVoiceWindow() {
           agentDisabled={isRecording || isBusy}
           agentState={agent.state}
           canRecoverInsertion={canRecoverInsertion}
+          meetingPrompt={available ? meetingPrompt : null}
           message={
             drag.movementError ??
             (agent.isActive || agent.state === "error"

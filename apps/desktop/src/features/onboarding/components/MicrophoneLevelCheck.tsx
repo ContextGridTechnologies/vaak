@@ -1,3 +1,4 @@
+import { openVoiceMicrophone } from "@/hooks/voiceMicrophone";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { microphoneConstraints, type MicrophoneSelection } from "@/hooks/useMicrophoneSelection";
@@ -17,7 +18,7 @@ export function MicrophoneLevelCheck({ selection }: { selection: MicrophoneSelec
     let timeout: number | undefined;
 
     async function measure() {
-      const input = await navigator.mediaDevices.getUserMedia(microphoneConstraints(selection));
+      const input = await openVoiceMicrophone(microphoneConstraints(selection));
       if (cancelled) {
         input.getTracks().forEach(track => track.stop());
         return;

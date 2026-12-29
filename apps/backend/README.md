@@ -102,10 +102,13 @@ $env:VITE_CLOUD_BASE_URL='http://127.0.0.1:8000'
 npm run tauri:dev
 ```
 
-Use the backend's actual port if it differs. Set this public variable in the
-launching process so both Vite and the Rust build receive the same value; a
-Vite-only dotenv file does not configure the native HTTP client. Production
-builds require an HTTPS origin and must never embed server credentials.
+Use the backend's actual port if it differs. For local development, both
+`npm run tauri:dev` and `npm run tauri dev` pass the public `VITE_CLOUD_BASE_URL`
+from Vite's development settings to the native Rust build. You can set it in
+`apps/desktop/.env.development.local`. An explicit shell value takes precedence,
+including an empty value to disable Managed Vaak. Restart the dev command after
+changing the URL. Set it separately for production builds, which require an
+HTTPS origin and must never embed server credentials.
 Open Settings â†’ Speech provider â†’ Set up Managed Vaak. The service remains
 available for Google sign-in once Supabase is configured below. Transcription
 stays unavailable until the provider key, an allowlisted account and test credits

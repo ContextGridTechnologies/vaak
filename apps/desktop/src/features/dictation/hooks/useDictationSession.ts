@@ -523,10 +523,13 @@ export function useDictationSession({
 
   useEffect(() => {
     if (error && dictationTrigger) {
+      if (dictationTrigger === "manual" && status === "error") {
+        setActiveMode((mode) => (mode === "dictation" ? "idle" : mode));
+      }
       void managedLiveRef.current?.cancel();
       captureStartFailure(dictationTrigger, "recording", "recording_failed");
     }
-  }, [captureStartFailure, dictationTrigger, error]);
+  }, [captureStartFailure, dictationTrigger, error, status]);
 
   const deviceOptions = useMemo(
     () => devices.filter((device) => device.deviceId !== "default"),
@@ -564,8 +567,12 @@ export function useDictationSession({
       clearPendingHotkeyStop();
       setFocusedFieldError(null);
       setCompletedMode(null);
-      await Promise.all([resetStreamingState(), cleanupStreamingSessions()]);
-      if (!enabledRef.current) {
+      const cancellation = resetStreamingState();
+      const generation = streamingGenerationRef.current;
+      const isCurrent = () =>
+        enabledRef.current && generation === streamingGenerationRef.current;
+      await Promise.all([cancellation, cleanupStreamingSessions()]);
+      if (!isCurrent()) {
         return;
       }
       streamingSuppressedRef.current = false;
@@ -582,25 +589,13 @@ export function useDictationSession({
         return;
       }
 
-      if (!processingEnabled) {
+      if (!processingEnabled || knownField) {
         setFocusedField(knownField ?? null);
         try {
           await start();
         } catch (err) {
-          if (enabledRef.current) {
-            setFocusedFieldError(`Recording failed: ${normalizeError(err)}`);
-            captureStartFailure(trigger, "recording", "recording_failed");
-          }
-        }
-        return;
-      }
-
-      if (knownField) {
-        setFocusedField(knownField);
-        try {
-          await start();
-        } catch (err) {
-          if (enabledRef.current) {
+          if (isCurrent()) {
+            if (trigger === "manual") setActiveMode("idle");
             setFocusedFieldError(`Recording failed: ${normalizeError(err)}`);
             captureStartFailure(trigger, "recording", "recording_failed");
           }
@@ -610,18 +605,27 @@ export function useDictationSession({
 
       const target = captureDictationTarget();
       // Managed capture sends audio outside the device as soon as it starts.
+      const requiresTarget = selectedSpeechProviderRef.current === "vaak";
       const [fieldResult, recordingResult] = await Promise.allSettled([
         target,
-        selectedSpeechProviderRef.current === "vaak"
+        requiresTarget
           ? target.then(
-              () => enabledRef.current ? start() : undefined,
+              () => (isCurrent() ? start() : undefined),
               () => undefined,
             )
           : start(),
       ]);
 
-      if (!enabledRef.current) {
+      if (!isCurrent()) {
         return;
+      }
+
+      // Manual starts have no key-up event to release the capsule. Other
+      // providers can be recording even when the focus lookup failed.
+      const neverStarted = recordingResult.status === "rejected" ||
+        (requiresTarget && fieldResult.status === "rejected");
+      if (trigger === "manual" && neverStarted) {
+        setActiveMode("idle");
       }
 
       if (fieldResult.status === "fulfilled") {

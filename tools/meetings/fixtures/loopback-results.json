@@ -1,0 +1,214 @@
+{
+  "windows": "10.0.26300",
+  "sample_rate": 48000,
+  "nominal_peak_pcm16": 64,
+  "own_min_peak": 6.4,
+  "foreign_threshold": 0.64,
+  "pairs": [
+    {
+      "start_difference_ms": 0,
+      "streams": [
+        {
+          "render_session_peak": 0.0019531,
+          "final_padding": 0,
+          "category": "other",
+          "hz": 1000,
+          "render_start_ms": 146896296,
+          "rendered_frames": 28800,
+          "captured_frames": 58560,
+          "packets": 122,
+          "silent_flags": 0,
+          "bad_timestamps": 0,
+          "discontinuity_flags": 0,
+          "qpc_span_ms": 1210.0,
+          "own_peak": 63.8865,
+          "sibling_peak": 0.0505,
+          "detected": true,
+          "foreign_detected": false
+        },
+        {
+          "render_session_peak": 0.0019531,
+          "final_padding": 0,
+          "category": "other",
+          "hz": 1740,
+          "render_start_ms": 146896296,
+          "rendered_frames": 28800,
+          "captured_frames": 58560,
+          "packets": 122,
+          "silent_flags": 0,
+          "bad_timestamps": 0,
+          "discontinuity_flags": 0,
+          "qpc_span_ms": 1210.0,
+          "own_peak": 64.0538,
+          "sibling_peak": 0.0517,
+          "detected": true,
+          "foreign_detected": false
+        }
+      ]
+    },
+    {
+      "start_difference_ms": 0,
+      "streams": [
+        {
+          "render_session_peak": 0.0019531,
+          "final_padding": 0,
+          "category": "comm",
+          "hz": 1000,
+          "render_start_ms": 146897593,
+          "rendered_frames": 28800,
+          "captured_frames": 59040,
+          "packets": 123,
+          "silent_flags": 0,
+          "bad_timestamps": 0,
+          "discontinuity_flags": 0,
+          "qpc_span_ms": 1220.0,
+          "own_peak": 0.042,
+          "sibling_peak": 0.0505,
+          "detected": false,
+          "foreign_detected": false
+        },
+        {
+          "render_session_peak": 0.0019531,
+          "final_padding": 0,
+          "category": "other",
+          "hz": 1740,
+          "render_start_ms": 146897593,
+          "rendered_frames": 28800,
+          "captured_frames": 58560,
+          "packets": 122,
+          "silent_flags": 0,
+          "bad_timestamps": 0,
+          "discontinuity_flags": 0,
+          "qpc_span_ms": 1210.0,
+          "own_peak": 8.092,
+          "sibling_peak": 0.0494,
+          "detected": true,
+          "foreign_detected": false
+        }
+      ]
+    },
+    {
+      "start_difference_ms": 0,
+      "streams": [
+        {
+          "render_session_peak": 0.0019531,
+          "final_padding": 0,
+          "category": "other",
+          "hz": 1000,
+          "render_start_ms": 146898875,
+          "rendered_frames": 28800,
+          "captured_frames": 58080,
+          "packets": 121,
+          "silent_flags": 0,
+          "bad_timestamps": 0,
+          "discontinuity_flags": 0,
+          "qpc_span_ms": 1200.0,
+          "own_peak": 8.0738,
+          "sibling_peak": 0.049,
+          "detected": true,
+          "foreign_detected": false
+        },
+        {
+          "render_session_peak": 0.0019531,
+          "final_padding": 0,
+          "category": "comm",
+          "hz": 1740,
+          "render_start_ms": 146898875,
+          "rendered_frames": 28800,
+          "captured_frames": 59040,
+          "packets": 123,
+          "silent_flags": 0,
+          "bad_timestamps": 0,
+          "discontinuity_flags": 0,
+          "qpc_span_ms": 1220.0,
+          "own_peak": 0.0505,
+          "sibling_peak": 0.042,
+          "detected": false,
+          "foreign_detected": false
+        }
+      ]
+    },
+    {
+      "start_difference_ms": 0,
+      "streams": [
+        {
+          "render_session_peak": 0.0019531,
+          "final_padding": 0,
+          "category": "comm",
+          "hz": 1000,
+          "render_start_ms": 146900156,
+          "rendered_frames": 28800,
+          "captured_frames": 58560,
+          "packets": 122,
+          "silent_flags": 0,
+          "bad_timestamps": 0,
+          "discontinuity_flags": 0,
+          "qpc_span_ms": 1210.0,
+          "own_peak": 0.042,
+          "sibling_peak": 0.0505,
+          "detected": false,
+          "foreign_detected": false
+        },
+        {
+          "render_session_peak": 0.0019531,
+          "final_padding": 0,
+          "category": "comm",
+          "hz": 1740,
+          "render_start_ms": 146900156,
+          "rendered_frames": 28800,
+          "captured_frames": 58560,
+          "packets": 122,
+          "silent_flags": 0,
+          "bad_timestamps": 0,
+          "discontinuity_flags": 0,
+          "qpc_span_ms": 1210.0,
+          "own_peak": 0.0505,
+          "sibling_peak": 0.042,
+          "detected": false,
+          "foreign_detected": false
+        }
+      ]
+    },
+    {
+      "start_difference_ms": 0,
+      "streams": [
+        {
+          "render_session_peak": 0.0019531,
+          "final_padding": 0,
+          "category": "other",
+          "hz": 1000,
+          "render_start_ms": 146901437,
+          "rendered_frames": 28800,
+          "captured_frames": 57600,
+          "packets": 120,
+          "silent_flags": 0,
+          "bad_timestamps": 0,
+          "discontinuity_flags": 0,
+          "qpc_span_ms": 1190.0,
+          "own_peak": 63.8865,
+          "sibling_peak": 0.0505,
+          "detected": true,
+          "foreign_detected": false
+        },
+        {
+          "render_session_peak": 0.0019531,
+          "final_padding": 0,
+          "category": "other",
+          "hz": 1740,
+          "render_start_ms": 146901437,
+          "rendered_frames": 28800,
+          "captured_frames": 57600,
+          "packets": 120,
+          "silent_flags": 0,
+          "bad_timestamps": 0,
+          "discontinuity_flags": 0,
+          "qpc_span_ms": 1190.0,
+          "own_peak": 64.056,
+          "sibling_peak": 0.0512,
+          "detected": true,
+          "foreign_detected": false
+        }
+      ]
+    }
+  ]
+}

@@ -33,6 +33,7 @@ import {
 import appIconUrl from "../../src-tauri/icons/32x32.png?url";
 import { AccountProvider, SidebarAccount } from "@/features/account";
 import { OpenAccountContext } from "@/features/account/openAccount";
+import { recorder, validMeetingRequest, type DetectedCall } from "@/features/meetings/recorder";
 import { primarySections, utilitySections, type AppSection } from "./navigation";
 import {
   defaultSettingsSection,
@@ -42,6 +43,8 @@ import {
 import { SettingsNavigationProvider } from "@/features/settings/SettingsNavigationContext";
 
 type AppLayoutProps = {
+  meetingActive?: boolean;
+  onDetectedCall?: (call: DetectedCall | null) => void;
   notice?: ReactNode;
   children: ReactNode;
 };
@@ -52,7 +55,7 @@ const DEFAULT_APP_SHELL_PREFERENCES: AppShellPreferences = {
   voiceCapsuleEnabled: true,
 };
 
-export function AppLayout({ notice, children }: AppLayoutProps) {
+export function AppLayout({ notice, children, meetingActive = false, onDetectedCall }: AppLayoutProps) {
   const [activeSection, setActiveSection] = useState<AppSection>("home");
   const [settingsActiveSection, setSettingsActiveSection] =
     useState<SettingsSectionId>(defaultSettingsSection);
@@ -175,6 +178,29 @@ export function AppLayout({ notice, children }: AppLayoutProps) {
   const openAccount = useCallback(() => setActiveSection("account"), []);
 
   useEffect(() => {
+    if (activeSection !== "meetings") onDetectedCall?.(null);
+  }, [activeSection, onDetectedCall]);
+
+  useEffect(() => {
+    if (!isTauriRuntime() || meetingActive || !onDetectedCall) return;
+    let disposed = false;
+    // A React remount can lose the current section while recording or saving.
+    // Restore the controls without restarting capture. A page reload still requests Stop.
+    void recorder.peekStatus().then(status => {
+      if (!disposed && status.id && status.phase !== "idle") setActiveSection("meetings");
+    }).catch(() => {});
+    const listener = listen<DetectedCall>("vaak://meeting-detected", ({ payload }) => {
+      if (disposed || !validMeetingRequest(payload)) return;
+      onDetectedCall(payload);
+      setActiveSection("meetings");
+    });
+    return () => {
+      disposed = true;
+      void listener.then(stop => stop()).catch(() => {});
+    };
+  }, [meetingActive, onDetectedCall]);
+
+  useEffect(() => {
     if (!isTauriRuntime()) return;
     let disposed = false;
     let navigated = false;
@@ -196,7 +222,7 @@ export function AppLayout({ notice, children }: AppLayoutProps) {
 
   return (
     <Tabs
-      value={activeSection}
+      value={meetingActive ? "meetings" : activeSection}
       onValueChange={handleTabsValueChange}
       className="h-full min-h-full"
     >
@@ -214,6 +240,7 @@ export function AppLayout({ notice, children }: AppLayoutProps) {
           }
         >
           <Sidebar
+            inert={meetingActive}
             data-testid="app-sidebar"
             data-collapsible="icon"
             collapsible="icon"

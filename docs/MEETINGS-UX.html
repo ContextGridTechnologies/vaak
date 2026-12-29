@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Vaak Meetings · Interactive design</title>
+<style>
+:root{--ink:#192634;--sub:#566574;--line:#dae1e7;--paper:#f8fafb;--teal:#116357;--peach:#ff997e;--dark:#131b26;--ring:#1979b4}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.48 "Geist Variable","Segoe UI Variable","Segoe UI",sans-serif;color:var(--ink);background:var(--paper)}
+main,header>div,footer{max-width:1300px;margin:auto;padding-inline:clamp(18px,4vw,60px)}
+header{background:white;border-bottom:1px solid var(--line)}
+header>div,.row,.brand,nav,button,.pill,.tools,.titlebar,.avatar,.rail,.chip{display:flex;align-items:center;gap:9px}
+header>div,.between{justify-content:space-between}
+header>div{min-height:76px;gap:18px}
+.brand{font-size:23px;font-weight:750;letter-spacing:-1.2px;gap:7px}
+.brand svg{width:34px;height:34px}
+.brand span{font-size:17px;font-weight:500;letter-spacing:-.45px;margin-left:8px;padding-left:15px;border-left:1px solid var(--line)}
+button,input,select{font:inherit;color:inherit}
+button,select{cursor:pointer}
+button{justify-content:center;text-align:center;background:transparent;border:1px solid transparent;min-height:36px;line-height:1.25;border-radius:9px;padding:8px 12px;font-size:14px;font-weight:600}
+button:hover{background:#eaf0f3}
+button:disabled{opacity:.46;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+button svg,.chip svg,.row svg,.rail svg{width:18px;height:18px;flex-shrink:0}
+nav{gap:4px}
+nav button{padding:10px 15px;color:var(--sub)}
+nav [aria-current=page]{background:var(--ink);color:white}
+#reset{color:var(--sub);font-size:13px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(25px,2.45vw,34px);font-weight:650;letter-spacing:-1.1px;line-height:1.14}
+h2{font-size:21px;font-weight:650;letter-spacing:-.6px}
+h3{font-size:16px;letter-spacing:-.2px}
+.intro{margin:30px 0 24px;flex-wrap:wrap;gap:12px}
+.intro p,.sub{color:var(--sub)}
+.intro p{margin-top:6px;max-width:70ch}
+.chip{color:#365963;border:1px solid #cfdde2;padding:6px 11px;border-radius:30px;font-size:13px;background:white;font-weight:550}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(298px,30%);gap:clamp(22px,3vw,42px);align-items:start}
+.viewer{min-width:0}
+.scene{background:#182431;color:white;border:1px solid #1f2f40;border-radius:20px;overflow:hidden;box-shadow:0 12px 25px -20px #2a3f58ab;--ring:#8fdcff}
+.titlebar{background:#202f40;padding:14px 20px;font-size:13px;line-height:20px}
+.titlebar b{font-weight:600}
+.titlebar span{color:#c1cfda}
+.titlebar svg{width:18px;height:18px}
+.viewport{position:relative;isolation:isolate;min-height:426px;display:grid;place-items:center;padding:28px 15px 38px}
+.tiles{position:absolute;inset:12px;display:grid;grid-template-columns:1fr 1fr;gap:9px;z-index:-1}
+.tile{position:relative;display:grid;place-items:center;border-radius:12px;background:#29435a;overflow:hidden}
+.tile:nth-child(2){background:#284b4e}
+.tile .initials{display:grid;place-items:center;width:100px;height:100px;border-radius:50%;font-size:31px;font-weight:500;background:#446a87;color:#e0ecf4}
+.tile:nth-child(2) .initials{background:#467771;color:#d9f4e8}
+.tile:first-child .initials{transform:translateX(-30%)}
+.tile:last-child .initials{transform:translateX(30%)}
+.name{display:flex;align-items:center;gap:6px;position:absolute;bottom:14px;left:16px;font-size:13px;color:#f1f6ff}
+.name svg{width:16px;height:16px}
+.tools{justify-content:center;padding:0 12px 15px;gap:10px}
+.tools i{display:grid;place-items:center;width:36px;height:36px;background:#344454;border-radius:50%}
+.tools i:last-child{background:#b64042;width:54px;border-radius:30px}
+.tools svg{width:17px;height:17px}
+.single{grid-template-columns:1fr}
+.single .tile{background:#25384b}
+.empty{display:grid;justify-items:center;gap:8px;margin-bottom:115px;color:#ccdae6;text-align:center}
+.empty svg{height:41px;width:41px}
+.empty strong{font-size:20px;color:white}
+.stack{width:min(100%,342px);display:flex;flex-direction:column;gap:6px;align-items:start;justify-content:center}
+.stack.rest{align-self:end;align-items:center;margin-bottom:16px}
+.pill{border-radius:40px;color:white;background:#111924;box-shadow:0 4px 13px #09111a40;padding:4px;gap:1px}
+.pill>span{display:flex;align-items:center;gap:9px;padding:0 10px 0 6px}
+.pill svg{width:17px;height:17px}
+.pill button{min-height:30px;background:#2a3848;border-radius:24px;padding:5px 10px;color:#fff;font-size:13px;gap:6px}
+.popup{width:100%;background:var(--dark);border:1px solid #364455;border-radius:18px;padding:18px;box-shadow:0 12px 48px #030a1580;color:#fafbff;font-size:14px}
+.popup h2{font-size:18px;letter-spacing:-.45px;line-height:1.25}
+.popup p{color:#c3ced9;font-size:13px;line-height:1.45;margin-top:9px}
+.popup .by{margin-top:3px}
+.popup .icon{display:grid;place-items:center;background:#382d31;color:var(--peach);width:39px;height:39px;border-radius:13px;flex:none}
+.icon svg{width:21px;height:21px}
+.popup button{background:#273340;color:#f6f9fc;min-height:35px;font-size:13px;padding:8px 11px;gap:5px}
+.popup button:hover:not(:disabled),.pill button:hover{background:#394b5d}
+.popup button.primary{background:var(--peach);color:#2b1611;flex:1}
+.popup button.primary:hover:not(:disabled){background:#ffb59f}
+.popup button.link{background:transparent;padding-inline:6px;color:#dee6ee}
+.popup .actions{margin-top:14px;gap:6px;flex-wrap:wrap}
+.popup .actions svg{width:15px;height:15px}
+.popup .prefs{border-top:1px solid #34414f;margin-top:14px;padding-top:11px;font-size:12px;color:#c3ced9}
+.popup .prefs select{font-size:12px;color:#fff;border:0;padding:5px 2px;background:var(--dark);border-radius:5px;max-width:54%;cursor:pointer;color-scheme:dark}
+.popup .block{width:100%;margin-top:9px;justify-content:flex-start;padding:10px}
+.popup .notice{color:#ffca98;background:#3b3025;padding:8px 9px;border-radius:7px}
+.popup .time{font-variant-numeric:tabular-nums;letter-spacing:.2px}
+.dot{height:9px;width:9px;background:#ff8775;display:inline-block;border-radius:50%;margin-right:7px}
+.popup .audio{width:100%;border-top:1px solid #34414f;margin-top:12px;padding-top:11px}
+.popup .meter{display:flex;align-items:center;gap:3px}
+.meter i{width:5px;display:inline-block;background:#9addca;border-radius:4px}
+.meter.off i{background:#526579;height:3px!important}
+.popup label.check{display:flex;gap:8px;align-items:center;margin-top:14px;cursor:pointer}
+.popup input{accent-color:var(--peach);margin:0;width:17px;height:17px}
+.rail{gap:12px;padding:20px 0;flex-wrap:wrap}
+.rail span{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub);font-weight:500}
+.rail b{width:23px;height:23px;display:grid;place-items:center;border:1px solid #c7d3dc;border-radius:50%;font-size:12px}
+.rail .now{font-weight:650;color:var(--ink)}
+.rail .now b{background:var(--ink);border-color:var(--ink);color:#fff}
+.rail .done b{background:#e1f3eb;color:var(--teal);border-color:transparent}
+.rail i{flex:1;border-top:1px solid #c3cfd8}
+.controls{display:grid;gap:15px}
+.controls h2{font-size:19px}
+.controls label,.field{font-size:13px;font-weight:600;display:grid;gap:6px}
+select{min-width:0;max-width:100%;font-weight:500;background:white;border:1px solid #cdd6df;border-radius:9px;padding:9px 12px}
+.controls select{font-size:14px;width:100%;min-height:42px}
+.segment{display:flex;gap:4px;flex-wrap:wrap;background:#e7edf1;padding:4px;border-radius:11px}
+.segment button{min-height:32px;flex:1;font-size:13px;padding:5px 6px;border-radius:8px;color:#435462}
+.segment button[aria-pressed=true]{background:white;color:var(--ink);box-shadow:0 1px 3px #28334326}
+.explanation{padding:16px 0 0;border-top:1px solid var(--line);font-size:14px}
+.explanation p{color:var(--sub);margin:5px 0 10px}
+.explanation .row{flex-wrap:wrap;gap:6px}
+.flat{border-color:#cdd9e1;background:white}
+.action{background:var(--teal);color:white}
+.action:hover{background:#164e47}
+.controls button.flat,.controls button.action{font-size:13px;padding:7px 10px}
+.rules,.cases{background:white;border:1px solid var(--line);border-radius:17px;overflow:hidden}
+.rules>div{padding:19px 24px;display:grid;grid-template-columns:1fr minmax(190px,25%) auto;align-items:center;gap:18px}
+.rules>div+div{border-top:1px solid var(--line)}
+.rules p,.footnote p,.cases p{font-size:14px;color:var(--sub);margin-top:4px;max-width:78ch}
+.rules select{font-size:14px;width:100%}
+.rules .device{background:#edf4f4}
+.section{margin:30px 0 12px}
+.footnote{margin-top:24px;padding:0 0 0 17px;border-left:3px solid #80a8a2}
+details{padding:17px 22px}
+details+details{border-top:1px solid var(--line)}
+summary{cursor:pointer;font-size:16px;font-weight:600}
+summary::marker{color:var(--teal)}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:12px}
+th{font-weight:600;background:#edf3f6}
+td{border-top:1px solid var(--line);color:var(--sub)}
+td:first-child{width:27%;font-weight:600;color:var(--ink)}
+td:last-child{width:25%}
+footer{padding-top:16px;padding-bottom:30px;color:var(--sub);font-size:13px}
+.popup button.block[aria-pressed=true]{box-shadow:0 0 0 2px var(--peach) inset;color:var(--peach)}
+footer>div{padding-top:16px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:center}
+@media(max-width:960px){.layout{grid-template-columns:1fr}.controls{grid-template-columns:1fr 1fr;gap:14px}.controls h2,.explanation{grid-column:1/-1}.viewport{min-height:380px}.tiles{inset:10px}.rail{padding-block:14px}.layout{gap:12px}.intro{margin:24px 0 18px}.brand span{display:none}}
+@media(max-width:650px){header>div{flex-wrap:wrap;padding-block:12px;gap:10px}nav{order:3;width:100%}nav button{flex:1;font-size:13px;padding:9px 4px}.brand span{display:inline}.titlebar{padding:10px 12px}.titlebar span{font-size:12px}.controls{grid-template-columns:1fr}.viewport{min-height:360px;padding:16px 10px 42px}.popup{padding:14px}.rail{gap:6px;justify-content:space-between}.rail b,.rail i{display:none}.rail span{font-size:12px}.rail .now{color:var(--teal);text-decoration:underline;text-underline-offset:4px}.rules>div{grid-template-columns:1fr auto;gap:12px;padding:15px}.rules>div>div{grid-column:1/-1}.rules select{font-size:13px}.ruleactions{flex-wrap:wrap}.name{left:8px;bottom:8px;font-size:12px}.tile .initials{width:66px;height:66px;font-size:20px}.chip{font-size:12px}.intro h1{font-size:24px}details{padding:14px}table,tr,td,th,tbody{display:block}thead{display:none}td,td:first-child,td:last-child{width:100%;padding:3px 0;border:0}tr{border-top:1px solid var(--line);padding:10px 0}td:last-child{color:var(--teal)}.popup h2{font-size:17px}}
+@media(max-width:370px){main,header>div,footer{padding-inline:10px}.popup .actions button{font-size:12px;padding:7px}.popup .prefs{flex-wrap:wrap}.popup .prefs select{max-width:100%}.titlebar{font-size:12px}.chip{display:none}}
+.in-progress{position:sticky;top:6px;z-index:3;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between;padding:10px 14px;margin-top:10px;border-radius:14px;color:white;background:var(--dark);box-shadow:0 4px 15px #14253630}
+.in-progress button{color:white;background:#354556}
+.in-progress [data-action=stop]{background:var(--peach);color:#271c1b}
+.in-progress>span{flex:1;min-width:130px;font-size:14px;font-weight:600}
+.controls select:disabled{opacity:.65;cursor:default}
+</style>
+</head>
+<body>
+<header><div>
+  <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="12" fill="#192634"/><path stroke="#ff997e" stroke-width="3" stroke-linecap="round" d="M8 15v6m5-11v16m5-19v22m5-17v12m5-9v6"/></svg>Vaak <span>Meetings</span></div>
+  <nav aria-label="Design preview"><button data-action="walk">Try the flow</button><button data-action="rules">Meeting rules</button><button data-action="tests">Test plan</button></nav>
+  <button id="reset" data-action="reset">Reset demo</button>
+</div></header>
+<main id="app"></main>
+<footer><div>Interactive proposal only. All calls and accounts are examples. This file cannot join a call, activate your microphone or save audio.</div></footer>
+<script>
+'use strict';
+const paths={
+ mic:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v4m-4 0h8',
+ muted:'M3 3l18 18M9 5a3 3 0 0 1 6 0v5M9 9v3a3 3 0 0 0 4 3M5 11a7 7 0 0 0 12 5M19 11v2M12 18v4',
+ call:'M3 6h12v12H3z M15 10l6-3v10l-6-3',
+ wave:'M3 10v4m4-9v14m5-17v20m5-16v12m4-8v4',
+ more:'M5 12h.1m7 0h.1m7 0h.1',
+ time:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l3 2',
+ end:'M2 14c4-6 16-6 20 0l-3 3-4-3V12H9v2l-4 3z',
+ reset:'M3 5v6h6M3 11a9 9 0 1 1 2 8',
+ check:'M4 12l5 5L20 6',
+ stop:'M5 5h14v14H5z',
+ pause:'M8 5v14M16 5v14',
+ play:'M6 4l13 8-13 8z',
+ screen:'M3 4h18v13H3z M12 17v3m-5 0h10',
+ people:'M11 8a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M2 20v-2a6 5 0 0 1 12 0v2 M16 5a3 3 0 0 1 0 6 M17 14q5 0 5 6',
+ warn:'M12 3L2 21h20z M12 9v5m0 3v.3',
+ gear:'M4 8h8m4 0h4M4 16h4m4 0h8M12 6h4v4h-4zM8 14h4v4H8z'
+};
+function icon(id){
+ return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${id==='more'?4:1.8}" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[id]}"/></svg>`;
+}
+const btn=(a,label,cls='',extra='')=>`<button data-action="${a}" class="${cls}" ${extra}>${label}</button>`;
+const select=(id,items,value,name)=>`<select id="${id}" aria-label="${name}">${Object.entries(items).map(([key,txt])=>`<option value="${key}" ${value===key?'selected':''}>${txt}</option>`).join('')}</select>`;
+const app=document.getElementById('app');
+const providers={meet:'Google Meet',zoom:'Zoom',teams:'Teams',room:'Room'};
+const names={pc:'This PC',work:'Work',personal:'Personal',client:'Client',series:'Work / Private 1-on-1',unknown:'Unidentified account'};
+const scopes={pc:'This PC · current scope',work:'Work · example',personal:'Personal · example',client:'Client · example',series:'Work / Private 1-on-1 · example',unknown:'Unknown · example'};
+const cases={joined:'Joined meeting',login:'Login or mic test',lobby:'Waiting to join',muted:'Joined with mic muted',switching:'Switch work and personal calls',overlap:'Two calls at once',active:'A second call while recording',quiet:'Call audio goes quiet',early:'Recording stops early'};
+const policies={ask:'Ask each time',manual:'Manual only',prepare:'Prepare setup'};
+const defaults={pc:'ask',work:'ask',personal:'manual',client:'prepare',series:'manual'};
+const policyChoices=k=>k==='pc'?{ask:policies.ask,manual:policies.manual}:k==='series'?{inherit:'Use Work rule',ask:policies.ask,manual:policies.manual}:policies;
+const empty=()=>({method:'computer',provider:'meet',scope:'pc',scenario:'joined',stage:'offer',view:'walk',rules:{...defaults},details:false,muted:false,audio:true,source:'correct',seconds:0,failed:false,notice:'',choice:'',first:true,extra:false,quiet:false,busy:false});
+let s=empty(),otherCall=null;
+const rule=()=>s.scope==='unknown'?'manual':s.rules[s.scope]==='inherit'?s.rules.work:s.rules[s.scope];
+const name=()=>providers[s.provider];
+const future=()=>s.scope!=='pc'&&s.provider!=='room';
+const supported=()=>s.provider==='meet'||s.provider==='room';
+const browser=()=>s.choice==='choosePersonal'?'Edge':'Chrome';
+const sourceLabel=()=>s.provider==='room'?'Room microphone':computer()?'Google Meet · Computer audio':name()+(s.provider==='meet'?' · '+browser():'')+(future()?' · '+names[s.scope]:'');
+const prettyTime=()=>[Math.floor(s.seconds/60),s.seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+const isLive=()=>['live','paused'].includes(s.stage);
+const active=()=>isLive()||['tab','picker','check','saving'].includes(s.stage);
+const locked=()=>active()||['interrupted','saved','failed'].includes(s.stage);
+function begin(scenario='joined'){
+ otherCall=null;
+ const {rules,scope,provider,first,method}=s;
+ s={...empty(),rules,scope,provider,first,scenario,method};
+ if(scenario==='switching')s.scope='work';
+ if(provider==='room'){s.scenario='joined';s.stage='room';return}
+ if(['login','lobby'].includes(scenario)){s.stage=scenario;return}
+ if(!supported()){s.stage='unsupported';return}
+ if(scenario==='overlap'){s.stage='choose';return}
+ if(['quiet','active','early'].includes(scenario)){
+    s.stage=scenario==='early'?'interrupted':'live';s.seconds=scenario==='early'?1114:423;
+    s.quiet=scenario==='quiet';s.busy=scenario==='active';return;
+ }
+ s.stage=rule()==='manual'?'silent':rule()==='prepare'?'prepared':'offer';
+}
+function head(title,subtitle,id='call'){
+ return `<div class="row"><div class="icon">${icon(id)}</div><div><h2>${title}</h2><p class="by">${subtitle}</p></div></div>`;
+}
+const actions=content=>`<div class="row actions">${content}</div>`;
+const computer=()=>s.provider==='meet'&&s.method==='computer';
+const direct=()=>s.provider==='meet'&&s.method!=='share';
+const ready=()=>s.stage==='prepared';
+const one=()=>s.provider==='room'?'Record room':direct()?'Record':ready()?'Choose tab…':'Record…';
+const agreement=()=>s.provider==='room'?'By choosing Record room, you confirm you have permission to record.':computer()?'Record your mic and computer audio, including other tabs and apps. Record only with permission.':direct()?'Try the pinned Vaak button. One click confirms permission to record this tab and your mic.':ready()?'The connection page is ready. By choosing a tab, you confirm permission to record.':'By choosing Record, you confirm you have permission. You’ll share the call tab next.';
+function preferences(){
+ if(s.scope==='unknown'||s.provider==='room')return '';
+ return `<div class="prefs row between"><span>Future · ${names[s.scope]}</span>${select('future',policyChoices(s.scope),s.rules[s.scope],'Future meetings')}</div>`;
+}
+function offer(){
+ const room=s.provider==='room';
+ const title=room?'Record the room?':ready()?'Call ready to connect':'Record this meeting?';
+ return head(title,sourceLabel(),room?'mic':'call')+
+  (s.scenario==='muted'?'<p class="notice">Muted in Meet. Your Vaak mic is separate.</p>':'')+
+  `<p>${agreement()}</p>`+actions(btn('record',one(),'primary')+btn('skip',room?'Cancel':'Skip this call')+
+  (room?'':btn('later',icon('time')+'5 min','link','aria-label="Remind in 5 min"')))+
+  (s.first||s.extra?preferences():s.scope==='unknown'||room?'':btn('more','Future meetings','link block'))+
+  (s.notice?`<p role="status">${s.notice}</p>`:'');
+}
+const signal=off=>`<span class="meter ${off?'off':''}" aria-hidden="true">${[4,10,15,9,7,13,17,8,11,5].map(n=>`<i style="height:${n}px"></i>`).join('')}</span>`;
+function recording(){
+ const paused=s.stage==='paused', online=s.provider!=='room';
+ return `<div class="row between"><h2><i class="dot" style="${paused?'background:#aeb9c7':''}"></i>${paused?'Paused':'Recording'}</h2><h2 class="time" id="time">${prettyTime()}</h2></div>
+ <p>${sourceLabel()}${online?' · '+(paused?'Audio paused':s.muted?'Vaak mic muted':'Vaak mic on'):''}</p>`+
+ (s.busy?(computer()?'<p class="notice">One recording is active. Sound from both calls may be included.</p>':'<p class="notice">Another meeting is open. This recording stays with the first call.</p>'):'')+
+ (s.quiet&&!paused?computer()?'<p role="alert" class="notice">No computer sound. Check the Windows default output.</p>':'<p role="alert" class="notice">No call sound for 5 seconds. Check the shared tab.</p>':'')+
+ (s.muted&&!paused?computer()?'<p>Only computer audio is being recorded.</p>':'<p>Only the shared call is being recorded.</p>':'')+
+ actions((online?btn('mute',icon(s.muted?'muted':'mic')+(s.muted?'Unmute my mic':'Mute my mic'),'','aria-label="'+(s.muted?'Unmute':'Mute')+' my mic" '+(paused?'disabled':'')):'')+
+ btn('pause',paused?'Resume':'Pause')+btn('stop','Stop & save','primary'))+
+ btn('details',icon('gear')+'Audio details','block link','aria-expanded="'+s.details+'"')+
+ (s.details?`<div class="audio"><div class="row between">My mic ${signal(s.muted||paused)}</div>${online?`<div class="row between">Call audio ${signal(s.quiet||paused)}</div>`:''}<p>${online?'Both inputs go into one local file. Meet and Vaak have separate mute controls.':'Only the room mic is included.'}</p></div>`:'');
+}
+function panel(){
+ switch(s.stage){
+ case 'offer':case 'prepared':case 'confirm':case 'room':return offer();
+ case 'choose':return head('Which call?','Two windows found. Select one.','people')+
+   btn('chooseWork',icon('call')+'Meet · Chrome · Work','block')+btn('choosePersonal',icon('call')+'Meet · Edge · Personal','block')+
+   actions(btn('close','Cancel','link'));
+ case 'manual':return head('Choose a meeting','No joined call verified yet.')+
+   '<p>Switch to the call and keep its tab visible, then check again.</p>'+
+   actions(btn('recheck','Check again','primary')+btn('cancel','Close'))+
+   (s.notice?`<p role="status">${s.notice}</p>`:'');
+ case 'tab':return head('Choose your call tab',browser()+' · Connection step','screen')+
+   '<p>Turn on Share tab audio. Keep the meeting in its own window.</p><p>Nothing is recording yet.</p>'+
+   actions(btn('picker','Choose tab','primary')+btn('cancel','Cancel'));
+ case 'picker':return head('Share tab audio','Simulated browser picker','screen')+
+   btn('correct',icon('call')+sourceLabel(),'block','aria-pressed="'+(s.source==='correct')+'"')+
+   btn('wrong',icon('screen')+'Unrelated tab','block','aria-pressed="'+(s.source==='wrong')+'"')+
+   `<label class="check"><input type="checkbox" id="audio" ${s.audio?'checked':''}>Share tab audio</label>`+
+   actions(btn('share','Share','primary')+btn('cancel','Cancel'));
+ case 'check':if(computer())return head('Starting recording…','Opening the microphone and computer audio','wave')+actions(btn('cancel','Cancel'));return head('Checking your audio…',sourceLabel(),'wave')+'<p>Checking the call tab and microphone.</p>'+actions(btn('cancel','Cancel'));
+ case 'blocked':return head('Nothing recorded',s.notice,'warn')+'<p>Return to the call and approve a new connection.</p>'+actions(btn('retry','Try again','primary')+btn('skip','Skip this call'));
+ case 'live':case 'paused':return recording();
+ case 'saving':return head('Saving on this device…','Checking the local file.','time');
+ case 'interrupted':return head('Recording stopped early','Audio fell out of sync.','warn')+
+   '<p>The recording ended before the call. Checking what was saved.</p>';
+ case 'failed':return head('Save not confirmed','Check Saved meetings.','warn')+
+   '<p>No duration or playback is shown until a file is verified.</p>'+actions(btn('library','Saved meetings','primary')+btn('done','Close'));
+ case 'library':return head('Saved meetings','On this device','wave')+'<p>No verified file for this call. Check again after recovery.</p>'+actions(btn('done','Done','primary'));
+ case 'saved':return head(s.failed?'Saved part of the meeting':'Saved on this device',(s.seconds?prettyTime():'Under 1 second')+' · WAV',s.failed?'warn':'check')+
+   (s.failed?'<p>Recording stopped early. Check the ending before relying on the file.</p>':'')+
+   actions(btn('play',icon('play')+'Play')+btn('export','Export WAV')+btn('done','Done','primary'))+
+   (s.notice?`<p role="status">${s.notice}</p>`:'');
+ case 'unsupported':return head('Call audio unavailable',name()+' · Preview only','call')+
+   '<p>This app cannot capture the other side yet. Room recording uses only your microphone.</p>'+actions(btn('close','Close'));
+ default:return '';
+ }
+}
+function statusReason(){
+ const real=s.provider==='room'?'Room is always a manual choice. Only the selected mic is used.':'The selected tab and the in-call controls match. Muted calls can qualify without mic activity.';
+ switch(s.stage){
+ case 'login':return ['Why no Record button?','Chrome might be using the microphone for a voice search. A joined call has to be verified before a recording prompt appears. Use Meeting to check manually.'];
+ case 'lobby':return ['Waiting for you to join','The pre-join screen is not a call. A prompt appears only after the call is confirmed.'];
+ case 'manual':return ['Manual check','The user can ask for a recheck. A mic signal alone cannot pick a provider or authorize audio.'];
+ case 'offer':case 'room':case 'confirm':if(computer())return ['One click in Vaak','This preview simulates recording from the desktop. Computer audio includes sound from other apps on the default Windows output.'];if(direct())return ['One click in the browser','This simulates the Vaak toolbar button after setup. No Share picker or extra tab. The desktop prompt can still open manual setup.'];return ['Why this appeared',s.stage==='confirm'?'You chose this call manually. Your future rule stays unchanged.':real];
+ case 'choose':return ['Choose before recording','This example assumes verified identities. With two calls, never guess from a browser or transfer an existing recording.'];
+ case 'silent':return ['Manual only',s.scope==='unknown'?'An account rule exists but the signed-in identity cannot be verified. No rule is borrowed from another account.':'The current rule keeps the prompt hidden. You can still record this one meeting manually.'];
+ case 'prepared':return ['Setup prepared','A trusted client rule opened setup. You still confirm this call and control Share.'];
+ case 'skipped':return ['Skipped this call','Switching windows will not bring this offer back. A different meeting gets a fresh decision.'];
+ case 'later':return ['Reminder scheduled','After five minutes, check the same call again. There is no countdown to recording.'];
+ case 'unsupported':return ['Same interface, different support','The current Windows build supports Google Meet in Chrome and Edge. Zoom and Teams are future sources. No automatic switch to Room.'];
+ case 'tab':case 'picker':case 'check':if(computer())return ['Starting recording','Wait for the timer. Stop and save when you leave.'];if(direct())return ['Verifying your call','Only the selected call can supply audio.'];return ['Not recording yet','The choice applies only to this call. Try sharing the wrong tab or switching off tab audio. Either must block recording.'];
+ case 'blocked':return ['Start blocked','Release the selected tracks and discard the one-time approval. A retry needs fresh confirmation.'];
+ case 'paused':return ['Both sources paused','A paused call contributes no saved time. Resume preserves the previous mic setting.'];
+ case 'live':return ['One active recording',s.busy?'The other meeting cannot take over. Stop and save before choosing a new source.':'One timer for one file. Inspect the mic and call separately in Audio details. The timer here is simulated.'];
+ case 'saving':return ['Waiting for the file','Only a verified file can show a saved duration.'];
+ case 'interrupted':return ['Simulate the file check','In the product the app verifies the file. Here, choose a test result to see either recovery path.'];
+ case 'failed':return ['Recovery needed','Keep unfinished audio available for recovery. Avoid claiming a successful save.'];
+ case 'idle':return ['Ready when you are','Nothing is recording. Start a new example whenever you like.'];
+ case 'cancelled':return ['Setup cancelled','No audio was captured. You can reopen setup for this call.'];
+ case 'library':return ['Check saved meetings','Playback and export are available only after a file is verified.'];
+ case 'ended':return ['Call ended','Discard the reminder and any one-time approval. A new call starts from scratch.'];
+ case 'saved':return [s.failed?'Partial file':'Complete file','Playback and export are illustrated only. No sound or file is produced by this preview.'];
+ default:return ['No active recording','A manual action is always available.'];
+ }
+}
+function intro(title,body){
+ return `<div class="row between intro"><div><h1>${title}</h1><p>${body}</p></div><span class="chip">${icon('screen')} Offline design preview</span></div>`;
+}
+function canvas(){
+ const room=s.provider==='room', idle=['login','lobby','manual','ended','saved','failed','saving','library','idle'].includes(s.stage)||room;
+ const face=(id,label)=>`<div class="tile"><div class="initials">${id}</div><div class="name">${icon(id==='YN'&&s.scenario!=='muted'?'mic':'muted')}${label}</div></div>`;
+ const info=panel(),heading=s.stage==='login'?'Signed in':s.stage==='lobby'?'Ready to join?':room?'Room microphone':'Vaak Meetings';
+ const quiet=['login','lobby','silent','later','skipped','cancelled'].includes(s.stage);
+ const left=s.stage==='idle'?'Ready':s.stage==='library'?'Saved meetings':s.stage==='login'?'Browser mic test':s.stage==='lobby'?'Before the call':room?'In person':s.stage==='ended'?'Meeting ended':s.stage==='choose'?'Choose a call':s.stage==='unsupported'?'Manual setup':s.stage==='saved'?'Saved meetings':s.stage==='interrupted'||s.stage==='failed'?'Stopped early':s.stage==='manual'?'Checking for calls':'In a call';
+ const pill=active()||['interrupted','saved','failed','ended'].includes(s.stage)?'':`<div class="pill"><span aria-hidden="true">${icon('mic')}${icon('wave')}</span>${quiet?btn('manual',icon('call')+'Meeting','','aria-label="Record a meeting manually"'):''}</div>`;
+ return `<section class="scene" aria-label="Simulated meeting">
+   <div class="titlebar row between"><b class="row">${icon(s.stage==='login'?'screen':room?'mic':'call')}${['login','manual'].includes(s.stage)?'Chrome':s.stage==='choose'?'Google Meet':sourceLabel()}</b><span>${left}</span></div>
+   <div class="viewport">
+    <div class="tiles ${idle?'single':''}" aria-hidden="true">${idle?`<div class="tile">${!info?`<div class="empty">${icon(s.stage==='login'?'mic':room?'wave':'people')}<strong>${heading}</strong></div>`:''}</div>`:face('AM','Asha')+face('YN','You')}</div>
+    <div class="stack ${!info?'rest':''}">${pill}${info?`<div class="popup" role="region" aria-label="Vaak floating window">${info}</div>`:''}</div>
+   </div>
+   ${idle?'':`<div class="tools" aria-hidden="true">${[s.scenario==='muted'?'muted':'mic','call','screen','more','end'].map(k=>`<i>${icon(k)}</i>`).join('')}</div>`}
+ </section>`;
+}
+function timeline(){
+ const steps=['Detect','Decide','Connect','Record','Save'];
+ const current=['login','lobby','manual','choose','ended','idle','cancelled'].includes(s.stage)?0:['tab','picker','check','blocked'].includes(s.stage)?2:isLive()?3:['saving','saved','failed','interrupted','library'].includes(s.stage)?4:1;
+ return `<div class="rail" aria-label="Recording steps">${steps.map((txt,n)=>`<span class="${n===current?'now':n<current?'done':''}" ${n===current?'aria-current="step"':''}><b>${n+1}</b>${txt}</span>`).join('<i></i>')}</div>`;
+}
+function walk(){
+ const [why,body]=statusReason();
+ const choices=s.provider==='room'?'':s.provider==='meet'?cases:{joined:'Check support',login:cases.login,lobby:cases.lobby};
+ const links=[];
+ if(['manual','login','lobby'].includes(s.stage))links.push(btn('join','Simulate join','action'));
+ if(s.stage==='later')links.push(btn('advance','Advance 5 min','action'),btn('end','End call','flat'));
+ if(s.scenario==='switching'&&['offer','prepared','silent','skipped','later','confirm','cancelled','ended'].includes(s.stage))links.push(btn('switch','Switch to '+(s.scope==='work'?'Personal':'Work'),'action'));
+ if(['skipped','silent','ended','idle','cancelled'].includes(s.stage))links.push(btn('next',s.provider==='room'?'New room recording':supported()?'Next meeting':'Check support','flat'));
+ if(s.stage==='interrupted')links.push(btn('recovered','File verified','action'),btn('missing','File missing','flat'));
+ if(['tab','picker','check'].includes(s.stage)&&s.provider==='meet')links.push(btn('change','Simulate source change','flat'));
+ if(isLive()&&s.provider==='meet'){
+    links.push(btn('quiet',s.quiet?'Restore sound':'Simulate silence','flat'));
+    links.push(btn('interrupt','Simulate early stop','flat'));
+    if(!s.busy)links.push(btn('second','Add second call','flat'));
+ }
+ const settings=`<div class="field">Meeting source<div class="segment">${Object.entries(providers).map(([p,n])=>btn('src-'+p,p==='meet'?'Meet':n,'','aria-pressed="'+(p===s.provider)+'"')).join('')}</div></div>
+ ${s.provider==='meet'?`<label>Recording method${select('method',{computer:'Computer audio + mic',toolbar:'Vaak toolbar · after setup',share:'Share picker · no extension'},s.method,'Recording method')}</label>`:''}
+ ${choices?`<label>Scenario${select('scenario',choices,s.scenario,'Scenario')}</label>`:''}
+ ${s.provider==='meet'?`<label>Account scope${select('scope',scopes,s.scope,'Account scope')}</label>`:''}`;
+ const level=s.stage==='choose'||s.scenario==='overlap'||future()?'Future account example. Today Vaak only knows the browser and a temporary call ID.':!supported()?'Illustration of manual setup for an unsupported source.':s.provider==='room'?'Room is a manual, mic-only source.':'This PC uses an opt-in prompt. The preview starts with it enabled.';
+ return intro('Meeting recording','Try Record, skip a call or change what happens next time.')+
+ `<div class="layout"><div class="viewer">${canvas()}${timeline()}</div>
+ <aside class="controls"><h2>Try a scenario</h2>${locked()?'<p class="sub">Finish this example before switching sources.</p>':''}${settings}
+ <div class="explanation" aria-live="polite"><h3>${why}</h3><p>${body}</p><div class="row">${links.join('')}</div></div>
+ <div class="explanation"><p>${level}</p>${btn('rules',icon('gear')+'Meeting rules','flat')}</div>
+ </aside></div>`;
+}
+function rules(){
+ const desc={pc:'Supported calls on this PC. New installations start with prompts off.',work:'Default for verified work meetings without a series exception.',personal:'Choose when to show a prompt on your personal account.',client:'Prepare setup opens the connection page. You still approve recording and choose a source.',series:'A recurring series exception can override the Work rule for this series only.'};
+ const entry=k=>`<div class="${k==='pc'?'device':''}"><div><h3>${names[k]}</h3><p>${desc[k]}</p></div>${select('rule-'+k,policyChoices(k),s.rules[k],names[k]+' preference')}${btn('try-'+k,'Try call','flat')}</div>`;
+ return intro('Meeting rules','Choose when Vaak should offer recording. The choice only affects future calls.')+
+ `<h2 class="section">Device preference</h2><section class="rules">${entry('pc')}</section>
+ <h2 class="section">Account examples · future capability</h2>
+ <section class="rules">${['work','personal','client','series'].map(entry).join('')}
+ <div><div><h3>Account uncertain</h3><p>Do not use another account’s rule. Ask the user to select the right call manually.</p></div><strong>Manual only</strong>${btn('try-unknown','Try call','flat')}</div></section>
+ <div class="footnote"><h3>Who decides?</h3><p>Your decision for this call comes first, followed by a verified series, a verified account, then the device preference. Skip lasts through a window switch. Only one recording runs at a time.</p></div>
+ <div class="footnote"><h3>What about automatic recording?</h3><p>Prepare setup saves a step. It never joins a call, confirms permission or approves browser sharing. Automatic joining and unattended recording stay off. All changes in this preview reset when you close it.</p></div>`;
+}
+function tests(){
+ const rows=[
+ ['Login, mic test, voice search, lobby','Stay quiet. A manual check explains what is missing.','Count weak hints separately from recording offers.'],
+ ['Joined while muted','Recognize the selected call from its controls. Show Record once.','Include instant and scheduled joins in Chrome and Edge.'],
+ ['Mic hint → verified call','Upgrade in place. Closing a hint must not dismiss a later verified offer.','One actionable offer. No repeat after skip.'],
+ ['Failed dictation → meeting','Release the idle voice control. Keep actual dictation and unsaved text protected.','Same window, no reload.'],
+ ['Work → Personal → Work','Apply the right rule, preserve Skip on a brief return and ask on a distinct new call.','Never infer an account from Chrome or a URL.'],
+ ['Work series and a guest account','Apply a trusted exclusion. When identity is uncertain require manual selection.','No inherited authorization.'],
+ ['Two calls or active recording','Ask which call before setup. A second call cannot replace an active source.','One file per recording.'],
+ ['Remind and hang up','Recheck after five minutes. A cancelled or ended meeting stays silent.','Zero automatic starts.'],
+ ['Cancel, wrong tab or no audio','Release the source. Invalidate the one-time action. Require a fresh choice.','No file from a rejected source.'],
+ ['Audio scope','Computer audio can include other apps. For tab recording, stop if the selected call changes.','Keep the chosen source.'],
+ ['Mute, pause, resume, silence','Mute only the local mic, pause both inputs and restore the previous setting. Warn on missing sound.','One timer. Both inputs checked independently.'],
+ ['Long recording and interrupted save','Monitor sync. Play and export verified audio only. Mark partial saves clearly.','Both two-hour runs and two-person speech must pass.']
+ ];
+ const table=list=>`<table><thead><tr><th>Situation</th><th>Expected result</th><th>Check</th></tr></thead><tbody>${list.map(row=>`<tr>${row.map(t=>`<td>${t}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+ return intro('How we decide it works','A visible prompt, a verified source and a playable file are separate checks.')+
+ `<div class="cases">
+ <details open><summary>What we know from the Windows tests</summary>
+ <p>The current “In a Google Meet?” question can appear after about six seconds of browser mic activity without a verified call. A recognized call needs at least five seconds of stable evidence. Only the verified offer has Record.</p>
+ <p>With simulated events, the desktop control upgraded a mic hint correctly. It forgot Skip and the reminder deadline when switching from call A to B and back. Try “Switch work and personal calls” in this preview to see the intended behavior.</p>
+ <p>Four controlled muted joins showed the correct offer by 8.7 seconds. The real Chrome call missed the first prompt and recovered after reload. No fresh post-fix live joins were scored.</p>
+ <p>The two-hour runs stopped after about 19 minutes in Chrome and Edge. The microphone queue reached one second. Long-call capture is blocked. No two-person speech result is available.</p></details>
+ <details open><summary>Recognition and false prompts</summary>${table(rows.slice(0,4))}</details>
+ <details open><summary>Accounts, reminders and overlap</summary>${table(rows.slice(4,8))}</details>
+ <details open><summary>Permission, audio and recovery</summary>${table(rows.slice(8))}</details></div>
+ <div class="footnote"><h3>Windows release criteria</h3><p>Offer within 10 seconds on at least 9 of 10 instant and 9 of 10 scheduled Meet joins. At most 1 false call offer in 30 non-calls. Test 10 other app calls for discovery separately. Zero duplicates, unintended recordings, account mix-ups or unrelated audio.</p></div>
+ <div class="footnote"><h3>Explain a missed prompt</h3><p>A local “Why?” view should show the last decision, elapsed time and next action. Examples include “Waiting for a joined call”, “Voice is busy” and “Tab changed”. No account names, meeting links, titles or audio belong in the test log.</p></div>`;
+}
+let timer,sequence=0;
+function progress(){
+ if(!locked()||s.view==='walk')return '';
+ const label=isLive()?(s.stage==='paused'?'Paused':'Recording')+' · <span id="time">'+prettyTime()+'</span>':s.stage==='saving'?'Saving…':active()?'Connecting…':'Recording ended';
+ return '<div class="in-progress" role="region" aria-label="Current meeting"><span>'+label+'</span>'+btn('walk',isLive()?'Controls':'Return to meeting')+(isLive()?btn('stop','Stop & save'):'')+'</div>';
+}
+function render(focus=''){
+ clearTimeout(timer);
+ const guard=++sequence;
+ for(const el of document.querySelectorAll('nav button')){
+    if(el.dataset.action===s.view)el.setAttribute('aria-current','page');
+    else el.removeAttribute('aria-current');
+ }
+ app.innerHTML=progress()+(s.view==='walk'?walk():s.view==='rules'?rules():tests());
+ if(locked())for(const item of app.querySelectorAll('[data-action^="src-"],[data-action^="try-"],#scenario,#scope,#method'))item.disabled=true;
+ const el=focus&&(document.getElementById(focus)||document.querySelector('[data-action="'+focus+'"]'));
+ const narrow=s.view==='walk'&&matchMedia('(max-width:960px)').matches;
+ const target=s.stage==='interrupted'?app.querySelector('.explanation'):app.querySelector('.popup')||app.querySelector('.stack');
+ const title=app.querySelector('.popup h2')||app.querySelector('.explanation h3')||app.querySelector('h1');
+ if(el&&!el.disabled&&(!narrow||target.contains(el)||el.closest('nav')))el.focus({preventScroll:true});
+ else if(focus){title.tabIndex=-1;title.focus({preventScroll:true})}
+ if(narrow&&focus)requestAnimationFrame(()=>{if(sequence===guard)target.scrollIntoView({block:'center',behavior:'instant'})});
+ if(['check','saving'].includes(s.stage)){
+   timer=setTimeout(()=>{
+     if(guard!==sequence)return;
+     if(s.stage==='saving'){s.stage='saved';s.notice=''}
+     else{s.stage='live';s.seconds=0;s.notice=''}
+     render('stop');
+   },900);
+ }
+}
+function openView(page){
+ s.view=page;render(page);window.scrollTo(0,0);
+}
+document.addEventListener('change',e=>{
+ const el=e.target, id=el.id;
+ if(locked()&&['scenario','scope','method'].includes(id))return;
+ if(id==='method')s.method=el.value;
+ else if(id==='scenario')begin(el.value);
+ else if(id==='scope'){s.scope=el.value;begin()}
+ else if(id==='audio')s.audio=el.checked;
+ else if(id==='future'){s.rules[s.scope]=el.value;s.notice='Saved for future calls only.'}
+ else if(id.startsWith('rule-'))s.rules[id.slice(5)]=el.value;
+ render(id);
+});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-action]');
+ if(!b||b.disabled)return;
+ const a=b.dataset.action;
+ if(['walk','rules','tests'].includes(a))return openView(a);
+ if(a==='reset'){s=empty();otherCall=null;return openView('walk')}
+ if(locked()&&(a.startsWith('src-')||a.startsWith('try-')))return;
+ if(a.startsWith('src-')){if(s.provider===a.slice(4))return;s.provider=a.slice(4);s.scope='pc';begin();return render(a)}
+ if(a.startsWith('try-')){s.provider='meet';s.scope=a.slice(4);begin();return openView('walk')}
+ s.notice='';
+ switch(a){
+ case 'switch':{
+   const from={scope:s.scope,stage:s.stage};
+   if(otherCall)Object.assign(s,otherCall);
+   else {s.scope='personal';s.stage=rule()==='manual'?'silent':rule()==='prepare'?'prepared':'offer'}
+   otherCall=from;s.extra=false;break;
+ }
+ case 'join':case 'next':begin();break;
+ case 'manual':
+   if(!supported())s.stage='unsupported';
+   else if(s.provider==='room')s.stage='room';
+   else s.stage=['login','lobby'].includes(s.scenario)?'manual':'confirm';
+   break;
+ case 'recheck':s.notice='No active call found. Join the meeting, then try again.';break;
+ case 'chooseWork':case 'choosePersonal':s.scope=a==='chooseWork'?'work':'personal';s.choice=a;s.stage='confirm';break;
+ case 'record':s.first=false;s.stage=(s.provider==='room'||direct())?'check':ready()?'picker':'tab';s.audio=true;s.source='correct';break;
+ case 'more':s.extra=true;break;
+ case 'done':case 'close':s.stage='idle';break;
+ case 'library':s.stage='library';break;
+ case 'skip':s.first=false;s.stage=s.provider==='room'?'idle':'skipped';break;
+ case 'later':s.stage='later';break;
+ case 'advance':s.stage='offer';break;
+ case 'end':s.stage='ended';break;
+ case 'picker':s.stage='picker';break;
+ case 'correct':case 'wrong':s.source=a;break;
+ case 'share':
+   if(s.source==='correct'&&s.audio){s.stage='check';break}
+   s.stage='blocked';s.notice=s.source==='wrong'?'That tab doesn’t match your call.':'Tab audio was off.';break;
+ case 'change':s.stage='blocked';s.notice='The call changed during setup.';break;
+ case 'cancel':s.stage=s.stage==='manual'?s.scenario:s.provider==='room'?'idle':'cancelled';break;
+ case 'retry':s.stage='confirm';break;
+ case 'details':s.details=!s.details;break;
+ case 'mute':s.muted=!s.muted;break;
+ case 'pause':s.stage=s.stage==='live'?'paused':'live';break;
+ case 'quiet':s.quiet=!s.quiet;break;
+ case 'second':s.busy=true;break;
+ case 'stop':s.view='walk';s.stage='saving';window.scrollTo(0,0);break;
+ case 'interrupt':s.stage='interrupted';break;
+ case 'recovered':s.failed=true;s.stage='saved';break;
+ case 'missing':s.stage='failed';break;
+ case 'play':s.notice='Preview only. Playback opens the verified file.';break;
+ case 'export':s.notice='Preview only. No WAV file was created.';break;
+ }
+ render(a);
+});
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Escape'||s.view!=='walk'||e.target.tagName==='SELECT')return;
+ const close=app.querySelector('[data-action="cancel"],[data-action="skip"],[data-action="close"],[data-action="done"]');
+ if(close)close.click();
+});
+setInterval(()=>{
+ if(s.stage!=='live')return;
+ s.seconds++;
+ const t=document.getElementById('time');
+ if(t)t.textContent=prettyTime();
+},1000);
+document.getElementById('reset').insertAdjacentHTML('afterbegin',icon('reset'));
+render();
+</script>
+</body>
+</html>

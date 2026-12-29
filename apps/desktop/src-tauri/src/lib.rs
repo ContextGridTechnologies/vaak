@@ -2,6 +2,7 @@ mod agent;
 mod commands;
 mod config;
 mod mcp;
+mod meetings;
 mod platform;
 mod providers;
 mod session;
@@ -71,6 +72,7 @@ pub fn run() {
     let mut builder = tauri::Builder::default()
         .manage(commands::StartupReady(startup))
         .manage(session::SessionStore::default())
+        .manage(meetings::Recorder::default())
         .manage(agent::AgentToolBroker::default())
         .manage(Arc::new(
             providers::speech::assemblyai_streaming::ManagedAssemblyAiStreamingState::default(),
@@ -116,8 +118,19 @@ pub fn run() {
         .plugin(build_log_plugin(runtime_config))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
+        .on_page_load(|view, page| {
+            // Reloading the main view removes the recorder controls before the next heartbeat.
+            if view.label() == "main"
+                && matches!(page.event(), tauri::webview::PageLoadEvent::Started)
+            {
+                view.state::<meetings::Recorder>().shutdown(false);
+            }
+        })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" {
+                    window.state::<meetings::Recorder>().shutdown(false);
+                }
                 let startup_diagnostics =
                     window.app_handle().state::<stability::StartupDiagnostics>();
                 hide_main_window_instead_of_closing(
@@ -136,6 +149,8 @@ pub fn run() {
             }
         })
         .setup(move |app| {
+            #[cfg(windows)]
+            meetings::restore_extension(app.handle());
             let startup_diagnostics = app.state::<stability::StartupDiagnostics>().inner().clone();
             startup_diagnostics.record_backend_checkpoint("setup_started", None);
             log_startup_app_paths(app.handle(), &startup_diagnostics);
@@ -303,6 +318,26 @@ pub fn run() {
             commands::persist_dictation_audio,
             commands::load_saved_dictation_audio,
             commands::export_saved_dictation_audio,
+            meetings::meeting_extension,
+            meetings::meeting_devices,
+            meetings::meeting_start,
+            meetings::meeting_control,
+            meetings::meeting_status,
+            meetings::meeting_busy,
+            meetings::meeting_prompts,
+            meetings::meeting_set_prompts,
+            meetings::meeting_dismiss_offer,
+            meetings::meeting_open_detected,
+            meetings::meeting_capsule_status,
+            meetings::meeting_capsule_control,
+            meetings::meeting_acknowledge,
+            meetings::meeting_list,
+            meetings::meeting_waveform,
+            meetings::meeting_rename,
+            meetings::meeting_delete,
+            meetings::meeting_export,
+            meetings::meeting_play,
+            meetings::meeting_stop_playback,
             commands::save_provider_key,
             commands::save_provider_config,
             commands::save_speech_provider_setup,
@@ -372,8 +407,16 @@ pub fn run() {
             commands::stop_smallest_streaming_session,
             commands::cleanup_smallest_streaming_sessions
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            if matches!(
+                event,
+                tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
+            ) {
+                app.state::<meetings::Recorder>().shutdown(true);
+            }
+        });
 }
 
 trait ReopenWindow {

@@ -1,3 +1,4 @@
+import { openVoiceMicrophone } from "@/hooks/voiceMicrophone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { AudioInputDevice } from "@/hooks/useAudioDevices";
@@ -51,17 +52,15 @@ const baselineAudioConstraints: MediaTrackConstraints = {
 
 export function microphoneConstraints(
   selection: MicrophoneSelection,
+  sampleRate?: number,
 ): MediaStreamConstraints {
-  if (selection.mode === "manual") {
-    return {
-      audio: {
-        ...baselineAudioConstraints,
-        deviceId: { exact: selection.deviceId },
-      },
-    };
-  }
-
-  return { audio: baselineAudioConstraints };
+  return {
+    audio: {
+      ...baselineAudioConstraints,
+      ...(selection.mode === "manual" ? { deviceId: { exact: selection.deviceId } } : {}),
+      ...(sampleRate ? { sampleRate } : {}),
+    },
+  };
 }
 
 export function activeMicrophoneFromStream(
@@ -85,7 +84,7 @@ export async function resolveActiveMicrophone(
     throw new Error("Microphone access is not available in this environment.");
   }
 
-  const stream = await navigator.mediaDevices.getUserMedia(
+  const stream = await openVoiceMicrophone(
     microphoneConstraints(selection),
   );
 

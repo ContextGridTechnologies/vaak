@@ -17,6 +17,48 @@ function renderLayout(children: ReactElement) {
 }
 
 describe("AppLayout", () => {
+  it.each(["starting", "recording", "paused", "muted", "stopping"])("restores controls on shell remount while %s without another start", async phase => {
+    const tauri = createTauriCommandHarness();
+    tauri.resolveCommand("meeting_status", { phase, id: "current" });
+    renderLayout(
+      <AppLayout onDetectedCall={() => {}}>
+        <TabsContent value="home">Home content</TabsContent>
+        <TabsContent value="meetings">Active recorder</TabsContent>
+      </AppLayout>,
+    );
+    expect(await screen.findByText("Active recorder")).toBeVisible();
+    expectTauriCommand(tauri, "meeting_status", { peek: true });
+    expect(tauri.calls.some(call => call.command === "meeting_start")).toBe(false);
+  });
+
+  it("opens only the detected browser's meeting setup without starting capture", async () => {
+    const tauri = createTauriCommandHarness();
+    const calls: unknown[] = [];
+    renderLayout(
+      <AppLayout onDetectedCall={call => calls.push(call)}>
+        <TabsContent value="home">Home content</TabsContent>
+        <TabsContent value="meetings">Meeting setup</TabsContent>
+      </AppLayout>,
+    );
+    const event = "vaak://meeting-detected";
+    await waitFor(() => expect(tauri.listenerCount(event)).toBe(1));
+    await act(() => tauri.emitEvent(event, { browser: "other", id: "foo" }));
+    await act(() => tauri.emitEvent(event, { browser: null, provider: "teams", id: "no-request" }));
+    await act(() => tauri.emitEvent(event, { browser: "chrome", provider: "zoom", id: "no-tab", fromExtension: true }));
+    expect(screen.getByText("Home content")).toBeVisible();
+    const call = { browser: "edge", id: "opaque" };
+    await act(() => tauri.emitEvent(event, call));
+    expect(await screen.findByText("Meeting setup")).toBeVisible();
+    expect(calls[calls.length - 1]).toEqual(call);
+    fireEvent.click(screen.getByRole("button", { name: "Voice" }));
+    expect(calls[calls.length - 1]).toBeNull();
+    const teams = { id: "teams", provider: "teams", browser: null, computerRequest: "ticket" };
+    await act(() => tauri.emitEvent(event, teams));
+    expect(await screen.findByText("Meeting setup")).toBeVisible();
+    expect(calls[calls.length - 1]).toEqual(teams);
+    expect(tauri.calls.some(call => call.command === "meeting_start")).toBe(false);
+  });
+
   it("routes only the exact website credit link and never starts a purchase", async () => {
     const tauri = createTauriCommandHarness();
     tauri.resolveCommand("plugin:deep-link|get_current", null);

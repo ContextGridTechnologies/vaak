@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 
 import { PermissionCallout } from "@/components/app";
 import { TabsContent } from "@/components/ui/tabs";
@@ -11,12 +11,16 @@ import { CommandModePanel } from "../features/command-mode";
 import { HomePanel } from "../features/home";
 import { InfoPanel } from "../features/info";
 import { McpPanel } from "../features/mcp";
+import { MeetingRecorder } from "../features/meetings/MeetingRecorder";
+import type { DetectedCall } from "../features/meetings/recorder";
 import { OnboardingGate } from "../features/onboarding";
 import { SettingsPanel } from "../features/settings";
 import "../styles/globals.css";
 
 function App() {
   const tauriAvailable = isTauriRuntime();
+  const [meetingActive, setMeetingActive] = useState(false);
+  const [detectedCall, setDetectedCall] = useState<DetectedCall | null>(null);
 
   return (
     <div
@@ -31,6 +35,8 @@ function App() {
         <AppProviders>
           <OnboardingGate>
             <AppLayout
+              meetingActive={meetingActive}
+              onDetectedCall={setDetectedCall}
               notice={
                 !tauriAvailable ? (
                   <PermissionCallout>
@@ -42,6 +48,10 @@ function App() {
             >
               <TabsContent value="home" className="flex flex-col">
                 <HomePanel />
+              </TabsContent>
+
+              <TabsContent value="meetings" className="flex flex-col">
+                <MeetingRecorder onActiveChange={setMeetingActive} detectedCall={detectedCall} />
               </TabsContent>
 
               <TabsContent value="voiceAgent" className="flex flex-col">

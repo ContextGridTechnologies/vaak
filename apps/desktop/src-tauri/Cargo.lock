@@ -5312,6 +5312,7 @@ dependencies = [
  "log",
  "objc2-app-kit",
  "reqwest",
+ "ring",
  "rmcp",
  "rusqlite",
  "serde",

@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connect Google Meet · Vaak</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root { font: 16px/1.55 "Segoe UI", sans-serif; color: #20201e; background: #faf9f6; }
+    * { box-sizing: border-box; }
+    body { margin: 0; display: grid; min-height: 100vh; place-items: center; }
+    main { width: min(92vw, 540px); padding: clamp(22px,6vw,42px); border: 1px solid #e6e3dc; border-radius: 20px; background: white; }
+    header { display: flex; align-items: center; gap: 10px; font-weight: 650; }
+    svg { color: #cf3f17; }
+    h1 { margin: 24px 0 8px; font-size: 29px; line-height: 1.2; letter-spacing: -.03em; }
+    p { margin: 0 0 20px; color: #50504f; }
+    footer { border-top: 1px solid #ebe9e5; padding-top: 16px; color: #686762; font-size: 14px; }
+    button { font: inherit; font-weight: 600; padding: 10px 18px; border-radius: 10px; border: 1px solid #d9d8d6; background: white; color: inherit; cursor: pointer; margin: 0 6px 20px 0; }
+    button:hover { background: #f0f0ee; }
+    button:focus-visible { outline: 3px solid #efac92; outline-offset: 3px; }
+    #choose { background: #bb3712; color: white; border-color: transparent; }
+    #choose:hover { background: #9d2d0e; }
+    button:disabled { cursor: wait; opacity: .55; }
+    [role="alert"] { color: #ac3210; font-size: 14px; }
+    [role="alert"]:empty { display: none; }
+    #live { color: #a72f12; font-weight: 600; }
+    #signal { color: #146443; font-weight: 600; }
+    #signal.quiet { color: #905016; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3" aria-hidden="true">
+        <path d="M3 13v4m6-10v16m6-20v24m6-18v12m6-9v6"/>
+      </svg>
+      Vaak Meetings
+    </header>
+    <div role="status">
+      <h1>Connect your meeting audio</h1>
+      <p id="instructions">Choose your Meet tab, turn on <strong>Share tab audio</strong> and click <strong>Share</strong>. This connects audio to Vaak on this PC. It does not present your screen to the meeting.</p>
+      <p id="live" hidden></p>
+      <p id="signal" hidden></p>
+    </div>
+    <p role="alert" id="error"></p>
+    <button id="choose" disabled>Choose Meet tab</button>
+    <button id="stop">Cancel</button>
+    <footer>Vaak saves tab audio and your mic in one recording on this PC. Muting in Meet does not mute Vaak. The browser requests video to select a tab. Vaak disables video immediately and saves no video.</footer>
+  </main>
+  <script nonce="__NONCE__">
+  (() => {
+    const el = id => document.getElementById(id);
+    const button = el("choose"), stop = el("stop");
+    const heading = document.querySelector("h1");
+    const key = location.hash.slice(1);
+    history.replaceState(null, "", "/");
+    const signal = el("signal");
+    const review = "Recording was interrupted. Check the saved duration in Vaak → Meetings before relying on it.";
+    const retry = "No recording was made. Start again from Meetings in Vaak.";
+    let stream, context, processor, socket;
+    let done = false, started = false, saving = false, epoch = 0;
+    let heard = false, quietBlocks = 0;
+    const closeTracks = () => {
+      stream?.getTracks().forEach(track => track.stop());
+      processor?.disconnect();
+      context?.close().catch(() => {});
+      stream = context = processor = undefined;
+    };
+    function finish(title, detail) {
+      if (done) return;
+      done = true;
+      closeTracks();
+      if (!saving && socket?.readyState === WebSocket.OPEN) socket.send("stop");
+      socket?.close();
+      button.hidden = stop.hidden = el("live").hidden = signal.hidden = true;
+      document.querySelector("footer").hidden = true;
+      heading.textContent = title;
+      el("instructions").textContent = detail;
+      el("error").textContent = "";
+    }
+    function stopSharing() {
+      if (done || saving) return;
+      if (!started) return finish("Connection cancelled", "No recording was made. Return to Vaak to try again.");
+      saving = true;
+      epoch = 0;
+      closeTracks();
+      signal.hidden = stop.hidden = el("live").hidden = true;
+      heading.textContent = "Saving recording…";
+      el("instructions").textContent = "Waiting for Vaak to finish the local file.";
+      if (socket.readyState === WebSocket.OPEN) socket.send("stop");
+      setTimeout(() => finish("Save not confirmed", review), 8000);
+    }
+    // Match the native signal threshold. Count captured audio, even when background timers are throttled.
+    function monitorTab(block) {
+      if (new Int16Array(block, 4).some(sample => Math.abs(sample) >= 10)) {
+        if (!heard || quietBlocks >= 125) {
+          signal.textContent = "Sound detected in the shared tab";
+          signal.classList.remove("quiet");
+        }
+        heard = true;
+        quietBlocks = 0;
+      } else if (++quietBlocks === 125) { // Five seconds of 40 ms blocks.
+        signal.classList.add("quiet");
+        signal.textContent = (heard ? "The shared tab is quiet." : "No sound from the shared tab yet.") +
+          " If someone is speaking, check the tab and its audio settings.";
+      }
+    }
+    if (!/^[a-f0-9]{32}$/.test(key)) return finish("Connection expired", "Start a new connection from Meetings in Vaak.");
+    socket = new WebSocket("ws://" + location.host + "/audio/" + key);
+    socket.onopen = () => { button.disabled = false; };
+    socket.onclose = () => started ? finish(saving ? "Save not confirmed" : "Connection interrupted", review) : finish("Connection closed", retry);
+    socket.onmessage = ({ data }) => {
+      if (done) return;
+      if (data === "saved") return finish("Recording saved", "Open Saved meetings in Vaak to play, rename or export your recording.");
+      if (data === "gaps") return finish("Recording saved", "Some tab audio is missing. Check both voices in Meetings before relying on this recording.");
+      if (data === "quiet") return finish("Check the recording", "Saved on this PC, but Vaak could not detect sound from the Meet tab. Check playback in Meetings.");
+      if (data === "timeout") return finish("Connection timed out", retry);
+      if (data === "rejected") return finish("Could not confirm a Google Meet call",
+        "No recording was made. Join the call in its own browser window and try again from Vaak.");
+      if (data === "ended") return finish("Call no longer detected", started ? review : retry);
+      if (saving || !processor || !/^[1-9]\d* (recording|muted|paused)$/.test(data)) return;
+      const [next, phase] = data.split(" ");
+      const paused = phase === "paused";
+      if (!paused && !epoch) {
+        heard = false;
+        quietBlocks = 0;
+        signal.classList.add("quiet");
+        signal.textContent = "Waiting for sound from the shared tab…";
+      }
+      started = true;
+      epoch = paused ? 0 : Number(next);
+      stream.getAudioTracks()[0].enabled = !paused;
+      processor.port.postMessage(epoch);
+      heading.textContent = paused ? "Recording paused" : "Recording shared tab";
+      el("instructions").textContent = "Keep this page open in the background. For presentations, use another window. Switching tabs in the Meet window can stop recording.";
+      signal.hidden = paused;
+      el("live").hidden = false;
+      el("live").textContent = paused ? "No audio is being saved." : phase === "muted"
+        ? "Vaak mic muted. Tab audio is still being recorded."
+        : "Vaak records your mic separately. Muting in Meet does not mute Vaak.";
+      document.querySelector("footer").hidden = true;
+      stop.textContent = "Stop and save";
+    };
+    stop.onclick = stopSharing;
+    window.addEventListener("pagehide", stopSharing);
+
+    // One 40 ms block of mono PCM16. A new epoch drops any half-filled block on pause or mute.
+    function installProcessor() {
+      class TabAudio extends AudioWorkletProcessor {
+        constructor() {
+          super();
+          this.port.onmessage = ({ data }) => { this.epoch = data; this.offset = 0; };
+        }
+        process(inputs) {
+          const samples = inputs[0][0];
+          if (!samples) return true;
+          if (!this.ready) { this.ready = true; this.port.postMessage("ready"); }
+          if (!this.epoch) return true;
+          for (const sample of samples) {
+            if (!this.offset) {
+              this.block = new ArrayBuffer(1284);
+              new DataView(this.block).setUint32(0, this.epoch, true);
+              this.pcm = new Int16Array(this.block, 4);
+            }
+            this.pcm[this.offset++] = Math.max(-32768, Math.min(32767, Math.round(sample * 32768)));
+            if (this.offset === 640) {
+              this.port.postMessage(this.block, [this.block]);
+              this.offset = 0;
+            }
+          }
+          return true;
+        }
+      }
+      registerProcessor("tab-audio", TabAudio);
+    }
+
+    button.onclick = async () => {
+      button.disabled = true;
+      el("error").textContent = "";
+      try {
+        context = new AudioContext({ sampleRate: 16000 });
+        // Controllers are single-use. The desktop checks the focused call before opening the mic.
+        if (typeof CaptureController !== "function" || !CaptureController.prototype.setFocusBehavior) {
+          closeTracks();
+          el("error").textContent = "This browser cannot focus the shared tab for verification. Update Chrome or Edge and try again.";
+          button.disabled = false;
+          return;
+        }
+        const controller = new CaptureController();
+        controller.setFocusBehavior("focus-captured-surface");
+        const selected = await navigator.mediaDevices.getDisplayMedia({
+          controller,
+          video: { displaySurface: "browser" },
+          audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: false, suppressLocalAudioPlayback: false },
+          selfBrowserSurface: "exclude", surfaceSwitching: "exclude",
+          systemAudio: "exclude", monitorTypeSurfaces: "exclude",
+        });
+        if (done) { selected.getTracks().forEach(track => track.stop()); return; }
+        stream = selected;
+        const video = stream.getVideoTracks()[0];
+        stream.getVideoTracks().forEach(track => { track.enabled = false; });
+        const surface = video?.getSettings().displaySurface;
+        const origin = video?.getCaptureHandle?.()?.origin;
+        const [audio] = stream.getAudioTracks();
+        if (origin && origin !== "https://meet.google.com") {
+          closeTracks();
+          el("error").textContent = "That tab is outside Google Meet. Choose the tab with your call.";
+          button.disabled = false;
+          return;
+        }
+        if (surface !== "browser" || stream.getAudioTracks().length !== 1 || audio.readyState !== "live") {
+          closeTracks();
+          el("error").textContent = "Choose a browser tab with Share tab audio turned on. Windows and screens cannot be used.";
+          button.disabled = false;
+          return;
+        }
+        audio.onended = stopSharing;
+        // Stopping the track in the picker's resolution microtask cancels Chromium's
+        // requested focus change. It stays disabled and is never connected or read.
+        await new Promise(resolve => setTimeout(resolve, 250));
+        if (done) return;
+        stream.getVideoTracks().forEach(track => track.stop());
+        await context.resume();
+        if (done) return;
+        const url = URL.createObjectURL(new Blob(["(" + installProcessor.toString() + ")()"], { type: "application/javascript" }));
+        try { await context.audioWorklet.addModule(url); }
+        finally { URL.revokeObjectURL(url); }
+        if (done) return;
+        if (context.sampleRate !== 16000 || audio.readyState !== "live") throw new Error();
+        processor = new AudioWorkletNode(context, "tab-audio", { channelCount: 1, channelCountMode: "explicit" });
+        processor.onprocessorerror = () => finish("Audio processing stopped", started ? review : retry);
+        processor.port.onmessage = ({ data }) => {
+          if (done || saving) return;
+          if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > 32000) {
+            finish("Connection to Vaak interrupted", started ? review : retry);
+            return;
+          }
+          if (data !== "ready") {
+            if (!epoch || new DataView(data).getUint32(0, true) !== epoch) return;
+            monitorTab(data);
+          }
+          socket.send(data);
+        };
+        context.createMediaStreamSource(new MediaStream([audio])).connect(processor);
+        // The worklet leaves the output silent. The shared tab keeps its own playback.
+        processor.connect(context.destination);
+        button.hidden = true;
+        heading.textContent = "Checking your call…";
+        el("instructions").textContent = "Keep this page open and stay on the Meet tab in its own window.";
+      } catch (error) {
+        if (done) return;
+        closeTracks();
+        button.disabled = false;
+        el("error").textContent = error.name === "NotAllowedError"
+          ? "Sharing was cancelled or blocked. Choose a tab again or cancel."
+          : "Could not connect tab audio. Use Chrome or Edge on this PC and try again.";
+      }
+    };
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Vaak Meetings · Design preview</title>
+<style>
+:root {
+  font: 15px/1.45 "Geist Variable", "Segoe UI", sans-serif;
+  color: #1c2129; background: white;
+  --accent: #b94328; --hover: #a1351d; --line: #e4e6eb; --soft: #f6f7f9;
+  --muted: #606977; --green: #147654; --ink: #1c2129; --peach: #faeae5;
+}
+* { box-sizing: border-box }
+body, h1, h2, p { margin: 0 }
+body { min-height: 100dvh; display: flex; flex-direction: column }
+button, input, select { font: inherit; color: inherit; accent-color: var(--accent) }
+button, select, input[type=range], input[type=checkbox] { cursor: pointer }
+button, .btn, footer a {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 8px 12px; min-height: 38px; font-weight: 500; border-radius: 9px;
+  border: 1px solid transparent; background: none; white-space: nowrap; font-size: 14px;
+}
+button:hover { background: #eef0f3 }
+button:disabled { cursor: default; opacity: .48 }
+:focus-visible { outline: 3px solid #3275c3; outline-offset: 3px }
+button:active:not(:disabled) { transform: translateY(1px) }
+.primary, .primary:hover:disabled { color: white; background: var(--accent); font-weight: 600; box-shadow: inset 0 1px #ffffff24, 0 2px 3px #741b1115 }
+.primary:hover { background: var(--hover) }
+.big { min-height: 50px; padding-inline: 22px; font-size: 16px; gap: 11px; border-radius: 11px }
+.outline { border-color: #dce0e5; background: white; box-shadow: 0 1px 2px #292e3606 }
+.icon { flex-shrink: 0; width: 18px; height: 18px; display: block }
+.iconBtn { padding: 7px; width: 38px; color: var(--muted) }
+.text { color: var(--accent) }
+.between, .flex, .railItem { display: flex; align-items: center; gap: 10px }
+.between { justify-content: space-between; gap: 15px }
+.wrap { flex-wrap: wrap }
+.grow { flex: 1; min-width: 0 }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.sub, small { color: var(--muted); font-size: 13px }
+h1 { font-size: 29px; line-height: 1.16; font-weight: 650; letter-spacing: -.04em }
+h2 { font-size: 18px; line-height: 1.35; font-weight: 600; letter-spacing: -.025em }
+time, .digits { font-variant-numeric: tabular-nums }
+#page { flex: 1; display: flex; min-width: 0 }
+.rail { width: 202px; flex: none; background: var(--soft); border-right: 1px solid var(--line); padding: 22px 12px 16px; display: flex; flex-direction: column; gap: 3px }
+.brand { padding: 0 9px; font-size: 21px; font-weight: 650; letter-spacing: -.05em; margin-bottom: 26px }
+.mark { display: inline-grid; place-items: center; width: 32px; height: 32px; background: white; box-shadow: 0 1px 4px #10122012; border-radius: 9px; color: var(--accent); font-size: 21px }
+.railItem { color: #484f5b; font-size: 14px; font-weight: 500; gap: 13px; padding: 11px 13px; border-radius: 9px }
+.railItem.selected { font-weight: 600; background: #f6e7e2; color: #a03520 }
+.rule { border-bottom: 1px solid var(--line); margin: 12px 4px }
+.workspace { flex: 1; min-width: 0 }
+main { max-width: 1010px; margin-inline: auto; padding: 37px clamp(26px,3.9vw,52px) 24px }
+header { margin-bottom: 25px }
+header button { color: #47505d }
+.deck { background: #fafbfc; padding: 24px; border: 1px solid var(--line); border-radius: 17px }
+.sourceLine { gap: 20px }
+.source { position: relative; min-width: 0 }
+.sourceBtn { font-size: 18px; font-weight: 600; letter-spacing: -.025em; min-height: 36px; margin-left: -6px; padding: 2px 5px; gap: 10px }
+.sourceBtn .icon:first-child { width: 21px; height: 21px }
+.sourceBtn .icon:last-child { color: var(--muted); width: 16px }
+.hint { line-height: 1.65; margin-top: 5px; font-size: 13px; color: #545e6d; max-width: 59ch }
+.hint label { display: flex; align-items: start; gap: 7px; margin-top: 8px }
+.hint input { width: 16px; height: 16px; margin: 2px 0 }
+.library { margin-top: 33px }
+.libraryHead { margin-bottom: 12px }
+.libraryHead .icon { width: 15px; height: 15px }
+.libraryHead .sub { gap: 6px }
+.row { gap: 16px; min-height: 82px; border-top: 1px solid var(--line); padding-block: 14px }
+.row:last-child { border-bottom: 1px solid var(--line) }
+.row .openItem { display: block; text-align: left; padding: 4px 0; border: none; font-size: inherit; font-weight: 400; white-space: normal }
+.row .openItem:hover { background: transparent }
+.row .openItem:hover .title { color: var(--accent); text-decoration: underline; text-underline-offset: 3px }
+.openItem span { display: block }
+.row .title { font-weight: 600; letter-spacing: -.01em; margin-bottom: 3px }
+.row .rowTime { color: #464e5a; min-width: 46px; text-align: right; font-size: 14px }
+.row .wave { width: clamp(68px,10vw,132px); height: 27px; color: #a5aebc }
+.play { width: 41px; height: 41px; border-radius: 50%; background: var(--soft); flex: none; padding: 0 }
+.play:hover { background: var(--peach); color: var(--accent) }
+.play .icon { width: 15px; height: 15px }
+.label { display: inline-flex; align-items: center; gap: 6px; color: var(--green); font-size: 13px; font-weight: 600 }
+.warning { color: #8a4c06 }
+.warnBox { color: #754509; font-size: 14px; background: #fff6e4; border-radius: 8px; padding: 12px; margin-top: 16px; display: flex; gap: 10px; align-items: start }
+.warnBox .icon { margin-top: 2px }
+.pop { position: absolute; z-index: 3; top: calc(100% + 6px); left: -6px; width: 300px; max-width: calc(100vw - 44px); padding: 6px; background: white; border-radius: 12px; border: 1px solid var(--line); box-shadow: 0 10px 34px #15213a1b, 0 2px 5px #2229390d }
+.pop button { width: 100%; justify-content: flex-start; text-align: left; white-space: normal; gap: 12px }
+.pop small { display: block; font-weight: 400; margin-top: 2px }
+.more { position: relative }
+.more .pop { width: 236px; right: 0; left: auto }
+.pop.up { top: auto; bottom: calc(100% + 6px) }
+.status { font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 9px }
+.dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: #d64028; box-shadow: 0 0 0 4px #d6402812 }
+.paused .dot { background: #737b87; box-shadow: none }
+#timer { display: block; font-weight: 550; font-size: clamp(36px,4.3vw,52px); letter-spacing: -.045em }
+.wave { display: block; width: 100%; height: 100%; color: #a3aab7 }
+.liveWave { color: var(--accent); height: 66px; margin-block: 24px }
+.paused .liveWave { color: #959eac }
+.noSignal { background: linear-gradient(#a5aebc,#a5aebc) center / 100% 2px no-repeat }
+.signals { display: flex; gap: 16px 32px; border-block: 1px solid var(--line); padding-block: 17px; margin-bottom: 20px }
+.signal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 500; font-size: 14px }
+.signal .level { display: flex; gap: 2px; align-items: center; height: 18px; color: var(--green) }
+.level i { width: 3px; background: currentColor; border-radius: 4px }
+.level.off { color: #9098a4 }
+@media (prefers-reduced-motion: no-preference) {
+  .level:not(.off) i { animation: signal .64s ease-in-out alternate infinite }
+  .level i:nth-child(even) { animation-delay: -.42s }
+  .level i:nth-child(3n) { animation-delay: -.23s }
+  @keyframes signal { from { transform: scaleY(.34) } to { transform: scaleY(1) } }
+}
+.controls .sub { max-width: 43ch }
+.controls button { min-height: 42px; min-width: 112px }
+.review { padding-block: 25px }
+.reviewTitle { margin: 8px 0 5px; display: flex; align-items: center; gap: 8px }
+.reviewTitle h2 { font-size: 22px; overflow-wrap: anywhere }
+.scrub { position: relative; margin: 24px 0 6px; height: 74px; color: var(--accent) }
+.scrub .wave { position: absolute; inset: 0; height: 100%; color: #c0c7d0 }
+.scrub .tint { color: currentColor }
+.scrub input { position: absolute; width: 100%; height: 100%; padding: 0; opacity: 0; inset: 0; margin: 0 }
+.scrub:focus-within { outline: 2px solid #3275c3; outline-offset: 3px }
+.scrub .head { position: absolute; height: 100%; width: 2px; background: var(--accent); left: 0; pointer-events: none }
+.scrub .span { position: absolute; top: -3px; bottom: -3px; background: #b943280c; border-inline: 2px solid var(--accent); pointer-events: none }
+.scrub .span:before, .scrub .span:after { content: ""; width: 8px; height: 24px; position: absolute; top: calc(50% - 12px); background: var(--accent); border-radius: 3px }
+.scrub .span:before { left: -5px }
+.scrub .span:after { right: -5px }
+.scrub input.bound { pointer-events: none; appearance: none; background: none }
+.bound::-webkit-slider-thumb { appearance: none; width: 24px; height: 74px; pointer-events: auto; cursor: ew-resize }
+.bound::-moz-range-thumb { width: 24px; height: 74px; pointer-events: auto; cursor: ew-resize }
+.clipFields { margin: 18px 0; gap: 16px }
+.clipFields label { font-size: 14px }
+input[type=text], select { border-radius: 8px; border: 1px solid #cdd3db; background: white; padding: 9px }
+.clipFields input { margin-left: 7px; width: 92px; font-variant-numeric: tabular-nums; text-align: center }
+.review .actions { margin-top: 21px }
+hr { border: none; border-top: 1px solid var(--line); margin: 18px 0 }
+dialog { width: min(440px,calc(100vw - 30px)); border: 1px solid var(--line); box-shadow: 0 15px 70px #161b2733; border-radius: 17px; padding: 24px; color: var(--ink) }
+dialog::backdrop { background: #222c3c47 }
+dialog select, dialog input[type=text] { width: 100%; margin-top: 9px }
+dialog p { margin: 12px 0; font-size: 14px }
+dialog label { font-weight: 500 }
+dialog .actions { margin-top: 22px; justify-content: flex-end }
+dialog .promptToggle { display: flex; align-items: flex-start; gap: 10px }
+dialog input[type=checkbox] { flex: none; width: 18px; height: 18px; margin: 3px 0 }
+dialog .sub { margin: 4px 0 0 28px }
+#toast:not(:empty) { position: fixed; z-index: 5; bottom: 70px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 36px); width: max-content; background: #232936; color: white; padding: 10px 16px; border-radius: 9px; font-size: 14px; box-shadow: 0 3px 9px #0002 }
+.call { background: #202124; padding: 25px; flex: 1; display: grid; grid-template-rows: auto 1fr auto; gap: 20px; min-height: 610px; color: #eff1f5; position: relative }
+.tiles { display: grid; grid-template-columns: repeat(2,1fr); gap: 15px }
+.tile { display: grid; place-items: center; border-radius: 18px; background: #34363b }
+.avatar { display: grid; place-items: center; width: clamp(74px,12vw,143px); aspect-ratio: 1; background: #455668; border-radius: 50% }
+.avatar .icon { width: 54%; height: 54%; opacity: .85 }
+.tile:last-child .avatar { background: #59506e }
+.callBar { display: flex; justify-content: center; gap: 10px }
+.callBar span { border-radius: 50px; background: #414348; padding: 14px }
+.callBar span:last-child { background: #c23834; padding-inline: 26px }
+.float { position: absolute; right: 38px; bottom: 100px; width: min(365px,calc(100% - 36px)); background: white; color: var(--ink); padding: 19px; border-radius: 17px; box-shadow: 0 16px 45px #080a1440, 0 1px 5px #0002 }
+.float h2 { margin: 14px 0 6px; font-size: 20px }
+.float .actions { gap: 7px; margin: 15px 0 5px }
+.float .actions button { flex: 1; padding-inline: 9px }
+.float .sub { margin-top: 7px }
+.float #timer { font-size: 24px }
+.float .status { font-size: 14px }
+.float.compact { padding: 12px 15px 15px; width: min(400px,calc(100% - 36px)) }
+.compact .actions { margin: 10px 0 0 }
+.compact .actions button { font-size: 13px; gap: 5px; padding: 7px 9px }
+.compact .actions button .icon { width: 15px }
+.compact .sub { margin: 0 }
+.compact .mark { width: 22px; height: 22px; font-size: 16px; background: var(--peach); box-shadow: none }
+.compact .between { gap: 10px }
+.compact #timer { font-size: 18px; margin-right: auto }
+.compact .iconBtn { padding: 3px; width: 32px; min-height: 32px }
+.float .hint { margin-top: 8px }
+.link { border: 0; min-height: 28px; padding: 3px 4px; font-size: 13px }
+footer { background: #252a34; display: flex; align-items: center; gap: 17px; justify-content: center; flex-wrap: wrap; padding: 8px 12px; color: #d4d9e2; font-size: 12px }
+footer nav { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center }
+footer a { font-weight: 500; color: #cdd3dc; text-decoration: none; padding: 6px 10px; min-height: 32px; font-size: 13px; border-radius: 6px }
+footer a:hover { background: #3d4451 }
+footer a[aria-current] { color: white; background: #505a6b }
+footer .flex { gap: 7px }
+footer .icon { width: 15px; height: 15px }
+footer :focus-visible { outline-color: white }
+@media(max-width:945px) {
+  .rail { width: 66px; padding-inline: 10px }
+  .railItem, .brand { font-size: 0; padding-inline: 0; justify-content: center; gap: 0 }
+  .brand { margin-bottom: 17px }
+  footer { gap: 7px }
+}
+@media(max-width:765px) {
+  main { padding: 23px }
+  .signals, .controls { flex-wrap: wrap }
+  .sourceLine { flex-direction: column; align-items: stretch; gap: 15px }
+  .deck { padding: 19px }
+  .liveWave { height: 45px; margin-block: 19px }
+  footer { flex-direction: column }
+  .controls .sub { max-width: 100% }
+  .row { gap: 9px }
+}
+@media(max-width:625px) {
+  .rail, .row .wave { display: none }
+  main { padding: 22px 16px }
+  h1 { font-size: 25px }
+  .sourceBtn { font-size: 16px }
+  .sourceBtn .icon:first-child { width: 17px }
+  header { margin-bottom: 17px }
+  header button { padding-inline: 8px }
+  .deck { padding: 16px }
+  .library { margin-top: 24px }
+  .row { min-height: 73px; gap: 10px }
+  .row .title { font-size: 14px }
+  .row .sub, .libraryHead .sub { font-size: 12px }
+  .play { width: 36px; height: 36px; min-height: 36px }
+  .row .iconBtn { width: 30px }
+  .controls .flex, .review .actions, .clipFields { flex-wrap: wrap }
+  .now { align-items: flex-start; flex-direction: column }
+  .now .big { width: 100%; min-height: 45px }
+  .tiles { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr }
+  .call { padding: 14px; min-height: 555px }
+  .float { right: 18px; bottom: 93px }
+  footer a { padding: 5px 7px }
+  .scrub { height: 55px }
+  .clipFields { gap: 8px }
+  .clipFields input { width: 79px; margin-left: 4px; padding-inline: 4px }
+}
+@media(max-width:380px) {
+  .libraryHead .icon, .sourceBtn .icon:first-child, header button .icon { display: none }
+  .between { gap: 9px }
+  .sourceBtn { gap: 6px }
+  .controls .flex { gap: 6px }
+  .controls button { min-width: auto }
+  .signal { font-size: 13px; gap: 6px }
+  .signal .label { font-size: 12px }
+  .signal .level { gap: 1px }
+  .row { gap: 6px }
+  .row .iconBtn { width: 24px; padding: 2px }
+}
+</style>
+</head>
+<body>
+<div id="page"></div>
+<dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
+<div role="status" id="toast"></div>
+<footer><span class="flex" id="preview">Design preview · No audio</span>
+<nav aria-label="Preview screens">
+<a href="#home">Home</a><a href="#prompt">Call prompt</a><a href="#recording">Recording</a>
+<a href="#quiet">Quiet audio</a><a href="#saved">Saved</a><a href="#clip">Clip</a><a href="#settings">Settings</a>
+</nav></footer>
+<script>
+'use strict'
+
+const $=s=>document.querySelector(s), page=$('#page'), modal=$('#dialog')
+const paths={
+  mic:'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 10v2a7 7 0 0 0 14 0v-2 M12 19v3',
+  voice:'M3 10v4 M7 6v12 M12 2v20 M17 7v10 M21 9v6',
+  chart:'M4 19V9 M11 19V4 M18 19v-6',
+  video:'M4 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2 M16 10l6-4v12l-6-4',
+  pc:'M4 4h16q2 0 2 2v10H2V6q0-2 2-2 M8 20h8 M12 16v4',
+  check:'M4 12l5 5L20 6', down:'M6 9l6 6 6-6',
+  settings:'M3 7h4m6 0h8M3 17h9m6 0h3 M7 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M12 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+  bot:'M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2 M8 12v3 M16 12v3 M12 7V3H9',
+  boxes:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+  info:'M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20 M12 11v6 M12 7v.2',
+  record:'M12 20a8 8 0 1 0 0-16 8 8 0 1 0 0 16',
+  stop:'M6 5h12v14H6z', play:'M6 4l13 8-13 8z', pause:'M6 5h3v14H6z M15 5h3v14h-3z',
+  more:'M5 13a1 1 0 1 0 0-2 1 1 0 1 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 1 0 0 2 M19 13a1 1 0 1 0 0-2 1 1 0 1 0 0 2',
+  lock:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3',
+  warning:'M12 3l10 18H2z M12 10v4 M12 17v.2', back:'M20 12H4 M10 6l-6 6 6 6',
+  rename:'M4 16l13-13 4 4-13 13-5 1z M14 6l4 4',
+  clip:'M6 10a3 3 0 1 0 0-6 3 3 0 1 0 0 6 M6 20a3 3 0 1 0 0-6 3 3 0 1 0 0 6 M9 9l11 10 M9 15L20 5',
+  export:'M12 3v12 M7 10l5 5 5-5 M4 16v5h16v-5',
+  trash:'M3 6h18 M5 6l1 15h12l1-15 M9 6V3h6v3 M10 10v7 M14 10v7',
+  person:'M12 12a5 5 0 1 0 0-10 5 5 0 1 0 0 10 M3 22a9 8 0 0 1 18 0',
+  phone:'M2 12Q12 2 22 12l-3 4-5-3v-2h-4v2l-5 3z', expand:'M14 4h6v6 M20 4l-7 7 M10 20H4v-6 M4 20l7-7',
+  close:'M5 5l14 14 M5 19L19 5', mute:'M3 3l18 18 M9 4a3 3 0 0 1 6 2v5 M9 10v2a3 3 0 0 0 4 3 M5 11v1a7 7 0 0 0 12 5 M19 14v-3 M12 19v3'
+}
+const icon=name=>`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="${['play','record','pause','stop','more'].includes(name)?'currentColor':'none'}" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`
+const btn=(action,label,symbol='',cls='',attrs='')=>`<button type="button" data-action="${action}" class="${cls}" ${attrs}>${symbol?icon(symbol):''}${label}</button>`
+const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const pad=n=>String(n).padStart(2,'0')
+const time=(t,long=false)=>(t>=3600||long?pad(Math.floor(t/3600))+':':'')+pad(Math.floor(t/60)%60)+':'+pad(Math.floor(t)%60)
+const date=(t,seconds=true)=>new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:seconds?'2-digit':undefined})
+const sources={computer:['voice','Mic + computer audio','Includes sound from all apps'],mic:['mic','Mic only','For conversations in the room'],tab:['video','Mic + selected Meet tab','Preview for short calls']}
+const items=[
+  {title:'Meeting at 11:20 AM',when:'Today, 11:20:06 AM',length:2262},
+  {title:'Product planning',when:'Today, 9:30:42 AM',length:1498},
+  {title:'Launch checklist',when:'Yesterday, 4:18:23 PM',length:572},
+  {title:'Team check-in',when:'Yesterday, 10:15:07 AM',length:755,recovered:true}
+]
+const sample={title:'Meeting at 2:15 PM',when:'Today, 2:15:04 PM',length:1152,fresh:true}
+const sidebar=`<aside class="rail" aria-hidden="true">
+  <div class="brand flex"><span class="mark">व</span>Vaak</div>
+  ${['voice Voice','mic Meetings','chart Analytics','-','bot Voice Agent','boxes MCPs','*','settings Settings','info Info'].map(s=>{
+    const [i,...title]=s.split(' ')
+    if(i==='-') return '<div class="rule"></div>'
+    if(i==='*') return '<div class="grow"></div>'
+    return `<div class="railItem ${i==='mic'?'selected':''}">${icon(i)}${title.join(' ')}</div>`
+  }).join('')}</aside>`
+let view,source='computer',prompts=true,device='Windows default',session,item=sample,playing=false,pos=0,from,to,toastTimer
+function wave(seed,n=38,cls=''){
+  // The same synthetic envelope follows each sample into the clip editor.
+  let path=''
+  for(let i=0;i<n;i++){
+    const x=i/n, a=2.5+Math.abs(Math.sin(x*14+seed)*Math.cos(x*5-seed)*Math.cos(x*31+seed))*(14+18*Math.abs(Math.sin(i*617+seed)))
+    path+=`M${i*5+2.5} ${32-a|0}v${a*2|0}`
+  }
+  return `<svg viewBox="0 0 ${5*n} 64" preserveAspectRatio="none" aria-hidden="true" class="wave ${cls}"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" d="${path}"/></svg>`
+}
+function alertBox(message){return `<div role="status" class="warnBox">${icon('warning')}<div>${message}</div></div>`}
+function toast(message){
+  $('#toast').textContent=message; clearTimeout(toastTimer)
+  toastTimer=setTimeout(()=>$('#toast').textContent='',3600)
+}
+function library(){
+  return `<section class="library"><div class="between libraryHead"><h2>Saved recordings</h2><span class="sub flex">${icon('lock')}On this device</span></div>
+    ${items.map(r=>{
+      const title=escape(r.title), label=`${title}, ${r.when}, ${time(r.length)}`
+      return `<div class="flex row" data-index="${items.indexOf(r)}">
+        ${btn('play','','play','play',`aria-label="Play ${label}"`)}
+        <button class="grow openItem" data-action="open" aria-label="Open ${label}"><span class="title truncate" title="${title}">${title}</span>
+        <span class="sub">${r.when}${r.recovered?' &nbsp; <b class="warning">Recovered</b>':r.quiet?' &nbsp; <b class="warning">No computer sound detected</b>':''}</span></button>
+        ${wave(r.length)}<time class="rowTime">${time(r.length)}</time>
+        <div class="more">${btn('more','','more','iconBtn',`aria-label="More actions for ${label}" aria-expanded="false"`)}
+          <div class="pop" hidden>${btn('rename','Rename','rename')}${btn('clip','Make clip','clip')}${btn('export','Export full recording','export')}${btn('delete','Delete','trash','text')}</div>
+        </div></div>`
+    }).join('')||'<p class="sub">Your recordings will appear here.</p>'}</section>`
+}
+function ready(){
+  const [symbol,label]=sources[source]
+  return `<header class="between"><h1>Meetings</h1>${btn('settings','Recording settings','settings')}</header>
+    <section class="deck sourceLine between">
+      <div class="grow">
+        <div class="source">${btn('source',`${label}${icon('down')}`,symbol,'sourceBtn','aria-expanded="false"')}
+          <div class="pop" hidden>${Object.entries(sources).map(([key,[i,title,hint]])=>btn(key,`<span class="grow">${title}<small>${hint}</small></span>${source===key?icon('check'):''}`,i)).join('')}</div>
+        </div>
+        <div class="hint">${source==='computer'?'Includes other apps and tabs. Record only with permission.<br>Muting the call leaves your Vaak mic on.':source==='mic'?'Records sound in the room through your microphone.<label><input type="checkbox" id="consent">Everyone has agreed to be recorded.</label>':'Preview for short calls only. Longer recordings may stop early.<br>Share only the call tab with audio. Record with permission.'}</div>
+      </div>
+      ${source==='tab'?btn('share','Choose tab to share','video','primary big'):btn('record','Record meeting','record','primary big',source==='mic'?'disabled':'')}
+    </section>${library()}`
+}
+function callScene(content,compact=false){
+  return `<section class="call" aria-label="Example call">
+    <div class="flex">${icon('video')}${compact&&!session.detected?'Example call':'Google Meet'}</div>
+    <div class="tiles" aria-hidden="true">${`<div class="tile"><div class="avatar">${icon('person')}</div></div>`.repeat(2)}</div>
+    <div class="callBar" aria-hidden="true"><span>${icon('mute')}</span><span>${icon('video')}</span><span>${icon('phone')}</span></div>
+    ${content?`<section class="float${compact?' compact':''}">${content}</section>`:''}</section>`
+}
+function promptScreen(){
+  if(!prompts) return callScene('')
+  return callScene(`<div class="between"><span class="flex"><span class="mark">व</span><b>Vaak</b></span><span class="sub">Google Meet in Chrome</span></div>
+    <h2>Record this meeting?</h2>
+    <p class="sub">Your mic and computer audio, including other apps. Muting the call leaves your Vaak mic on.</p>
+    <div class="actions flex">${btn('prompt-record','Record','record','primary')}${btn('skip','Skip this call','','outline')}</div>
+    <div class="between wrap"><small>Record with permission.</small>${btn('remind','Remind in 5 min','','text link')}</div>`)
+}
+
+function start(kind,elapsed=0,floating=false,quiet=false){
+  session={kind,elapsed,floating,quiet,started:Date.now()-1000*elapsed,detected:floating||kind==='tab'}
+}
+function active(){
+  const {kind,elapsed,floating,quiet,muted,paused,detected}=session
+  const clock=`<div class="status"><span class="dot"></span>${paused?'Paused':'Recording'}</div><time id="timer" role="timer">${time(elapsed,true)}</time>`
+  const mute=btn('mute',muted?'Unmute mic':'Mute mic',muted?'mic':'mute','outline',paused?'disabled':'')
+  const pause=btn('pause',paused?'Resume':'Pause',paused?'play':'pause','outline')
+  const stop=btn('stop','Stop and save','stop','primary'+(floating?'':' big'))
+  const input=kind==='tab'?'Tab audio':'Computer audio'
+  const silent=muted&&(kind==='mic'||quiet)
+  const hint=paused?(kind==='mic'?'Mic and timer paused.':'Both inputs and timer paused.'):
+    silent?'Mic muted. Silence is being saved.':muted?`${input} still recording.`:
+    kind==='mic'?'Recording your microphone.':'Muting the call leaves your Vaak mic on.'
+  if(floating)return callScene(`<div class="between ${paused?'paused':''}"><span class="mark" aria-label="Vaak">व</span>${clock}${btn('expand','','expand','iconBtn','aria-label="Open recorder" title="Open recorder"')}</div>
+    <p class="sub" role="status">${paused||muted?hint:quiet?'Vaak mic on. No computer sound detected.':'Vaak '+sources[kind][1].replace('Mic','mic')}</p>
+    <div class="actions flex wrap">${mute}${pause}${stop}</div>`,true)
+  function signal(i,title,off){
+    return `<div class="signal">${icon(i)}${title}<span class="level ${off?'off':''}">${[7,11,16,9,13,6].map(h=>`<i style="height:${off?3:h}px"></i>`).join('')}</span><span class="${off?'sub':'label'}">${off||'Sound detected'}</span></div>`
+  }
+  return `<header class="between"><h1>Meetings</h1>${btn('compact','Compact view','pc')}</header>
+    <section class="deck ${paused?'paused':''}">
+      <div class="between now"><div>${clock}<p class="sub">${detected?'Google Meet · ':''}${sources[kind][1]}</p></div>${stop}</div>
+      ${silent?'<div aria-hidden="true" class="liveWave noSignal"></div>':wave(12,170,'liveWave')}
+      <div class="signals">${signal(muted?'mute':'mic','Vaak mic',paused?'Paused':muted?'Muted':'')}${kind==='mic'?'':signal(kind==='tab'?'video':'pc',input,paused?'Paused':quiet?'Quiet':'')}</div>
+      <div class="between controls"><div class="flex">${mute}${pause}</div><p class="sub">${hint}</p></div>
+      ${quiet&&!paused?alertBox('<b>No computer sound detected.</b> If someone is speaking, use the Windows default speaker for your call.'):''}
+    </section>`
+}
+function review(){
+  const {title,when,length,fresh,recovered,quiet}=item, clip=view==='clip'
+  return `<header class="between">${btn('home','Meetings','back')}<span class="flex sub">${icon('lock')}On this device</span></header>
+    <section class="deck review">
+      ${clip?`<div class="between"><h2>Make clip</h2>${btn('cancel-clip','Cancel')}</div><hr>`:fresh?`<div class="label">${icon('check')}Just saved</div>`:''}
+      <div class="reviewTitle"><h2>${escape(title)}</h2>${clip?'':btn('rename','Rename','rename','text')}</div>
+      <p class="sub">${when} &nbsp; · &nbsp; ${time(length)}${recovered?' &nbsp; <b class="warning">Recovered</b>':''}</p>
+      ${quiet?alertBox('<b>No computer sound detected.</b> Play this recording to check the audio.'):''}
+      <div class="scrub">${wave(length,164)}${wave(length,164,'tint')}
+        ${clip?`<div class="span"></div>
+          <input type="range" class="bound" aria-label="Clip start" id="start" min="0" max="${length}" value="${from}">
+          <input type="range" class="bound" aria-label="Clip end" id="end" min="0" max="${length}" value="${to}">`:
+          `<input type="range" aria-label="Seek recording" id="seek" min="0" max="${length}" value="${pos}" step=".1">`}
+        <div class="head"></div>
+      </div>
+      <div class="between sub"><time id="position"></time><time>${time(length)}</time></div>
+      ${clip?`<div class="flex wrap clipFields">
+        <label>From<input id="from" type="text" value="${time(from)}"></label>
+        <label>To<input id="to" type="text" value="${time(to)}"></label>
+        <span id="length" class="sub" role="status"></span>
+        </div><div class="flex actions">${btn('preview','Play selection','play','outline')}${btn('export-clip','Export clip','export','primary')}</div>`:
+        `<div class="flex actions">${btn('play','Play','play','primary')}${btn('clip','Make clip','clip','outline')}${btn('export','Export full recording','export')}</div>`}
+    </section>`
+}
+function updatePlayer(){
+  const clip=view==='clip', len=item.length
+  const pct=v=>100*v/len+'%', l=pct(clip?from:0),r=pct(clip?len-to:len-pos)
+  $('.tint').style.clipPath=`inset(0 ${r} 0 ${l})`
+  $('.head').style.left=pct(pos)
+  $('#position').textContent=time(pos)
+  if(clip){
+    $('.span').style.left=l; $('.span').style.right=r
+    $('#length').textContent=time(to-from)+' selected'
+    $('[data-action="export-clip"]').innerHTML=icon('export')+'Export '+time(to-from)+' clip'
+  }else $('#seek').value=pos
+  $('.review .actions button').innerHTML=playing?icon('pause')+'Pause':icon('play')+(clip?'Play selection':'Play')
+}
+function dialog(title,content,action,label){
+  modal.innerHTML=`<div class="between"><h2 id="dialogTitle">${title}</h2>${btn('close','','close','iconBtn','aria-label="Close"')}</div>
+    <hr>${content}<div class="flex actions">${btn('close','Cancel')}${btn(action,label,'','primary')}</div>`
+  modal.showModal()
+}
+function settings(){
+  dialog('Recording settings',`<label>Microphone<select id="device"><option>Windows default</option><option>Headset microphone</option></select></label>
+    <hr><label class="promptToggle"><input id="prompts" type="checkbox" ${prompts?'checked':''}>Ask to record when I join Google Meet</label>
+    <p class="sub">Applies to all Chrome and Edge profiles on this PC. Recording starts only when you choose Record.</p>`,'apply','Save settings')
+  $('#device').value=device
+}
+function render(){
+  const call=view==='prompt'||(['recording','quiet'].includes(view)&&session.floating)
+  const body=({home:ready,settings:ready,prompt:promptScreen,recording:active,quiet:active,saved:review,clip:review})[view]()
+  page.innerHTML=call?body:`${sidebar}<div class="workspace"><main>${body}</main></div>`
+  document.querySelectorAll('footer a').forEach(a=>a.hash==='#'+view?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))
+  if(view==='settings')settings()
+  if(view==='prompt'&&!prompts)toast('Prompts are off. You can turn them on in Recording settings.')
+  if(view==='clip'||view==='saved') updatePlayer()
+}
+function go(next,push=true){
+  if(modal.open)modal.close()
+  if(push && location.hash!=='#'+next) history.pushState(null,'','#'+next)
+  view=next; playing=false; pos=0; toast('')
+  if(next==='clip'){
+    from=Math.floor(item.length/5);to=Math.min(from+Math.max(1,Math.floor(item.length/4)),item.length);pos=from
+  }
+  render()
+  window.scrollTo(0,0)
+}
+function demo(hash){
+  const next=hash.slice(1)||'home'
+  source='computer'
+  if(next==='recording'||next==='quiet') start('computer',next==='quiet'?192:748,false,next==='quiet')
+  if(next==='saved'||next==='clip') item=sample
+  go([...document.querySelectorAll('footer a')].some(a=>a.hash==='#'+next)?next:'home',false)
+}
+function closeMenus(){
+  document.querySelectorAll('.pop:not([hidden])').forEach(el=>{
+    el.hidden=true;el.previousElementSibling.setAttribute('aria-expanded','false')
+  })
+}
+function openMenu(button){
+  const menu=button.nextElementSibling
+  button.setAttribute('aria-expanded','true')
+  menu.hidden=false
+  menu.classList.remove('up')
+  const box=menu.getBoundingClientRect()
+  if(box.bottom>innerHeight && box.top>box.height+50)menu.classList.add('up')
+}
+
+document.addEventListener('click',e=>{
+  const target=e.target.closest('[data-action]'), action=target?.dataset.action, row=target?.closest('.row')
+  const expanded=target?.getAttribute('aria-expanded')==='true'
+  closeMenus()
+  const route=e.target.closest('footer a')
+  if(route){
+    e.preventDefault()
+    if(location.hash!==route.hash) history.pushState(null,'',route.hash)
+    demo(route.hash)
+    return
+  }
+  if(!target)return
+  const selected=row?items[Number(row.dataset.index)]:item
+  switch(action){
+    case 'more':case 'source': if(!expanded)openMenu(target);break
+    case 'computer':case 'mic':case 'tab':
+      source=action;render();$('[data-action=source]').focus();break
+    case 'settings':case 'home': go(action);break
+    case 'apply':
+      prompts=$('#prompts').checked;device=$('#device').value;go('home');toast('Settings updated for this preview.');break
+    case 'close': if(view==='settings')go('home');else modal.close();break
+    case 'record':start(source); go('recording'); break
+    case 'prompt-record':start('computer',0,true);go('recording');break
+    case 'share':
+      dialog('Share the selected tab',`<p>Choose the Google Meet tab and include tab audio. Other apps stay out of the recording.</p><p>${icon('video')} Google Meet · Example tab</p><p>This preview simulates the browser picker.</p>`,'share-tab','Share tab');break
+    case 'share-tab':start('tab');go('recording');break
+    case 'skip':case 'remind':
+      page.innerHTML=callScene('')
+      toast(action==='skip'?'Skipped this call.':'Preview only. Remind me in 5 minutes on this call.')
+      break
+    case 'expand':case 'compact':
+      session.floating=action==='compact';render()
+      $(session.floating?'[data-action=expand]':'[data-action=compact]').focus();break
+    case 'pause':case 'mute':
+      if(action==='pause') session.paused=!session.paused
+      else session.muted=!session.muted
+      render();$(`[data-action="${action}"]`).focus();break
+    case 'stop': {
+      for(const r of items)r.fresh=false
+      const base=(session.detected?'Google Meet':'Meeting')+' at '+date(session.started,false)
+      let title=base
+      for(let i=2;items.some(r=>r.title===title);i++)title=base+' ('+i+')'
+      item={title,
+        when:'Today, '+date(session.started),length:Math.max(1,session.elapsed),fresh:true,quiet:session.quiet}
+      items.unshift(item);go('saved');break
+    }
+    case 'open':item=selected;go('saved');break
+    case 'play':case 'preview':
+      if(row){item=selected;go('saved')}
+      if(pos>=(view==='clip'?to:item.length))pos=view==='clip'?from:0
+      playing=!playing;updatePlayer();break
+    case 'clip':item=selected;go('clip');break
+    case 'cancel-clip':go('saved');break
+    case 'export':toast('Preview only. Full recording selected for WAV export.');break
+    case 'export-clip':toast('Preview only. '+time(to-from)+' clip selected for WAV export.');break
+    case 'rename':
+      playing=false
+      if(view==='saved')updatePlayer()
+      dialog('Rename recording',`<label>Recording name<input type="text" id="name" maxlength="100" value="${escape(selected.title)}"></label>`,'save-name','Save name')
+      modal.entry=selected;$('#name').select();break
+    case 'save-name':
+      if(!$('#name').value.trim())return
+      modal.entry.title=$('#name').value.trim();modal.close();render();break
+    case 'delete':
+      modal.entry=selected
+      dialog('Delete recording?',`<p>Remove “${escape(selected.title)}” from this preview?</p>`,'confirm-delete','Delete recording');break
+    case 'confirm-delete':
+      items.splice(items.indexOf(modal.entry),1);modal.close();render();break
+  }
+})
+function parseTime(value){
+  if(!/^(?:\d+:)?[0-5]?\d:[0-5]\d$/.test(value))return NaN
+  return value.split(':').reduce((t,v)=>60*t+Number(v),0)
+}
+document.addEventListener('input',e=>{
+  const id=e.target.id
+  if(id==='consent')$('[data-action="record"]').disabled=!e.target.checked
+  if(id==='name')$('[data-action="save-name"]').disabled=!e.target.value.trim()
+  if(id==='seek'){pos=Number(e.target.value);updatePlayer()}
+  if(!['from','to','start','end'].includes(id))return
+  playing=false
+  if(id==='start'||id==='end'){
+    const n=Number(e.target.value)
+    if(id==='start')$('#from').value=time(Math.min(n,to-1))
+    else $('#to').value=time(Math.max(n,from+1))
+  }
+  const a=parseTime($('#from').value), b=parseTime($('#to').value)
+  const valid=a>=0&&a<b&&b<=item.length
+  $('[data-action="preview"]').disabled=$('[data-action="export-clip"]').disabled=!valid
+  if(!valid){
+    updatePlayer(); $('#length').textContent='Use mm:ss within the recording, with From earlier than To.';return
+  }
+  $('#start').value=from=a;$('#end').value=to=b;pos=from;updatePlayer()
+})
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.id==='name')$('[data-action="save-name"]').click()
+  if(e.key==='Escape'&&!modal.open){
+    const open=$('[aria-expanded="true"]')
+    if(open){closeMenus();open.focus()}
+    else if(view==='prompt')go('home')
+  }
+})
+modal.addEventListener('cancel',e=>{if(view==='settings'){e.preventDefault();go('home')}})
+setInterval(()=>{
+  if(playing){
+    pos=Math.min(pos+.1,view==='clip'?to:item.length)
+    if(pos>=(view==='clip'?to:item.length))playing=false
+    updatePlayer()
+  }
+},100)
+setInterval(()=>{
+  if(!$('#timer')||session.paused)return
+  $('#timer').textContent=time(++session.elapsed,true)
+},1000)
+window.addEventListener('hashchange',()=>demo(location.hash))
+demo(location.hash)
+
+</script>
+</body>
+</html>

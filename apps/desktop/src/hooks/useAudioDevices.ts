@@ -1,3 +1,4 @@
+import { openVoiceMicrophone } from "@/hooks/voiceMicrophone";
 import { useCallback, useEffect, useState } from "react";
 
 export type AudioInputDevice = {
@@ -57,7 +58,7 @@ export function useAudioDevices(): UseAudioDevicesState & UseAudioDevicesActions
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await openVoiceMicrophone({ audio: true });
       stream.getTracks().forEach((track) => track.stop());
       await refresh();
     } catch (err) {

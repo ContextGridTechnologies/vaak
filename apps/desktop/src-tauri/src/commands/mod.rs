@@ -59,6 +59,7 @@ pub struct AssemblyAiVoiceSessionBootstrap {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum CommandWindowPolicy {
     CapsuleAllowed,
+    CapsuleOnly,
     MainOnly,
 }
 
@@ -105,7 +106,27 @@ fn command_window_policy(command: &str) -> Option<CommandWindowPolicy> {
         | "cloud_live"
         | "update_dictation_record"
         | "transcribe_recording" => Some(CommandWindowPolicy::CapsuleAllowed),
-        "cloud_account"
+        "meeting_acknowledge"
+        | "meeting_busy"
+        | "meeting_capsule_status"
+        | "meeting_capsule_control"
+        | "meeting_dismiss_offer"
+        | "meeting_open_detected" => Some(CommandWindowPolicy::CapsuleOnly),
+        "meeting_extension"
+        | "meeting_devices"
+        | "meeting_prompts"
+        | "meeting_set_prompts"
+        | "meeting_status"
+        | "meeting_start"
+        | "meeting_control"
+        | "meeting_list"
+        | "meeting_waveform"
+        | "meeting_rename"
+        | "meeting_delete"
+        | "meeting_export"
+        | "meeting_play"
+        | "meeting_stop_playback"
+        | "cloud_account"
         | "cloud_login"
         | "cloud_logout"
         | "cloud_wallet"
@@ -167,10 +188,13 @@ pub(crate) fn ensure_command_allowed_for_window(
         {
             Ok(())
         }
-        Some(CommandWindowPolicy::CapsuleAllowed) => Err(ProviderFailure::InvalidRequest(format!(
-            "{command} is not available to the {window_label} window"
-        ))
-        .into()),
+        Some(CommandWindowPolicy::CapsuleOnly) if window_label == VOICE_CAPSULE_LABEL => Ok(()),
+        Some(CommandWindowPolicy::CapsuleAllowed | CommandWindowPolicy::CapsuleOnly) => {
+            Err(ProviderFailure::InvalidRequest(format!(
+                "{command} is not available to the {window_label} window"
+            ))
+            .into())
+        }
         Some(CommandWindowPolicy::MainOnly) if window_label == MAIN_WINDOW_LABEL => Ok(()),
         Some(CommandWindowPolicy::MainOnly) => Err(ProviderFailure::InvalidRequest(format!(
             "{command} is not available to the {window_label} window"

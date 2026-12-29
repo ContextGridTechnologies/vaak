@@ -15,6 +15,7 @@ import {
   type OnboardingState,
 } from "@/lib/tauri";
 
+import { MeetingRecorder } from "@/features/meetings/MeetingRecorder";
 import { AnalyticsConsentStep } from "./AnalyticsConsentStep";
 import { HotkeyReadinessStep } from "./HotkeyReadinessStep";
 import { MicrophoneReadinessStep } from "./MicrophoneReadinessStep";
@@ -33,6 +34,7 @@ export function OnboardingGate({ children }: OnboardingGateProps) {
   const [error, setError] = useState<string | null>(null);
   const [savingMode, setSavingMode] = useState<OnboardingMode | null>(null);
   const [finishing, setFinishing] = useState(false);
+  const [meetings, setMeetings] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
@@ -180,12 +182,33 @@ export function OnboardingGate({ children }: OnboardingGateProps) {
     return children;
   }
 
+  if (meetings) {
+    return (
+      <div className="h-full overflow-y-auto">
+        <MeetingRecorder onBack={() => setMeetings(false)} />
+      </div>
+    );
+  }
+
+  function withRecorder(step: ReactNode) {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="min-h-0 flex-1">{step}</div>
+        <div className="flex items-center justify-center border-t py-1.5">
+          <Button variant="ghost" size="sm" disabled={finishing || !!savingMode} onClick={() => setMeetings(true)}>
+            Open Meeting Recorder
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   if (!state && error) {
-    return <OnboardingLoadError error={error} onRetry={handleSetupRetry} />;
+    return withRecorder(<OnboardingLoadError error={error} onRetry={handleSetupRetry} />);
   }
 
   if (!state || state.currentStep === "modeChoice") {
-    return (
+    return withRecorder(
       <OnboardingModeChoice
         error={error}
         savingMode={savingMode}
@@ -197,7 +220,7 @@ export function OnboardingGate({ children }: OnboardingGateProps) {
   const managed = state.selectedMode === "managed";
 
   if (state.currentStep === "microphoneReadiness") {
-    return (
+    return withRecorder(
       <MicrophoneReadinessStep
         managed={managed}
         error={error}
@@ -212,7 +235,7 @@ export function OnboardingGate({ children }: OnboardingGateProps) {
   }
 
   if (state.currentStep === "providerSetup") {
-    return (
+    return withRecorder(
       <ProviderSetupStep
         managed={managed}
         error={error}
@@ -227,7 +250,7 @@ export function OnboardingGate({ children }: OnboardingGateProps) {
   }
 
   if (state.currentStep === "hotkeyReadiness") {
-    return (
+    return withRecorder(
       <HotkeyReadinessStep
         managed={managed}
         error={error}
@@ -240,7 +263,7 @@ export function OnboardingGate({ children }: OnboardingGateProps) {
   }
 
   if (state.currentStep === "analyticsConsent") {
-    return (
+    return withRecorder(
       <AnalyticsConsentStep
         managed={managed}
         finishing={finishing}
@@ -251,7 +274,7 @@ export function OnboardingGate({ children }: OnboardingGateProps) {
     );
   }
 
-  return (
+  return withRecorder(
     <OnboardingModeChoice
       error={error}
       savingMode={savingMode}

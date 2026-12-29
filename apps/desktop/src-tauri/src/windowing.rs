@@ -39,6 +39,7 @@ pub enum VoiceCapsuleSizeMode {
     CompactFromRecoveryRight,
     CompactFromRecoveryAboveRight,
     InsertionErrorCollapsed,
+    MeetingControls,
     InsertionRecoveryOpen,
 }
 
@@ -370,6 +371,10 @@ pub fn voice_capsule_size_for_mode(mode: VoiceCapsuleSizeMode) -> VoiceCapsuleSi
         VoiceCapsuleSizeMode::CompactFromRecoveryAboveRight => VoiceCapsuleSize {
             width: VOICE_CAPSULE_WIDTH,
             height: VOICE_CAPSULE_HEIGHT,
+        },
+        VoiceCapsuleSizeMode::MeetingControls => VoiceCapsuleSize {
+            width: 326.0,
+            height: 76.0,
         },
         VoiceCapsuleSizeMode::InsertionErrorCollapsed => VoiceCapsuleSize {
             width: VOICE_CAPSULE_INSERTION_ERROR_WIDTH,

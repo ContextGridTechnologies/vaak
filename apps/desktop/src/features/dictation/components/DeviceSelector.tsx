@@ -56,7 +56,8 @@ export function DeviceSelector({
     (device) =>
       device.deviceId.trim().length > 0 &&
       device.deviceId !== "default" &&
-      !isSystemDefaultMicrophoneDuplicate(device, deviceOptions),
+      ((selection.mode === "manual" && selection.deviceId === device.deviceId) ||
+        !isSystemDefaultMicrophoneDuplicate(device, deviceOptions)),
   );
   const selectedValue =
     selection.mode === "manual" ? selection.deviceId : "system";

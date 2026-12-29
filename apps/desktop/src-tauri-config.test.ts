@@ -228,9 +228,9 @@ describe("Desktop release metadata", () => {
 
     const handler = libRs.slice(
       libRs.indexOf(".invoke_handler(tauri::generate_handler!["),
-      libRs.indexOf("])\n        .run", libRs.indexOf(".invoke_handler")),
+      libRs.indexOf("])", libRs.indexOf(".invoke_handler(")),
     );
-    const registered = [...handler.matchAll(/commands::([a-z0-9_]+)/g)].map(
+    const registered = [...handler.matchAll(/(?:commands|meetings)::([a-z0-9_]+)/g)].map(
       (match) => match[1],
     );
     const manifestBlock = buildRs.slice(
@@ -242,20 +242,25 @@ describe("Desktop release metadata", () => {
     );
     expect(manifested.sort()).toEqual(registered.sort());
 
-    for (const command of registered) {
-      expect(mainCapability.permissions).toContain(`allow-${command.replaceAll("_", "-")}`);
-    }
-
-    const capsulePolicyBlock = commandsRs.slice(
+    const policy = commandsRs.slice(
       commandsRs.indexOf("match command {"),
-      commandsRs.indexOf("Some(CommandWindowPolicy::CapsuleAllowed)", commandsRs.indexOf("match command {")),
+      commandsRs.indexOf("_ => None", commandsRs.indexOf("match command {")),
     );
-    const capsuleCommands = [
-      ...capsulePolicyBlock.matchAll(/"([a-z0-9_]+)"/g),
-    ].map((match) => `allow-${match[1].replaceAll("_", "-")}`);
-    expect(
-      voiceCapability.permissions.filter((permission) => permission.startsWith("allow-")),
-    ).toEqual(capsuleCommands);
+    const main: string[] = [];
+    const capsule: string[] = [];
+    const classified: string[] = [];
+    for (const arm of policy.matchAll(/((?:"[a-z0-9_]+"[\s|]*)+)=> Some\(CommandWindowPolicy::(CapsuleAllowed|CapsuleOnly|MainOnly)\)/g)) {
+      for (const [, command] of arm[1].matchAll(/"([a-z0-9_]+)"/g)) {
+        classified.push(command);
+        const permission = `allow-${command.replaceAll("_", "-")}`;
+        if (arm[2] !== "CapsuleOnly") main.push(permission);
+        if (arm[2] !== "MainOnly") capsule.push(permission);
+      }
+    }
+    expect(classified.sort()).toEqual(registered.sort());
+    const appPermissions = (list: string[]) => list.filter(p => p.startsWith("allow-")).sort();
+    expect(appPermissions(mainCapability.permissions)).toEqual(main.sort());
+    expect(appPermissions(voiceCapability.permissions)).toEqual(capsule.sort());
   });
 
   it("pins and bundles the verified FlaUI MCP runtime", () => {

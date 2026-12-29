@@ -4,7 +4,7 @@ import App from "./app/App";
 import { RendererErrorBoundary } from "./app/RendererErrorBoundary";
 import { installRendererStabilityHooks } from "./app/stability";
 import "./config/app-env";
-import { FloatingVoiceWindow } from "./features/floating/FloatingVoiceWindow";
+import { MeetingCapsule } from "./features/meetings/MeetingCapsule";
 
 const windowLabel =
   new URLSearchParams(globalThis.location.search).get("window") ===
@@ -17,7 +17,7 @@ installRendererStabilityHooks(windowLabel);
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <RendererErrorBoundary windowLabel={windowLabel}>
-      {windowLabel === "voice-capsule" ? <FloatingVoiceWindow /> : <App />}
+      {windowLabel === "voice-capsule" ? <MeetingCapsule /> : <App />}
     </RendererErrorBoundary>
   </React.StrictMode>,
 );

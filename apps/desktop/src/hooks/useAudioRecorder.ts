@@ -1,3 +1,4 @@
+import { openVoiceMicrophone } from "@/hooks/voiceMicrophone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -360,7 +361,7 @@ export function useAudioRecorder(
       }
 
       const startedAt = now();
-      const streamPromise = navigator.mediaDevices.getUserMedia(
+      const streamPromise = openVoiceMicrophone(
         microphoneConstraints(microphoneSelection),
       );
       preparePromiseRef.current = streamPromise;

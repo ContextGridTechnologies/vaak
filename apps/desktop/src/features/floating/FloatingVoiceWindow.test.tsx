@@ -136,6 +136,7 @@ describe("FloatingVoiceWindow", () => {
     });
 
     useDictationSession.mockReturnValue({
+      activeMode: "idle",
       audioBlob: null,
       audioUrl: null,
       focusedField: null,
@@ -169,6 +170,38 @@ describe("FloatingVoiceWindow", () => {
     });
     recordStartupCheckpoint.mockReset();
     recordStartupCheckpoint.mockResolvedValue(undefined);
+  });
+
+  it("anchors the Meet prompt to the idle capsule and gives Voice and recovery priority", async () => {
+    setVoiceCapsuleSizeMode.mockResolvedValue({
+      popupPlacement: "above", popupHorizontalPlacement: "right",
+    });
+    const prompt = <span>Meet prompt</span>;
+    const { rerender } = render(<FloatingVoiceWindow meetingPrompt={prompt} />);
+    await waitFor(() => expect(screen.getByText("Meet prompt").closest("main"))
+      .toHaveClass("items-end", "flex-col-reverse"));
+    expect(screen.getByRole("button", { name: "Start dictation" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Start voice agent" })).toBeEnabled();
+    rerender(<FloatingVoiceWindow meetingPrompt={prompt} />);
+    expect(setVoiceCapsuleSizeMode).toHaveBeenCalledExactlyOnceWith("insertionRecoveryOpen");
+
+    useDictationSession.mockReturnValue({ activeMode: "dictation", isRecording: true });
+    rerender(<FloatingVoiceWindow meetingPrompt={prompt} />);
+    expect(screen.queryByText("Meet prompt")).toBeNull();
+    await waitFor(() => expect(setVoiceCapsuleSizeMode)
+      .toHaveBeenLastCalledWith("compactFromRecoveryAboveRight"));
+
+    useDictationSession.mockReturnValue({ activeMode: "idle", isRecording: false });
+    useAssemblyAiVoiceAgent.mockReturnValueOnce({ isActive: true, state: "listening" });
+    rerender(<FloatingVoiceWindow meetingPrompt={prompt} />);
+    expect(screen.queryByText("Meet prompt")).toBeNull();
+
+    useDictationLoop.mockReturnValue({
+      state: "error", error: { kind: "insertion" }, transcript: "Keep this text.",
+    });
+    rerender(<FloatingVoiceWindow meetingPrompt={prompt} />);
+    expect(screen.getByRole("button", { name: "Copy text" })).toBeEnabled();
+    expect(screen.queryByText("Meet prompt")).toBeNull();
   });
 
   it("records the waveform button click before applying agent guards", async () => {
@@ -249,9 +282,9 @@ describe("FloatingVoiceWindow", () => {
     });
     render(<FloatingVoiceWindow />);
 
-    const mic = screen.getByRole("button", { name: "Start recording" });
+    const mic = screen.getByRole("button", { name: "Start dictation" });
     expect(mic).toBeDisabled();
-    expect(mic).toHaveAttribute("title", "Stop the voice agent to record");
+    expect(mic).toHaveAttribute("title", "Stop the voice agent to dictate");
     await user.click(screen.getByRole("button", { name: "Stop voice agent" }));
 
     expect(stopVoiceAgent).toHaveBeenCalledTimes(1);
@@ -270,7 +303,7 @@ describe("FloatingVoiceWindow", () => {
 
     const agent = screen.getByRole("button", { name: "Start voice agent" });
     expect(agent).toBeDisabled();
-    expect(agent).toHaveAttribute("title", "Stop recording to use the voice agent");
+    expect(agent).toHaveAttribute("title", "Stop dictation to use the voice agent");
   });
 
   it("shows the voice-agent failure reason on the waveform control", () => {
@@ -377,7 +410,7 @@ describe("FloatingVoiceWindow", () => {
     render(<FloatingVoiceWindow />);
 
     const button = await screen.findByRole("button", {
-      name: "Start recording",
+      name: "Start dictation",
     });
     expect(button).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByLabelText("Recording wave")).not.toBeInTheDocument();
@@ -390,7 +423,7 @@ describe("FloatingVoiceWindow", () => {
   it("labels both compact controls on hover and captures presses on the button being used", () => {
     render(<FloatingVoiceWindow />);
 
-    for (const name of ["Start recording", "Start voice agent"]) {
+    for (const name of ["Start dictation", "Start voice agent"]) {
       const button = screen.getByRole("button", { name });
       expect(button).toHaveAttribute("title", name);
       button.setPointerCapture = vi.fn();
@@ -404,7 +437,7 @@ describe("FloatingVoiceWindow", () => {
     render(<FloatingVoiceWindow />);
 
     const button = await screen.findByRole("button", {
-      name: "Start recording",
+      name: "Start dictation",
     });
     const capsule = button.closest("section");
 
@@ -437,7 +470,7 @@ describe("FloatingVoiceWindow", () => {
     render(<FloatingVoiceWindow />);
 
     const button = await screen.findByRole("button", {
-      name: "Stop recording",
+      name: "Stop dictation",
     });
     expect(button).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByLabelText("Recording wave")).toBeInTheDocument();
@@ -497,7 +530,7 @@ describe("FloatingVoiceWindow", () => {
     render(<FloatingVoiceWindow />);
 
     expect(
-      await screen.findByRole("button", { name: "Start recording" }),
+      await screen.findByRole("button", { name: "Start dictation" }),
     ).toBeEnabled();
     expect(screen.getByText("Inserted transcript.")).toBeInTheDocument();
   });
@@ -517,7 +550,7 @@ describe("FloatingVoiceWindow", () => {
       await screen.findByText("Insertion failed: target changed"),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Start recording" }),
+      screen.getByRole("button", { name: "Start dictation" }),
     ).toBeEnabled();
   });
 
@@ -555,7 +588,7 @@ describe("FloatingVoiceWindow", () => {
     expect(screen.queryByText("Couldn’t insert text")).not.toBeInTheDocument();
     expect(setVoiceCapsuleSizeMode).toHaveBeenLastCalledWith("compact");
 
-    const record = screen.getByRole("button", { name: "Start recording" });
+    const record = screen.getByRole("button", { name: "Start dictation" });
     fireEvent.pointerEnter(record);
     expect(screen.getByRole("button", { name: "Copy text" })).toBeEnabled();
     expect(startManualDictation).not.toHaveBeenCalled();
@@ -584,7 +617,7 @@ describe("FloatingVoiceWindow", () => {
 
     const copyButton = screen.getByRole("button", { name: "Copy text" });
     const openVaakButton = screen.getByRole("button", { name: "Open Vaak" });
-    const capsule = screen.getByRole("button", { name: "Start recording" }).closest("section");
+    const capsule = screen.getByRole("button", { name: "Start dictation" }).closest("section");
 
     expect(capsule).toHaveClass("cursor-pointer");
     expect(copyButton).toHaveClass("cursor-pointer");
@@ -631,7 +664,7 @@ describe("FloatingVoiceWindow", () => {
 
     render(<FloatingVoiceWindow />);
 
-    const capsule = screen.getByRole("button", { name: "Start recording" }).closest("section");
+    const capsule = screen.getByRole("button", { name: "Start dictation" }).closest("section");
 
     expect(screen.getByRole("dialog", { name: "Couldn’t insert text" })).toBeInTheDocument();
     expect(capsule).toHaveClass("h-[30px]", "w-[50px]", "shrink-0");
@@ -693,7 +726,7 @@ describe("FloatingVoiceWindow", () => {
       await Promise.resolve();
     });
 
-    const capsule = screen.getByRole("button", { name: "Start recording" }).closest("section");
+    const capsule = screen.getByRole("button", { name: "Start dictation" }).closest("section");
     const main = capsule?.closest("main");
 
     expect(main).toHaveClass("items-end");
@@ -763,7 +796,7 @@ describe("FloatingVoiceWindow", () => {
 
     await Promise.resolve();
     expect(setVoiceCapsuleSizeMode).toHaveBeenLastCalledWith("compact");
-    fireEvent.pointerEnter(screen.getByRole("button", { name: "Start recording" }));
+    fireEvent.pointerEnter(screen.getByRole("button", { name: "Start dictation" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     vi.useRealTimers();
@@ -941,7 +974,7 @@ describe("FloatingVoiceWindow", () => {
     render(<FloatingVoiceWindow />);
 
     const button = await screen.findByRole("button", {
-      name: "Start recording",
+      name: "Start dictation",
     });
 
     button.dispatchEvent(
@@ -989,7 +1022,7 @@ describe("FloatingVoiceWindow", () => {
     render(<FloatingVoiceWindow />);
 
     const button = await screen.findByRole("button", {
-      name: "Start recording",
+      name: "Start dictation",
     });
 
     button.dispatchEvent(
@@ -1027,7 +1060,7 @@ describe("FloatingVoiceWindow", () => {
     render(<FloatingVoiceWindow />);
 
     const button = await screen.findByRole("button", {
-      name: "Start recording",
+      name: "Start dictation",
     });
 
     button.dispatchEvent(
@@ -1071,7 +1104,7 @@ describe("FloatingVoiceWindow", () => {
     render(<FloatingVoiceWindow />);
 
     const button = await screen.findByRole("button", {
-      name: "Start recording",
+      name: "Start dictation",
     });
 
     button.dispatchEvent(
@@ -1117,7 +1150,7 @@ describe("FloatingVoiceWindow", () => {
     render(<FloatingVoiceWindow />);
 
     const button = await screen.findByRole("button", {
-      name: "Start recording",
+      name: "Start dictation",
     });
 
     button.dispatchEvent(
