@@ -76,7 +76,7 @@
         <p>The <a href="https://github.com/ContextGridTechnologies/vaak/blob/v0.1.17/apps/desktop/src/features/providers/providerCatalog.ts">release’s provider list</a> includes OpenAI, Azure OpenAI, AssemblyAI, Deepgram, ElevenLabs and Smallest AI. Groq is marked “Coming soon” in this version.</p>
         <p>Vaak charges no subscription fee for using your own key. The provider may charge for transcription. If you’re budgeting for a team, <a href="/blog/pay-as-you-go-vs-subscription-dictation/">compare three months of actual usage</a> before committing to a plan. <a href="/#pricing">Managed Vaak</a> is a separate private pilot. Public credit purchases are still closed.</p>
 
-        <h2>Can I dictate in Hindi or Hinglish?</h2>
+        <h2 id="hindi-dictation">Can I dictate in Hindi or Hinglish?</h2>
         <p>Try a short example before committing to a provider. In the <a href="https://github.com/ContextGridTechnologies/vaak/blob/v0.1.17/apps/desktop/src/features/dictation/hooks/useDictationLoop.ts#L491-L496">v0.1.17 recording workflow</a>, Vaak requests English when you use your own key. The separate managed pilot requests automatic language detection. If you say <span lang="hi">“कल मिलते हैं”</span>, check whether you get those words in Devanagari or <span lang="hi-Latn">“kal milte hain”</span> in English letters. This release doesn’t guarantee either script.</p>
 
         <h2>Does local-first mean offline?</h2>
