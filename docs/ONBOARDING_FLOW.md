@@ -10,19 +10,9 @@ must not make login feel required for local dictation.
 
 ## Product Decision
 
-Use a three-path model:
+The desktop setup choices are **Managed Vaak**, **Use your API key** and **On this computer**. The internal mode named `local` retains its historical meaning of a user-provided key. The new `device` mode runs downloaded speech models or an explicitly selected local Ollama audio model. For the current device path see [local transcription](LOCAL_TRANSCRIPTION.md).
 
-- Local setup
-- Sign in for sync
-- Managed Vaak
-
-Only local setup is active for Milestone 1. The other paths can be visible as
-future options, but they should not block the local product.
-
-Avoid presenting "local models" as a primary choice until Vaak supports actual
-local inference such as local Whisper, Ollama, or another on-device model path.
-The current working path is a local desktop app with bring-your-own provider
-keys.
+The sections below describe the earlier onboarding design.
 
 ## First-Run Decision Tree
 

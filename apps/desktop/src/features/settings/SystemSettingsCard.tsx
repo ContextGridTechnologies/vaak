@@ -12,6 +12,7 @@ import {
   getSystemSettings,
   isTauriRuntime,
   saveSystemSettings,
+  type DictationLanguage,
   type DictationMode,
 } from "@/lib/tauri";
 
@@ -23,6 +24,7 @@ export function SystemSettingsCard() {
   const [dictationMode, setDictationMode] = useState<DictationMode>(
     DEFAULT_DICTATION_MODE,
   );
+  const [dictationLanguage, setDictationLanguage] = useState<DictationLanguage>();
   const [launchOnStartup, setLaunchOnStartup] = useState(true);
   const [showSkippedTranscripts, setShowSkippedTranscripts] = useState(false);
   const [analyticsEnabled, setAnalyticsEnabled] = useState(() =>
@@ -44,6 +46,7 @@ export function SystemSettingsCard() {
       .then((settings) => {
         if (!cancelled) {
           setDictationMode(settings.dictationMode);
+          setDictationLanguage(settings.dictationLanguage);
           setLaunchOnStartup(settings.launchOnStartup);
           setShowSkippedTranscripts(settings.showSkippedTranscripts);
           setError(null);
@@ -68,6 +71,7 @@ export function SystemSettingsCard() {
 
     try {
       const savedSettings = await saveSystemSettings({
+        dictationLanguage,
         dictationMode,
         launchOnStartup: nextValue,
         showSkippedTranscripts,
@@ -100,6 +104,7 @@ export function SystemSettingsCard() {
 
     try {
       const savedSettings = await saveSystemSettings({
+        dictationLanguage,
         dictationMode,
         launchOnStartup,
         showSkippedTranscripts: nextValue,

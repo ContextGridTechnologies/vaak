@@ -1,3 +1,4 @@
+import { DeviceSpeech } from "@/features/settings/speech-provider/DeviceSpeech";
 import { ManagedAccount } from "@/features/settings/ManagedAccount";
 import { useState } from "react";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
@@ -12,6 +13,7 @@ import {
 } from "./components";
 
 type ProviderSetupStepProps = {
+  device?: boolean;
   managed?: boolean;
   error: string | null;
   onBack: () => void;
@@ -19,6 +21,7 @@ type ProviderSetupStepProps = {
 };
 
 export function ProviderSetupStep({
+  device = false,
   managed = false,
   error,
   onBack,
@@ -32,18 +35,19 @@ export function ProviderSetupStep({
         <OnboardingProgressHeader
           step={managed ? 2 : 3}
           totalSteps={5}
+          device={device}
           managed={managed}
-          title={managed ? "Connect your Vaak account" : "Connect a speech provider"}
-          description={
+          title={device ? "Choose your speech model" : managed ? "Connect your Vaak account" : "Connect a speech provider"}
+          description={device ? "Test a local model with a sample clip before continuing." :
             managed
               ? "Check your credit balance and select Managed Vaak for dictation."
               : "Saving your key sends a short test clip to your chosen provider."
           }
         />
       }
-      footerHint={
+      footerHint={device ? "Your model stays selected after you restart Vaak." :
         managed
-          ? "Prefer your own API key? Go back and choose Local setup."
+          ? "Prefer your own API key? Go back and choose Use your API key."
           : "Provider keys stay on this device."
       }
     >
@@ -52,7 +56,7 @@ export function ProviderSetupStep({
         className="mx-auto w-full gap-0 rounded-2xl border bg-card py-0 shadow-none ring-0"
       >
         <CardContent className="flex flex-col gap-4 p-5 sm:p-6 [@media(max-height:660px)]:py-4">
-          {managed ? <ManagedAccount onReady={setProviderVerified} /> : <SpeechProviderSettings
+          {device ? <DeviceSpeech onVerified={setProviderVerified} /> : managed ? <ManagedAccount onReady={setProviderVerified} /> : <SpeechProviderSettings
             variant="onboarding"
             onOnboardingVerifiedChange={setProviderVerified}
           />}

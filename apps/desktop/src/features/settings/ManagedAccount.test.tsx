@@ -30,7 +30,7 @@ describe("ManagedAccount", () => {
       const ready = vi.fn();
       renderApp(<ManagedAccount onReady={ready} />);
       await screen.findByText("Available credits");
-      expect(screen.getByRole("button", { name: "Managed Vaak selected" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Using Vaak credits" })).toBeDisabled();
       expect(ready).not.toHaveBeenCalledWith(true);
       await expect(verifyOnboardingProviderTranscription("vaak")).rejects.toThrow();
     },
@@ -134,7 +134,7 @@ describe("ManagedAccount", () => {
     const ready = vi.fn();
     renderApp(<ManagedAccount onReady={ready} />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button",{name:"Use Managed Vaak"}));
+    await user.click(await screen.findByRole("button",{name:"Use Vaak credits"}));
     await waitFor(() => expect(ready).toHaveBeenLastCalledWith(true));
     await user.click(screen.getByText("Credits and billing"));
     expect(screen.getByText("Available credits")).toBeVisible();
@@ -160,7 +160,7 @@ describe("ManagedAccount", () => {
     renderApp(<ManagedAccount onReady={ready} />);
     await userEvent.setup().click(await screen.findByRole("button",{name:"Sign in with Google"}));
     expect(await screen.findByText(/test@example.com/)).toBeInTheDocument();
-    expect(screen.getByRole("button",{name:"Managed Vaak selected"})).toBeDisabled();
+    expect(screen.getByRole("button",{name:"Using Vaak credits"})).toBeDisabled();
     expect(ready).toHaveBeenLastCalledWith(false);
     expect(tauri.calls.filter(call => call.command === "cloud_login")).toHaveLength(1);
     expect(tauri.calls.some(call => /transcribe_recording|provider_key/.test(call.command))).toBe(false);
@@ -195,7 +195,7 @@ describe("ManagedAccount", () => {
     renderApp(<ManagedAccount onReady={ready} />);
     await screen.findByText("Available credits");
     expect(ready).toHaveBeenLastCalledWith(false);
-    expect(screen.getByRole("button",{name:"Managed Vaak selected"})).toBeDisabled();
+    expect(screen.getByRole("button",{name:"Using Vaak credits"})).toBeDisabled();
     expect(screen.getByText("0")).toBeVisible();
   });
 });

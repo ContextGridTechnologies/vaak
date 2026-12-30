@@ -292,9 +292,31 @@ describe("HomePanel", () => {
     expect(screen.queryByText("Original")).not.toBeInTheDocument();
     expect(screen.queryByText("Processed")).not.toBeInTheDocument();
     expect(screen.queryByText("Text input")).not.toBeInTheDocument();
-    expect(screen.getByText("OpenAI · gpt-4o-mini-transcribe")).toBeInTheDocument();
+    expect(screen.getByText("OpenAI · GPT-4o mini Transcribe")).toBeInTheDocument();
     expect(screen.queryByText("Capture record")).not.toBeInTheDocument();
     expect(screen.queryByText("Versioned record")).not.toBeInTheDocument();
+  });
+
+  it("shows real model names while keeping history controls for records without a model", async () => {
+    const providers = [
+      { providerId: "device", modelId: "base" },
+      { providerId: "device", modelId: "ollama/gemma4:e2b" },
+      { providerId: "assemblyai", modelId: "universal-3-5-pro" },
+      { providerId: "vaak", modelId: "managed-v1" },
+      { providerId: "openai", modelId: null },
+      null,
+    ];
+    getRecentDictationRecords.mockResolvedValue(providers.map((provider, i) => ({
+      ...makeRecord({ recordId: "record-" + i, capturedAt: "2025-05-19T10:23:31Z", finalText: "Hello " + i }),
+      provider,
+    })));
+    renderApp(<HomePanel />);
+    expect(await screen.findByText("Whisper Base · Local")).toBeVisible();
+    expect(screen.getByText("Ollama · gemma4:e2b · Local")).toBeVisible();
+    expect(screen.getByText("AssemblyAI · Universal-3.5 Pro")).toBeVisible();
+    expect(screen.queryByText(/Managed Vaak|managed-v1|Provider unknown|^OpenAI$/)).toBeNull();
+    expect(screen.getByTestId("activity-metadata-record-3")).toHaveTextContent("Play");
+    expect(screen.getByTestId("activity-metadata-record-4")).toHaveTextContent("Play");
   });
 
   it("calculates the top productivity hero from all local records, not only visible feed rows", async () => {
@@ -1241,7 +1263,7 @@ describe("HomePanel", () => {
     });
 
     expect(getRecentDictationRecords).toHaveBeenNthCalledWith(1, 15, 0);
-    expect(screen.getByText("On this device")).toBeInTheDocument();
+    expect(screen.getByText("Saved locally")).toBeInTheDocument();
     expect(screen.getByText("Transcript 15")).toBeInTheDocument();
     expect(screen.queryByText("Transcript 16")).not.toBeInTheDocument();
     await waitFor(() => {
@@ -1312,7 +1334,7 @@ describe("HomePanel", () => {
       },
     ]);
 
-    renderApp(<HomePanel />);
+    const view = renderApp(<HomePanel />);
 
     await user.click(
       await screen.findByRole("button", { name: "Play audio for Discord" }),
@@ -1326,6 +1348,8 @@ describe("HomePanel", () => {
     expect(exportSavedDictationAudio).not.toHaveBeenCalled();
     expect(revealItemInDir).not.toHaveBeenCalled();
     expect(pauseSpy).not.toHaveBeenCalled();
+    view.unmount();
+    expect(pauseSpy).toHaveBeenCalledOnce();
   });
 });
 

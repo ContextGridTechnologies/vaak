@@ -1,10 +1,11 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Clock3Icon, Loader2Icon, Mic, MicOff, Pause, Play, SquareIcon, VideoIcon } from "lucide-react";
+import { invoke as invokeTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 import { Button } from "@/components/ui/button";
 import { releaseMeetingMic, reserveMeetingMic } from "@/hooks/voiceMicrophone";
-import { invokeTauri, isTauriRuntime } from "@/lib/tauri/runtime";
+import { isTauriRuntime } from "@/lib/tauri/runtime";
 import { openMainWindow, setVoiceCapsuleSizeMode } from "@/lib/tauri";
 import { FloatingVoiceWindow } from "@/features/floating/FloatingVoiceWindow";
 
@@ -12,6 +13,14 @@ import { duration, type Action, type DetectedCall, type Status } from "./recorde
 
 type CapsuleStatus = Pick<Status, "phase" | "id" | "frames" | "systemAudio"> & { call: DetectedCall | null; quiet: boolean; quietMic?: boolean };
 type Offer = { id: string; nextAt: number; attempted?: boolean };
+
+// Only fixed event names, elapsed time and visibility. No call data or IPC error bodies.
+function promptEvent(checkpoint: string, elapsed = 0) {
+  void invokeTauri("record_startup_checkpoint", {
+    windowLabel: "voice-capsule", checkpoint: "meeting_prompt_" + checkpoint,
+    detail: "at_ms=" + Date.now() + " elapsed_ms=" + Math.max(0, Math.round(elapsed)) + " visibility=" + document.visibilityState,
+  }).catch(() => {});
+}
 
 export function MeetingCapsule() {
   const canYield = useRef(false);
@@ -31,6 +40,7 @@ export function MeetingCapsule() {
     let timer: number;
     let currentOffer: Offer | undefined;
     let pendingOffer: Offer | undefined;
+    let pollFailed = false;
     async function poll() {
       const started = generation;
       const checkedAt = Date.now();
@@ -38,6 +48,11 @@ export function MeetingCapsule() {
       try {
         const next = await invokeTauri<CapsuleStatus>("meeting_capsule_status", { discover: canYield.current });
         if (closed || generation !== started) return;
+        if (pollFailed) promptEvent("poll_recovered", Date.now() - checkedAt);
+        pollFailed = false;
+        // Count scan time toward the normal polling interval. Two joined
+        // readings still have to clear the native 600 ms stability check.
+        delay = Math.max(610, delay - (Date.now() - checkedAt));
         currentOffer = undefined;
         verified.current = undefined;
         if (next.call && !next.call.micOnly && next.phase === "idle" && !next.id) {
@@ -62,6 +77,8 @@ export function MeetingCapsule() {
         }
       } catch {
         if (!closed && generation === started) {
+          if (!pollFailed) promptEvent("poll_failed", Date.now() - checkedAt);
+          pollFailed = true;
           verified.current = undefined;
           setStatus(undefined);
         }
@@ -110,7 +127,10 @@ export function MeetingCapsule() {
         setView(busy ? "meeting" : "voice");
       })
       .catch((e) => {
-        if (!closed && !generation) console.warn("Could not confirm microphone availability.", e);
+        if (!closed && !generation) {
+          promptEvent("voice_unavailable");
+          console.warn("Could not confirm microphone availability.", e);
+        }
       });
     return () => {
       closed = true;
@@ -145,6 +165,7 @@ export function MeetingCapsule() {
               verified.current = undefined;
               const offer = offers.current.find(item => item.id === (call.offerId ?? call.id));
               if (!offer) return;
+              if (!starting) promptEvent(remind ? "remind" : "skip");
               if (!starting && call.offerId) {
                 // Native suppression survives a capsule reload. Keep the local
                 // suppression too, including while an older poll is in flight.
@@ -183,6 +204,35 @@ function MeetPrompt({ call, dismiss, onAttempt, stillVerified }: {
   const [opening, setOpening] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  const dialog = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const mounted = performance.now();
+    let previous = "";
+    // StrictMode replays the initial effect before paint. Only count the
+    // committed dialog, once, even when React runs the effect twice.
+    function reportLayout() {
+      const bounds = dialog.current?.getBoundingClientRect();
+      if (!bounds) return;
+      if (!previous) promptEvent("mounted", performance.now() - mounted);
+      const fits = bounds.width > 0 && bounds.height > 0 && bounds.left >= -1 && bounds.top >= -1 &&
+        bounds.right <= window.innerWidth + 1 && bounds.bottom <= window.innerHeight + 1;
+      const state = document.hidden ? "hidden" : fits ? "in_view" : "clipped";
+      if (state !== previous) promptEvent(state, performance.now() - mounted);
+      previous = state;
+    }
+    const frame = window.requestAnimationFrame(reportLayout);
+    const fallback = window.setTimeout(reportLayout, 250);
+    window.addEventListener("resize", reportLayout);
+    document.addEventListener("visibilitychange", reportLayout);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(fallback);
+      window.removeEventListener("resize", reportLayout);
+      document.removeEventListener("visibilitychange", reportLayout);
+      if (previous) promptEvent("unmounted", performance.now() - mounted);
+    };
+  }, []);
+
   const [seconds, setSeconds] = useState(10);
   const sending = useRef(false);
   const provider = call.provider === "teams" ? "Teams" : call.provider === "zoom" ? "Zoom" : "Meet";
@@ -214,11 +264,13 @@ function MeetPrompt({ call, dismiss, onAttempt, stillVerified }: {
     if (sending.current) return;
     sending.current = true;
     onAttempt();
+    promptEvent(automatic ? "auto_requested" : "record_clicked");
     setOpening(true);
     try {
       await invokeTauri<void>("meeting_open_detected", { id: call.id, systemAudio: true, ...(automatic ? { automatic } : {}) });
       dismiss(false, true);
     } catch {
+      promptEvent("recheck_failed");
       sending.current = false;
       setFailed(true);
       setOpening(false);
@@ -227,6 +279,7 @@ function MeetPrompt({ call, dismiss, onAttempt, stillVerified }: {
 
   return (
     <section
+      ref={dialog}
       role="dialog"
       aria-labelledby="meet-question"
       aria-describedby="meet-hint"

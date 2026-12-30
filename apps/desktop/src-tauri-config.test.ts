@@ -167,6 +167,8 @@ describe("Tauri security configuration", () => {
         "core:event:default",
         "core:window:allow-start-dragging",
         "core:window:allow-set-position",
+        "allow-get-system-settings",
+        "allow-get-dictation-profile",
         "allow-get-assemblyai-voice-agent-token",
         "allow-execute-voice-agent-tool",
         "allow-resolve-voice-agent-tool-approval",
@@ -175,6 +177,7 @@ describe("Tauri security configuration", () => {
     expect(mainCapability.permissions).toContain("allow-get-mcp-connectors");
     expect(mainCapability.permissions).toContain("allow-set-mcp-tool-grant");
     expect(voiceCapsuleCapability.permissions).not.toContain("allow-get-mcp-connectors");
+    expect(voiceCapsuleCapability.permissions).not.toContain("allow-save-system-settings");
     expect(voiceCapsuleCapability.permissions).not.toContain("process:allow-restart");
     expect(voiceCapsuleCapability.permissions).not.toContain("opener:allow-open-url");
     const buildScript = readFileSync(
@@ -230,7 +233,7 @@ describe("Desktop release metadata", () => {
       libRs.indexOf(".invoke_handler(tauri::generate_handler!["),
       libRs.indexOf("])", libRs.indexOf(".invoke_handler(")),
     );
-    const registered = [...handler.matchAll(/(?:commands|meetings)::([a-z0-9_]+)/g)].map(
+    const registered = [...handler.matchAll(/(?:commands|meetings|device)::(?:[a-z0-9_]+::)*([a-z0-9_]+)/g)].map(
       (match) => match[1],
     );
     const manifestBlock = buildRs.slice(

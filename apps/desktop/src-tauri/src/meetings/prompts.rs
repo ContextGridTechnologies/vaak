@@ -1,6 +1,6 @@
 //! Discovery offers recording by default. Only explicit Auto can start a countdown. Only opaque references, the provider and the browser reach the UI.
 #[cfg(any(windows, test))]
-use super::detection::Observation;
+use super::detection::{Observation, ScanTrace};
 #[cfg(windows)]
 use super::windows_meet;
 use super::{MeetBrowser, Phase, Provider, Recorder, Status, RATE};
@@ -126,6 +126,46 @@ pub(super) struct Prompts {
     candidate: Option<Candidate>,
     recent: Vec<RecentOffer>,
     hint: Option<MicHint>,
+    #[cfg(any(windows, test))]
+    log: PromptLog,
+}
+
+#[cfg(any(windows, test))]
+#[derive(Default)]
+struct PromptLog {
+    last_poll: Option<Instant>,
+    last_line: Option<(Instant, ScanTrace, &'static str, Option<Mode>)>,
+}
+
+#[cfg(any(windows, test))]
+impl PromptLog {
+    // One line on transitions, long stalls and at most one heartbeat per minute
+    // for an unchanged state. Never log HWNDs, call IDs, text, URLs or errors.
+    fn sample(
+        &mut self,
+        now: Instant,
+        trace: ScanTrace,
+        state: &'static str,
+        mode: Option<Mode>,
+    ) -> Option<u128> {
+        let gap = self
+            .last_poll
+            .replace(now)
+            .map_or(0, |prev| now.saturating_duration_since(prev).as_millis());
+        if let Some((last, prior, outcome, setting)) = self.last_line {
+            let age = now.saturating_duration_since(last);
+            if age < Duration::from_secs(60)
+                && trace == prior
+                && state == outcome
+                && mode == setting
+                && (gap < 3000 || age < Duration::from_secs(10))
+            {
+                return None;
+            }
+        }
+        self.last_line = Some((now, trace, state, mode));
+        Some(gap)
+    }
 }
 
 #[derive(Serialize)]
@@ -173,6 +213,54 @@ pub(super) const STALE: &str =
     "That call is no longer available. Return to the call or reconnect manually.";
 
 impl Prompts {
+    #[cfg(any(windows, test))]
+    pub(super) fn log_poll(&mut self, trace: ScanTrace, result: &'static str, start: Instant) {
+        let now = Instant::now();
+        if let Some(gap) = self.log.sample(now, trace, result, self.mode) {
+            let first_ms = self
+                .candidate
+                .as_ref()
+                .map_or(0, |c| now.saturating_duration_since(c.first).as_millis());
+            log::info!("meeting_detection mode={:?} browser={:?} provider={:?} stage={} tracked={} warmed={} result={} scan_ms={} gap_ms={} since_first_ms={}",
+                self.mode, trace.browser, trace.provider, trace.stage, trace.tracked, trace.warmed,
+                result, now.saturating_duration_since(start).as_millis(), gap, first_ms);
+        }
+    }
+
+    #[cfg(any(windows, test))]
+    pub(super) fn suggest_logged(
+        &mut self,
+        signal: Observation,
+        mic: Option<MeetBrowser>,
+        trace: ScanTrace,
+        start: Instant,
+    ) -> Option<Call> {
+        let observed = match &signal {
+            Observation::Active { .. } => "confirmed_once",
+            Observation::Ended { .. } => "ended",
+            Observation::Other { .. } => "not_call",
+            Observation::Lobby => "lobby",
+            Observation::Unknown => "unknown",
+        };
+        let call = self.suggest(signal, mic, Instant::now());
+        let result = match call.as_ref() {
+            Some(c) if c.mic_only => "mic_only_ignored",
+            Some(_) if observed == "unknown" => "offer_grace",
+            Some(c) if c.auto_record => "countdown",
+            Some(_) => "offer",
+            None if observed == "confirmed_once" => {
+                match self.candidate.as_ref().and_then(|c| c.dismissal) {
+                    Some(Dismissal::Skip) => "skipped",
+                    Some(Dismissal::RemindAt(_)) => "reminder_pending",
+                    None => observed,
+                }
+            }
+            None => observed,
+        };
+        self.log_poll(trace, result, start);
+        call
+    }
+
     fn enabled(&self) -> bool {
         matches!(self.mode, Some(Mode::Ask | Mode::Auto | Mode::AutoAll))
     }
@@ -469,6 +557,41 @@ pub(super) async fn recheck(recorder: &Recorder, id: &str) -> Result<(Call, u64)
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn diagnostic_events_cover_offer_suppression_and_poll_gaps_without_call_details() {
+        let now = Instant::now();
+        let trace = ScanTrace {
+            stage: "controls",
+            browser: Some(MeetBrowser::Chrome),
+            provider: Some(Provider::Meet),
+            ..Default::default()
+        };
+        let mut p = Prompts::default();
+        p.set(Mode::Ask);
+        assert!(p.suggest_logged(active(870123), None, trace, now).is_none());
+        assert_eq!(p.log.last_line.unwrap().2, "confirmed_once");
+        p.candidate.as_mut().unwrap().first = now - Duration::from_secs(1);
+        let call = p.suggest_logged(active(870123), None, trace, now).unwrap();
+        assert_eq!(p.log.last_line.unwrap().2, "offer");
+        p.dismiss(&call.offer_id, false, Instant::now()).unwrap();
+        assert!(p.suggest_logged(active(870123), None, trace, now).is_none());
+        assert_eq!(p.log.last_line.unwrap().2, "skipped");
+        let sample = |p: &mut Prompts, secs| {
+            p.log.sample(
+                now + Duration::from_secs(secs),
+                trace,
+                "skipped",
+                Some(Mode::Ask),
+            )
+        };
+        assert_eq!(sample(&mut p, 1), None);
+        assert_eq!(sample(&mut p, 13), Some(12000));
+        for i in 14..73 {
+            assert_eq!(sample(&mut p, i), None);
+        }
+        assert_eq!(sample(&mut p, 73), Some(1000));
+    }
+
     fn active(key: u64) -> Observation {
         Observation::Active {
             provider: Provider::Meet,

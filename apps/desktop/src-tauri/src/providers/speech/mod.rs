@@ -96,6 +96,56 @@ pub fn provider_status(
     })
 }
 
+// Only expose languages verified for the model. An audio-capable Ollama
+// tag or a custom deployment name does not establish its supported languages.
+pub(crate) fn dictation_languages(provider: &str, model: &str) -> &'static [&'static str] {
+    const MULTILINGUAL: &[&str] = &["en", "hi", "es", "fr", "de", "it", "pt"];
+    match (provider, model) {
+        ("vaak", _) => &["en", "hi"],
+        ("device", id) if id.starts_with("tinyasr-") => {
+            crate::device::tiny::pack(id).map_or(&[], |pack| pack.languages)
+        }
+        ("device", "tiny" | "base" | "small-q5_1" | "large-v3-turbo-q5_0")
+        | (
+            "openai" | "azure-openai",
+            "whisper-1"
+            | "gpt-4o-transcribe"
+            | "gpt-4o-mini-transcribe"
+            | "gpt-4o-transcribe-diarize",
+        )
+        | ("azure-ai-speech", _)
+        | ("assemblyai", "universal-3-5-pro" | "universal-3-pro" | "universal-2")
+        | ("elevenlabs", "scribe_v1" | "scribe_v2" | "scribe_v2_realtime")
+        | ("deepgram", "nova-3")
+        | ("smallest", "pulse") => MULTILINGUAL,
+        ("assemblyai", "u3-rt-pro" | "universal-streaming-multilingual") => {
+            &["en", "es", "fr", "de", "it", "pt"]
+        }
+        ("smallest", "pulse-pro") | ("assemblyai", "universal-streaming-english") => &["en"],
+        _ => &[],
+    }
+}
+
+pub(crate) fn check_dictation_language(
+    provider: &str,
+    model: &str,
+    language: Option<&str>,
+) -> Result<(), ProviderError> {
+    let Some(code) = language else { return Ok(()) };
+    let supported = dictation_languages(provider, model);
+    if (code == "multi" && provider == "deepgram" && model == "nova-3")
+        || (code == "en" && supported.is_empty() && provider != "device")
+        || supported.contains(&code)
+    {
+        return Ok(());
+    }
+    Err(ProviderFailure::InvalidRequest(
+        "This model does not support the selected language. Check Output language on Dictation."
+            .into(),
+    )
+    .into())
+}
+
 pub async fn transcribe(
     provider_id: &str,
     input: TranscriptionInput,
@@ -116,6 +166,16 @@ pub async fn transcribe(
         saved_prompt,
         prompt_enabled,
     )?;
+    let model = input
+        .model
+        .as_deref()
+        .or_else(|| provider_config.as_ref()?.deployment_id.as_deref())
+        .unwrap_or_default();
+    let language = input
+        .language
+        .as_deref()
+        .map(|value| value.split('-').next().unwrap_or(value));
+    check_dictation_language(provider_id, model, language)?;
 
     match provider_id {
         openai::PROVIDER_ID => {
@@ -367,6 +427,34 @@ pub(crate) fn transcription_prompt_supported(provider_id: &str, model: Option<&s
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn language_support_depends_on_model_not_just_provider() {
+        assert_eq!(dictation_languages("vaak", ""), &["en", "hi"]);
+        assert_eq!(dictation_languages("smallest", "pulse-pro"), &["en"]);
+        for (provider, model) in [
+            ("device", "base"),
+            ("smallest", "pulse"),
+            ("assemblyai", "universal-3-5-pro"),
+            ("elevenlabs", "scribe_v2_realtime"),
+            ("openai", "whisper-1"),
+        ] {
+            assert!(check_dictation_language(provider, model, Some("hi")).is_ok());
+            assert!(check_dictation_language(provider, model, Some("fr")).is_ok());
+        }
+        for (provider, model) in [
+            ("device", "ollama/custom"),
+            ("azure-openai", "my-deployment"),
+            ("smallest", "pulse-pro"),
+            ("assemblyai", "u3-rt-pro"),
+            ("assemblyai", "universal-streaming-english"),
+        ] {
+            assert!(check_dictation_language(provider, model, Some("hi")).is_err());
+            assert!(check_dictation_language(provider, model, None).is_ok());
+        }
+        assert!(check_dictation_language("deepgram", "nova-3", Some("multi")).is_ok());
+        assert!(check_dictation_language("vaak", "", Some("es")).is_err());
+    }
     use crate::providers::ProviderConfig;
     use std::fs;
     use std::path::PathBuf;

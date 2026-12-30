@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 type OnboardingProgressHeaderProps = {
   step: number;
   totalSteps: number;
+  device?: boolean;
   managed?: boolean;
   title: string;
   description?: string;
@@ -15,6 +16,7 @@ type OnboardingProgressHeaderProps = {
 export function OnboardingProgressHeader({
   step,
   totalSteps,
+  device = false,
   managed = false,
   title,
   description,
@@ -24,7 +26,7 @@ export function OnboardingProgressHeader({
   const stages = [
     { label: "Setup type", icon: SlidersHorizontalIcon },
     managed ? { label: "Account", icon: UserRoundIcon } : mic,
-    managed ? mic : { label: "Provider", icon: PlugIcon },
+    managed ? mic : { label: device ? "Speech model" : "Provider", icon: PlugIcon },
     { label: "Shortcut", icon: KeyboardIcon },
     { label: "Finish", icon: FlagIcon },
   ];

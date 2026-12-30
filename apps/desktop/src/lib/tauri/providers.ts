@@ -101,6 +101,7 @@ export type ElevenLabsStreamingStartResult = StreamingStartResult & {
 export type ElevenLabsStreamingAudioWrite = StreamingAudioWrite;
 
 export type SpeechProviderId =
+  | "device"
   | "vaak"
   | "openai"
   | "azure-openai"
@@ -141,6 +142,15 @@ export async function saveSpeechProviderSetup(input: {
   });
 }
 
+export type DictationProfile = {
+  languages: string[];
+  batchOnly: boolean;
+};
+
+export async function getDictationProfile(providerId: string): Promise<DictationProfile> {
+  return invokeTauri("get_dictation_profile", { providerId });
+}
+
 export async function getProviderConfig(
   providerId: string,
 ): Promise<ProviderConfig | null> {
@@ -169,6 +179,16 @@ export async function getSelectedSpeechProvider(): Promise<SpeechProviderId> {
   return invokeTauri("get_selected_speech_provider");
 }
 
+export async function deviceAudio(blob: Blob) {
+  if (blob.type !== "audio/wav") {
+    const { decodeAudioBlob, downmixAudioBuffer } = await import("@/features/home/retryAudioProcessing");
+    const { createWavBlob } = await import("@/hooks/audioProcessing");
+    const audio = await decodeAudioBlob(blob);
+    blob = createWavBlob(downmixAudioBuffer(audio), audio.sampleRate);
+  }
+  return Array.from(new Uint8Array(await blob.arrayBuffer()));
+}
+
 export async function transcribeRecording(input: {
   providerId: string;
   audioBlob: Blob;
@@ -177,14 +197,15 @@ export async function transcribeRecording(input: {
   prompt?: string;
   model?: string;
 }): Promise<TranscriptResult> {
-  const buffer = await input.audioBlob.arrayBuffer();
-  const audioBytes = Array.from(new Uint8Array(buffer));
+  const device = input.providerId === "device";
+  const audioBytes = device ? await deviceAudio(input.audioBlob) :
+    Array.from(new Uint8Array(await input.audioBlob.arrayBuffer()));
 
   return invokeTauri("transcribe_recording", {
     providerId: input.providerId,
     ...(input.requestId ? {requestId: input.requestId} : {}),
     audioBytes,
-    mimeType: input.audioBlob.type || "audio/webm",
+    mimeType: device ? "audio/wav" : input.audioBlob.type || "audio/webm",
     language: input.language,
     prompt: input.prompt,
     model: input.model,
@@ -209,13 +230,14 @@ export async function saveTranscriptionPrompt(
 }
 
 export async function startAssemblyAiStreamingSession(input: {
+  language?: string;
   onEvent: (event: AssemblyAiStreamingEvent) => void;
 }): Promise<AssemblyAiStreamingStartResult> {
   const { Channel } = await import("@tauri-apps/api/core");
   const events = new Channel<AssemblyAiStreamingEvent>();
   events.onmessage = input.onEvent;
 
-  return invokeTauri("start_assemblyai_streaming_session", { events });
+  return invokeTauri("start_assemblyai_streaming_session", { events, language: input.language });
 }
 
 export async function sendAssemblyAiStreamingAudio(
@@ -235,13 +257,14 @@ export async function cleanupAssemblyAiStreamingSessions(): Promise<boolean> {
 }
 
 export async function startDeepgramStreamingSession(input: {
+  language?: string;
   onEvent: (event: DeepgramStreamingEvent) => void;
 }): Promise<DeepgramStreamingStartResult> {
   const { Channel } = await import("@tauri-apps/api/core");
   const events = new Channel<DeepgramStreamingEvent>();
   events.onmessage = input.onEvent;
 
-  return invokeTauri("start_deepgram_streaming_session", { events });
+  return invokeTauri("start_deepgram_streaming_session", { events, language: input.language });
 }
 
 export async function sendDeepgramStreamingAudio(
@@ -261,13 +284,14 @@ export async function cleanupDeepgramStreamingSessions(): Promise<boolean> {
 }
 
 export async function startElevenLabsStreamingSession(input: {
+  language?: string;
   onEvent: (event: ElevenLabsStreamingEvent) => void;
 }): Promise<ElevenLabsStreamingStartResult> {
   const { Channel } = await import("@tauri-apps/api/core");
   const events = new Channel<ElevenLabsStreamingEvent>();
   events.onmessage = input.onEvent;
 
-  return invokeTauri("start_elevenlabs_streaming_session", { events });
+  return invokeTauri("start_elevenlabs_streaming_session", { events, language: input.language });
 }
 
 export async function sendElevenLabsStreamingAudio(
@@ -287,13 +311,14 @@ export async function cleanupElevenLabsStreamingSessions(): Promise<boolean> {
 }
 
 export async function startSmallestStreamingSession(input: {
+  language?: string;
   onEvent: (event: SmallestStreamingEvent) => void;
 }): Promise<SmallestStreamingStartResult> {
   const { Channel } = await import("@tauri-apps/api/core");
   const events = new Channel<SmallestStreamingEvent>();
   events.onmessage = input.onEvent;
 
-  return invokeTauri("start_smallest_streaming_session", { events });
+  return invokeTauri("start_smallest_streaming_session", { events, language: input.language });
 }
 
 export async function sendSmallestStreamingAudio(

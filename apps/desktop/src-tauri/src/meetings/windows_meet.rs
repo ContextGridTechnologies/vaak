@@ -1,7 +1,7 @@
 //! Read-only. Inspect known browser or desktop call controls in a single window.
 pub(super) use super::detection::Observation;
 use super::{
-    detection::{decide, fingerprint, page, Page, Surface, LEAVE},
+    detection::{decide, fingerprint, page, Page, ScanTrace, Surface, LEAVE},
     MeetBrowser, Provider,
 };
 use std::path::PathBuf;
@@ -24,30 +24,38 @@ use windows::{
 };
 
 pub(super) fn scan() -> Observation {
+    foreground(&mut ScanTrace::default())
+}
+
+fn foreground(trace: &mut ScanTrace) -> Observation {
     let window = unsafe { GetForegroundWindow() };
-    let result = scan_window(window.0);
+    let result = inspect_window(window.0, trace);
     if unsafe { GetForegroundWindow() } == window {
         result
     } else {
+        trace.stage = "focus_changed";
         Observation::Unknown
     }
 }
 
 // Discovery may follow a call already seen in front when the user switches apps.
 // Picker verification still requires the actual foreground window via scan().
-pub(super) fn discover(previous: Option<(isize, u64)>) -> Observation {
-    let foreground = scan();
+pub(super) fn discover(previous: Option<(isize, u64)>, trace: &mut ScanTrace) -> Observation {
+    let foreground = foreground(trace);
     if matches!(foreground, Observation::Other { .. } | Observation::Unknown) {
         if let Some((window, expected)) = previous {
             if unsafe { GetForegroundWindow() }.0 != window {
-                let observed = scan_window(window);
-                return match observed {
-                    Observation::Active { key, .. } if key == expected => observed,
-                    Observation::Ended { .. } | Observation::Unknown | Observation::Lobby => {
-                        observed
-                    }
-                    _ => foreground,
+                let mut prior = ScanTrace {
+                    tracked: true,
+                    ..Default::default()
                 };
+                let observed = inspect_window(window, &mut prior);
+                if !matches!(observed, Observation::Other { .. })
+                    && !matches!(observed, Observation::Active { key, .. } if key != expected)
+                {
+                    *trace = prior;
+                    return observed;
+                }
             }
         }
     }
@@ -55,6 +63,11 @@ pub(super) fn discover(previous: Option<(isize, u64)>) -> Observation {
 }
 
 pub(super) fn scan_window(window: isize) -> Observation {
+    inspect_window(window, &mut ScanTrace::default())
+}
+
+fn inspect_window(window: isize, trace: &mut ScanTrace) -> Observation {
+    trace.stage = "window_unavailable";
     let hwnd = HWND(window);
     let Some(pid) = window_pid(hwnd) else {
         return Observation::Unknown;
@@ -68,12 +81,22 @@ pub(super) fn scan_window(window: isize) -> Observation {
     } else {
         None
     };
+    trace.browser = browser;
+    trace.provider = native;
+    trace.stage = "unsupported_window";
     let renderer = match browser {
         Some(_)
             if is_class(hwnd, "Chrome_WidgetWin_1")
                 && unsafe { GetAncestor(hwnd, GA_ROOTOWNER) } == hwnd =>
         {
             let Some(child) = selected_renderer(hwnd, pid) else {
+                trace.stage = "renderer_unavailable";
+                // A cold Chromium window can expose only its compositor until a
+                // client asks for accessibility. Wake the browser tree once per
+                // attempt. Never use that tree to approve a tab or a recording.
+                if !trace.tracked && unsafe { GetForegroundWindow() } == hwnd {
+                    trace.warmed = prime_browser(hwnd);
+                }
                 return Observation::Unknown;
             };
             child
@@ -83,17 +106,49 @@ pub(super) fn scan_window(window: isize) -> Observation {
     };
     // Only enter UIA on the polling thread, and release every interface before leaving COM.
     unsafe {
+        trace.stage = "automation_unavailable";
         if CoInitializeEx(None, COINIT_MULTITHREADED).is_err() {
             return Observation::Unknown;
         }
-        let result = inspect(hwnd, renderer, pid, browser, native);
+        let result = inspect(hwnd, renderer, pid, browser, native, trace);
         CoUninitialize();
         if window_pid(hwnd) != Some(pid)
             || (browser.is_some() && selected_renderer(hwnd, pid) != Some(renderer))
         {
+            trace.stage = "renderer_changed";
             return Observation::Unknown;
         }
         result.unwrap_or(Observation::Unknown)
+    }
+}
+
+fn automation() -> Result<IUIAutomation2> {
+    unsafe {
+        let uia: IUIAutomation2 = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER)?;
+        uia.SetConnectionTimeout(500)?;
+        uia.SetTransactionTimeout(500)?;
+        Ok(uia)
+    }
+}
+
+fn prime_browser(hwnd: HWND) -> bool {
+    unsafe {
+        if CoInitializeEx(None, COINIT_MULTITHREADED).is_err() {
+            return false;
+        }
+        let ready = automation()
+            .and_then(|uia| {
+                let toolbar = uia.CreatePropertyCondition(
+                    UIA_AutomationIdPropertyId,
+                    &VARIANT::from("view_1000"),
+                )?;
+                uia.ElementFromHandle(hwnd)?
+                    .FindFirst(TreeScope_Descendants, &toolbar)?;
+                Ok(())
+            })
+            .is_ok();
+        CoUninitialize();
+        ready
     }
 }
 
@@ -341,17 +396,18 @@ fn inspect(
     pid: u32,
     browser: Option<MeetBrowser>,
     native: Option<Provider>,
+    trace: &mut ScanTrace,
 ) -> Result<Observation> {
     unsafe {
-        let uia: IUIAutomation2 = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER)?;
-        uia.SetConnectionTimeout(500)?;
-        uia.SetTransactionTimeout(500)?;
+        let uia = automation()?;
+        trace.stage = "automation_root";
         let surface = (hwnd.0, pid, renderer.0);
         let root = uia.ElementFromHandle(renderer)?;
         if root.CurrentProcessId()? as u32 != pid {
             return Ok(Observation::Unknown);
         }
         if let Some(provider) = native {
+            trace.stage = "controls";
             return controls(
                 &uia,
                 &root,
@@ -364,6 +420,7 @@ fn inspect(
         let Some(browser) = browser else {
             return Ok(Observation::Unknown);
         };
+        trace.stage = "document_query";
         let document = uia.CreatePropertyCondition(
             UIA_ControlTypePropertyId,
             &VARIANT::from(UIA_DocumentControlTypeId.0),
@@ -374,9 +431,16 @@ fn inspect(
             TreeScope_Subtree,
             &uia.CreateAndCondition(&document, &visible)?,
         )?;
-        if docs.Length()? != 1 {
+        let count = docs.Length()?;
+        if count != 1 {
+            trace.stage = if count == 0 {
+                "document_missing"
+            } else {
+                "multiple_documents"
+            };
             return Ok(Observation::Unknown);
         }
+        trace.stage = "document_route";
         let doc = docs.GetElement(0)?;
         let (provider, key) = match document_page(&doc, surface)? {
             Some(Page::Call(provider, key)) => (provider, key),
@@ -384,13 +448,21 @@ fn inspect(
             None => return Ok(Observation::Unknown),
         };
 
+        trace.provider = Some(provider);
+        trace.stage = "controls_query";
         let observation = controls(&uia, &doc, provider, Some(browser), hwnd.0, key)?;
+        trace.stage = "document_changed";
         if doc.CurrentIsOffscreen()?.as_bool()
             || document_page(&doc, surface)? != Some(Page::Call(provider, key))
-            || !address_matches(&uia, surface, browser, provider, key)?
         {
             return Ok(Observation::Unknown);
         }
+        trace.stage = "address_unavailable";
+        if !address_matches(&uia, surface, browser, provider, key)? {
+            trace.stage = "address_unconfirmed";
+            return Ok(Observation::Unknown);
+        }
+        trace.stage = "controls";
         Ok(observation)
     }
 }

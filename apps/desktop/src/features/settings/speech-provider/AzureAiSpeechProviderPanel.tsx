@@ -1,6 +1,5 @@
 import type { FormEvent } from "react";
 
-import { Button } from "@/components/ui/button";
 import {
   Field,
   FieldError,
@@ -11,8 +10,10 @@ import { Input } from "@/components/ui/input";
 import type { ProviderStatus } from "@/lib/tauri";
 
 import { SAVED_KEY_PLACEHOLDER } from "./types";
+import { ProviderActions, type ProviderAction } from "./ProviderActions";
 
 type AzureAiSpeechProviderPanelProps = {
+  action?: ProviderAction;
   apiKey: string;
   endpoint: string;
   error?: string;
@@ -37,6 +38,7 @@ export function AzureAiSpeechProviderPanel({
   isSaving,
   isTesting,
   showTestButton = true,
+  action,
   status,
   onApiKeyChange,
   onEndpointChange,
@@ -96,22 +98,15 @@ export function AzureAiSpeechProviderPanel({
               </div>
             </Field>
 
-            <div className="flex flex-wrap gap-2 md:pl-[9rem]">
-              <Button type="submit" className="w-fit" disabled={disabled}>
-                {isSaving ? "Saving..." : "Save and use Azure AI Speech"}
-              </Button>
-              {showTestButton ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-fit"
-                  disabled={isLoading || isSaving || isTesting}
-                  onClick={onTest}
-                >
-                  {isTesting ? "Testing..." : "Test provider"}
-                </Button>
-              ) : null}
-            </div>
+            <ProviderActions
+              name="Azure AI Speech"
+              action={action}
+              disabled={disabled}
+              busy={isLoading || isSaving || isTesting}
+              isSaving={isSaving}
+              isTesting={isTesting}
+              onTest={showTestButton ? onTest : undefined}
+            />
           </FieldGroup>
         </div>
       </FieldGroup>

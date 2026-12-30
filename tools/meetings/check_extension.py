@@ -3,6 +3,7 @@ import base64
 import hmac
 import json
 import math
+import os
 import secrets
 import shutil
 import struct
@@ -15,6 +16,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from websockets.sync.server import serve
 
+EDGE = os.environ.get("VAAK_MEET_TEST_BROWSER") == "msedge"
 KEY=secrets.token_hex(32)
 ROOT=Path(__file__).resolve().parents[2]
 done=threading.Event()
@@ -27,7 +29,8 @@ def receive(ws):
     nonce=ws.recv(4)
     pair=nonce+" "+uuid.uuid4().hex
     ws.send(pair.split()[1]+" "+tag("desktop "+pair))
-    assert hmac.compare_digest(ws.recv(6),"chrome "+tag("record chrome "+pair))
+    browser = "edge" if EDGE else "chrome"
+    assert hmac.compare_digest(ws.recv(6),browser+" "+tag("record "+browser+" "+pair))
     print("Authorized private pairing",flush=True)
     ws.send("1 recording")
     data=[]
@@ -72,7 +75,7 @@ def main():
         manifest=json.loads((ext/"manifest.json").read_text())
         manifest["commands"]={"_execute_action":{"suggested_key":{"default":"Ctrl+Shift+9"}}}
         (ext/"manifest.json").write_text(json.dumps(manifest))
-        ctx=p.chromium.launch_persistent_context(str(Path(tmp)/'profile'),headless=False,channel="chromium",args=[
+        ctx=p.chromium.launch_persistent_context(str(Path(tmp)/'profile'),headless=EDGE,channel="msedge" if EDGE else "chromium",args=[
             '--disable-extensions-except='+str(ext),'--load-extension='+str(ext),'--disable-background-networking',
             '--disable-sync','--disable-audio-output','--deny-permission-prompts','--no-first-run',
             '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--disable-quic',
@@ -98,6 +101,12 @@ def main():
                 }""",hz)
                 tab.wait_for_function("fixtureContext.currentTime>0.1")
             print("READY",ctx.browser.version,worker.evaluate("chrome.commands.getAll()"),flush=True)
+            if EDGE:
+                # Trigger the real action in the disposable profile, without desktop focus or key injection.
+                client = ctx.browser.new_browser_cdp_session()
+                tabs = client.send("Target.getTargets", {"filter": [{"type": "tab"}]})["targetInfos"]
+                target, = [t["targetId"] for t in tabs if t["url"] == page.url]
+                client.send("Extensions.triggerAction", {"id": worker.url.split("/")[2], "targetId": target})
             previous=None
             started=False
             for i in range(140):
@@ -113,7 +122,7 @@ def main():
                     print("Native save acknowledged, original tab still selected for capture",flush=True)
                     return
                 page.wait_for_timeout(500)
-            assert done.is_set(), "Use Ctrl+Shift+9 once on the offline fixture."
+            assert done.is_set(), "No toolbar capture." if EDGE else "Use Ctrl+Shift+9 once on the offline fixture."
             page.goto("https://fixture.invalid/")
             for _ in range(40):
                 if len(outcome)==2:break

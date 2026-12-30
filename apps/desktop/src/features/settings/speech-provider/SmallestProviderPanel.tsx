@@ -1,6 +1,5 @@
 import type { FormEvent } from "react";
 
-import { Button } from "@/components/ui/button";
 import {
   Field,
   FieldError,
@@ -18,8 +17,10 @@ import {
 import type { ProviderStatus } from "@/lib/tauri";
 
 import { SAVED_KEY_PLACEHOLDER, SMALLEST_MODELS } from "./types";
+import { ProviderActions, type ProviderAction } from "./ProviderActions";
 
 type SmallestProviderPanelProps = {
+  action?: ProviderAction;
   apiKey: string;
   error?: string;
   headerMeta?: string;
@@ -44,6 +45,7 @@ export function SmallestProviderPanel({
   isTesting,
   model,
   showTestButton = true,
+  action,
   status,
   onApiKeyChange,
   onModelChange,
@@ -106,22 +108,15 @@ export function SmallestProviderPanel({
               </div>
             </Field>
 
-            <div className="flex flex-wrap gap-2 md:pl-[9rem]">
-              <Button type="submit" className="w-fit" disabled={disabled}>
-                {isSaving ? "Saving..." : "Save and use Smallest AI"}
-              </Button>
-              {showTestButton ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-fit"
-                  disabled={isLoading || isSaving || isTesting}
-                  onClick={onTest}
-                >
-                  {isTesting ? "Testing..." : "Test provider"}
-                </Button>
-              ) : null}
-            </div>
+            <ProviderActions
+              name="Smallest AI"
+              action={action}
+              disabled={disabled}
+              busy={isLoading || isSaving || isTesting}
+              isSaving={isSaving}
+              isTesting={isTesting}
+              onTest={showTestButton ? onTest : undefined}
+            />
           </FieldGroup>
         </div>
       </FieldGroup>

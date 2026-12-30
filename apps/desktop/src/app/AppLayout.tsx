@@ -32,7 +32,6 @@ import {
 } from "@/lib/tauri";
 import appIconUrl from "../../src-tauri/icons/32x32.png?url";
 import { AccountProvider, SidebarAccount } from "@/features/account";
-import { OpenAccountContext } from "@/features/account/openAccount";
 import { recorder, validMeetingRequest, type DetectedCall } from "@/features/meetings/recorder";
 import { primarySections, utilitySections, type AppSection } from "./navigation";
 import {
@@ -317,10 +316,9 @@ export function AppLayout({ notice, children, meetingActive = false, onDetectedC
                 activeSection={settingsActiveSection}
                 setActiveSection={setSettingsActiveSection}
                 openSpeechProvider={() => activateAppSection("settings")}
+                openMcpCatalog={() => activateAppSection("mcps")}
               >
-                <OpenAccountContext.Provider value={openAccount}>
-                  {children}
-                </OpenAccountContext.Provider>
+                {children}
               </SettingsNavigationProvider>
             </ScrollArea>
           </SidebarInset>

@@ -26,12 +26,15 @@ async def me(user: AccountDep):
 async def wallet(user: AccountDep, service: WalletDep, database: DatabaseDep):
     """Read available credit after excluding in-flight reservations."""
     balance = await service.wallet(user["id"])
-    balance["liveEligible"] = (
+    eligible = (
         database.settings.managed_for(user["id"])
-        and bool(database.settings.assemblyai_api_key)
         and user["status"] == "active"
         and not user["billing_hold"]
-        and balance["availableMs"] >= 1000
+    )
+    # Saved audio has a known duration. Check its full cost against availableMs separately.
+    balance["batchEligible"] = eligible and bool(database.settings.groq_api_key)
+    balance["liveEligible"] = (
+        eligible and bool(database.settings.assemblyai_api_key) and balance["availableMs"] >= 1000
     )
     return balance
 

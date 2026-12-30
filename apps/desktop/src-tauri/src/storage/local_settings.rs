@@ -32,8 +32,13 @@ pub struct LocalSettingsStore {
 struct LocalSettings {
     #[serde(default = "default_version")]
     version: u32,
-    #[serde(default = "default_selected_speech_provider")]
-    selected_speech_provider: String,
+    // An explicit OpenAI selection must win over the legacy keyring, too.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    selected_speech_provider: Option<String>,
+    #[serde(default)]
+    device_model: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    tested_tinyasr: Vec<String>,
     #[serde(default)]
     provider_configs: BTreeMap<String, ProviderConfig>,
     #[serde(default)]
@@ -84,6 +89,8 @@ pub struct AppShellPreferences {
 pub struct SystemSettings {
     #[serde(default = "default_dictation_mode")]
     pub dictation_mode: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dictation_language: Option<String>,
     #[serde(default = "default_launch_on_startup")]
     pub launch_on_startup: bool,
     #[serde(default)]
@@ -173,7 +180,9 @@ impl Default for LocalSettings {
     fn default() -> Self {
         Self {
             version: SETTINGS_VERSION,
-            selected_speech_provider: default_selected_speech_provider(),
+            selected_speech_provider: None,
+            device_model: None,
+            tested_tinyasr: Vec::new(),
             provider_configs: BTreeMap::new(),
             transcription_prompt: None,
             transcription_prompt_enabled: default_transcription_prompt_enabled(),
@@ -205,6 +214,7 @@ impl Default for SystemSettings {
     fn default() -> Self {
         Self {
             dictation_mode: default_dictation_mode(),
+            dictation_language: None,
             launch_on_startup: default_launch_on_startup(),
             show_skipped_transcripts: false,
         }
@@ -236,26 +246,48 @@ impl LocalSettingsStore {
     {
         let _guard = self.lock()?;
         let mut settings = self.load_unlocked()?;
-        if settings.selected_speech_provider != DEFAULT_SPEECH_PROVIDER {
-            return Ok(settings.selected_speech_provider);
+        if let Some(provider) = settings.selected_speech_provider {
+            return Ok(provider);
         }
 
         if let Some(provider_id) = legacy_reader()? {
             let provider_id = provider_id.trim().to_string();
             if !provider_id.is_empty() {
-                settings.selected_speech_provider = provider_id.clone();
+                settings.selected_speech_provider = Some(provider_id.clone());
                 self.save_unlocked(&settings)?;
                 return Ok(provider_id);
             }
         }
 
-        Ok(settings.selected_speech_provider)
+        Ok(DEFAULT_SPEECH_PROVIDER.to_string())
+    }
+
+    pub fn device_model(&self) -> Result<Option<String>, ProviderError> {
+        let _guard = self.lock()?;
+        Ok(self.load_unlocked()?.device_model)
+    }
+
+    pub fn tested_tinyasr(&self) -> Result<Vec<String>, ProviderError> {
+        let _guard = self.lock()?;
+        Ok(self.load_unlocked()?.tested_tinyasr)
+    }
+
+    pub fn activate_device(&self, model: &str) -> Result<(), ProviderError> {
+        let _guard = self.lock()?;
+        let mut settings = self.load_unlocked()?;
+        settings.selected_speech_provider = Some("device".into());
+        settings.device_model = Some(model.into());
+        if crate::device::tiny::pack(model).is_some() {
+            settings.tested_tinyasr.retain(|id| id != model);
+            settings.tested_tinyasr.insert(0, model.into());
+        }
+        self.save_unlocked(&settings)
     }
 
     pub fn save_selected_speech_provider(&self, provider_id: &str) -> Result<(), ProviderError> {
         let _guard = self.lock()?;
         let mut settings = self.load_unlocked()?;
-        settings.selected_speech_provider = provider_id.to_string();
+        settings.selected_speech_provider = Some(provider_id.to_string());
         self.save_unlocked(&settings)
     }
 
@@ -425,7 +457,7 @@ impl LocalSettingsStore {
 
     pub fn save_onboarding_mode(&self, mode: &str) -> Result<OnboardingState, ProviderError> {
         let mode = mode.trim();
-        if !matches!(mode, "local" | "sync" | "managed") {
+        if !matches!(mode, "local" | "sync" | "managed" | "device") {
             return Err(
                 ProviderFailure::InvalidRequest("unsupported onboarding mode".to_string()).into(),
             );
@@ -575,10 +607,6 @@ fn default_version() -> u32 {
     SETTINGS_VERSION
 }
 
-fn default_selected_speech_provider() -> String {
-    DEFAULT_SPEECH_PROVIDER.to_string()
-}
-
 fn default_transcription_prompt_enabled() -> bool {
     true
 }
@@ -628,6 +656,16 @@ fn parse_settings(raw: &str) -> Result<LocalSettings, ProviderError> {
 fn normalize_system_settings(
     mut settings: SystemSettings,
 ) -> Result<SystemSettings, ProviderError> {
+    match settings.dictation_language.as_deref() {
+        None | Some("default") => settings.dictation_language = None,
+        Some("en" | "hi" | "hinglish" | "es" | "fr" | "de" | "it" | "pt") => {}
+        Some(code) if crate::device::tiny::PACKS.iter().any(|p| p.languages.contains(&code)) => {}
+        _ => {
+            return Err(
+                ProviderFailure::InvalidRequest("unsupported dictation language".into()).into(),
+            )
+        }
+    }
     settings.dictation_mode = match settings.dictation_mode.as_str() {
         "auto" | "balanced" => "streaming".to_string(),
         "streaming" | "fast" => "streaming".to_string(),
@@ -882,6 +920,29 @@ mod tests {
         assert!(json.contains("\"providerConfigs\""));
         assert!(json.contains("gpt-4o-mini-transcribe"));
         assert_no_provider_secrets(&json, &[provider_key_value, assemblyai_key_value]);
+    }
+
+    #[test]
+    fn explicit_openai_selection_survives_restart_after_legacy_migration() {
+        let dir = temp_config_dir("provider-restart");
+        let store = LocalSettingsStore::new(&dir);
+        store.save_transcription_prompt("Names", false).unwrap();
+        let legacy = || Ok(Some("assemblyai".to_string()));
+        assert_eq!(
+            store.selected_speech_provider_or_migrate(legacy).unwrap(),
+            "assemblyai"
+        );
+        store.activate_device("base").unwrap();
+        store.save_selected_speech_provider("openai").unwrap();
+
+        let reopened = LocalSettingsStore::new(&dir);
+        assert_eq!(
+            reopened
+                .selected_speech_provider_or_migrate(legacy)
+                .unwrap(),
+            "openai"
+        );
+        assert_eq!(reopened.device_model().unwrap().as_deref(), Some("base"));
     }
 
     #[test]
@@ -1212,12 +1273,21 @@ mod tests {
         let saved = store
             .save_system_settings(SystemSettings {
                 dictation_mode: "accurate".to_string(),
+                dictation_language: Some("hinglish".into()),
                 launch_on_startup: false,
                 show_skipped_transcripts: true,
             })
             .unwrap();
 
         assert_eq!(saved.dictation_mode, "standard");
+        assert_eq!(
+            LocalSettingsStore::new(&dir)
+                .system_settings()
+                .unwrap()
+                .dictation_language
+                .as_deref(),
+            Some("hinglish")
+        );
         assert!(!saved.launch_on_startup);
         assert!(saved.show_skipped_transcripts);
         assert!(
@@ -1235,6 +1305,29 @@ mod tests {
     }
 
     #[test]
+    fn tested_language_packs_survive_restart_in_preference_order() {
+        let dir = temp_config_dir("tinyasr-preference");
+        let store = LocalSettingsStore::new(&dir);
+        for id in ["tinyasr-hi-mr-ur", "tinyasr-ta-te-kn-ml", "tinyasr-hi-mr-ur", "base"] {
+            store.activate_device(id).unwrap();
+        }
+        let reopened = LocalSettingsStore::new(&dir);
+        assert_eq!(reopened.tested_tinyasr().unwrap(), ["tinyasr-hi-mr-ur","tinyasr-ta-te-kn-ml"]);
+    }
+
+    #[test]
+    fn dictation_language_is_optional_and_validated() {
+        let original: SystemSettings =
+            serde_json::from_str(r#"{"dictationMode":"streaming"}"#).unwrap();
+        assert_eq!(original.dictation_language, None);
+        assert!(normalize_system_settings(SystemSettings {
+            dictation_language: Some("unknown".into()),
+            ..original
+        })
+        .is_err());
+    }
+
+    #[test]
     fn rejects_invalid_dictation_mode() {
         let dir = temp_config_dir("invalid-dictation-mode");
         let store = LocalSettingsStore::new(&dir);
@@ -1242,6 +1335,7 @@ mod tests {
         let err = store
             .save_system_settings(SystemSettings {
                 dictation_mode: "turbo".to_string(),
+                dictation_language: None,
                 launch_on_startup: true,
                 show_skipped_transcripts: false,
             })

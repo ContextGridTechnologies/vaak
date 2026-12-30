@@ -2,13 +2,12 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AccountProvider } from "@/features/account/AccountProvider";
+import { createTauriCommandHarness } from "@/test/tauri";
 import { azureReadyStatus, openAiNeedsKeyStatus } from "@/test/fixtures";
 import { renderApp } from "@/test/render";
 
 import { SettingsPanel } from "./SettingsPanel";
-
-const openAccount = vi.hoisted(() => vi.fn());
-vi.mock("@/features/account/openAccount", () => ({ useOpenAccount: () => openAccount }));
 
 const providerApi = vi.hoisted(() => ({
   getProviderStatus: vi.fn(),
@@ -193,18 +192,28 @@ describe("SettingsPanel provider setup", () => {
     HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
   });
 
-  it("links to the account and keeps the saved managed provider distinct from a setup draft", async () => {
+  it("shows the saved account inline and keeps credits active while browsing API providers", async () => {
     const user = userEvent.setup();
+    const api = createTauriCommandHarness();
+    api.resolveCommand("get_selected_speech_provider", "vaak");
+    api.resolveCommand("cloud_capabilities", { loginEnabled: true, managedEnabled: true });
+    api.resolveCommand("cloud_account", { status: "active", id: "a", email: "me@example.com" });
+    api.resolveCommand("cloud_wallet", { availableMs: 60000, liveEligible: true });
+    api.resolveCommand("cloud_usage", { items: [] });
     providerApi.getSelectedSpeechProvider.mockResolvedValue("vaak");
-    renderApp(<SettingsPanel />);
+    renderApp(<AccountProvider><SettingsPanel /></AccountProvider>);
+    expect(await screen.findByText("Recent usage")).toBeVisible();
 
-    expect(await screen.findByText("Current provider. View your balance and usage.")).toBeInTheDocument();
+    const summary = await screen.findByRole("status", { name: "Dictation setup" });
+    expect(summary).toHaveTextContent("Next dictation");
+    expect(summary).toHaveTextContent("Vaak credits");
     expect(providerApi.getTranscriptionPromptSupport).not.toHaveBeenCalled();
-    expect(screen.queryByText("Recent usage")).not.toBeInTheDocument();
+    expect(screen.getByText("Available credits")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Using Vaak credits" })).toBeDisabled();
     expect(screen.queryByRole("heading", { name: "OpenAI" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Manage account" }));
-    expect(openAccount).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole("tab", { name: "Your API key" }));
     await user.click(screen.getByRole("button", { name: "OpenAI" }));
+    expect(summary).toHaveTextContent("Vaak credits");
     expect(screen.getByRole("heading", { name: "OpenAI" })).toBeInTheDocument();
     expect(screen.queryByText("Default provider: OpenAI")).not.toBeInTheDocument();
     expect(providerApi.saveSpeechProviderSetup).not.toHaveBeenCalled();
@@ -223,12 +232,12 @@ describe("SettingsPanel provider setup", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Choose the transcription provider Vaak uses for dictation.",
+        "Choose where your audio is transcribed and how you pay.",
       ),
     ).toBeInTheDocument();
     expect(
       screen
-        .getByText("Choose the transcription provider Vaak uses for dictation.")
+        .getByText("Choose where your audio is transcribed and how you pay.")
         .closest('[data-slot="card"]'),
     ).toBeNull();
     expect(screen.queryByText("Ready")).not.toBeInTheDocument();
@@ -637,7 +646,7 @@ describe("SettingsPanel provider setup", () => {
     });
     await user.clear(deploymentIdInput);
     await user.type(deploymentIdInput, "new-deployment");
-    await user.click(screen.getByRole("button", { name: "Save and use Azure OpenAI" }));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
       expect(providerApi.saveSpeechProviderSetup).toHaveBeenCalledWith({
@@ -689,7 +698,7 @@ describe("SettingsPanel provider setup", () => {
         status: "success",
       },
     );
-    expect(screen.getByText("Default provider: Azure OpenAI")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Dictation setup" })).toHaveTextContent("Azure OpenAI · GPT-4o Transcribe");
     expect(screen.queryByRole("heading", { name: "OpenAI" })).not.toBeInTheDocument();
   });
 

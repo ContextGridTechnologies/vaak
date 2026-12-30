@@ -27,6 +27,8 @@
     "allow-save-dictation-record",
     "allow-persist-dictation-audio",
     "allow-get-selected-speech-provider",
+    "allow-get-system-settings",
+    "allow-get-dictation-profile",
     "allow-get-assemblyai-voice-agent-token",
     "allow-execute-voice-agent-tool",
     "allow-resolve-voice-agent-tool-approval",

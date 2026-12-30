@@ -40,18 +40,19 @@ export function OnboardingModeChoice({
   }
   return (
     <OnboardingShell
+      contentClassName="max-w-[64rem]"
       header={
         <OnboardingProgressHeader
           step={1}
           totalSteps={5}
           managed={managedEnabled}
           title="Choose how to use Vaak"
-          description="Use Vaak credits or connect your own speech provider."
+          description="Use a downloaded model, your own provider or Vaak credits."
         />
       }
       footerHint="You can change this later in Settings."
     >
-        <section className="mx-auto grid w-full max-w-[56rem] justify-center grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-5 lg:gap-6">
+        <section className="mx-auto grid w-full max-w-[64rem] justify-center grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-5 lg:gap-6">
           {onboardingModeCards(managedEnabled).map((mode) => (
             <ChoiceCard
               key={mode.id}
@@ -66,7 +67,7 @@ export function OnboardingModeChoice({
               disabled={checkingManaged || Boolean(savingMode)}
               loading={savingMode === mode.id || (mode.id === "managed" && checkingManaged)}
               onClick={
-                mode.id === "managed" ? () => void selectManaged() : () => onSelectMode("local")
+                mode.id === "managed" ? () => void selectManaged() : () => onSelectMode(mode.id)
               }
             />
           ))}

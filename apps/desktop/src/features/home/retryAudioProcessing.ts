@@ -18,7 +18,7 @@ export async function analyzeAudioForRetry(
   };
 }
 
-async function decodeAudioBlob(audioBlob: Blob): Promise<AudioBuffer> {
+export async function decodeAudioBlob(audioBlob: Blob): Promise<AudioBuffer> {
   const AudioContextConstructor =
     window.AudioContext ?? window.webkitAudioContext;
   if (!AudioContextConstructor) {
@@ -34,7 +34,7 @@ async function decodeAudioBlob(audioBlob: Blob): Promise<AudioBuffer> {
   }
 }
 
-function downmixAudioBuffer(audioBuffer: AudioBuffer) {
+export function downmixAudioBuffer(audioBuffer: AudioBuffer) {
   if (audioBuffer.numberOfChannels === 0) {
     return new Float32Array();
   }

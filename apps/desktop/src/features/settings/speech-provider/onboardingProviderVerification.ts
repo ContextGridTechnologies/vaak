@@ -42,7 +42,7 @@ export async function verifyOnboardingProviderTranscription(
   return transcript;
 }
 
-async function loadOnboardingProviderTestAudio(): Promise<Blob> {
+export async function loadOnboardingProviderTestAudio(): Promise<Blob> {
   const response = await fetch(providerTestAudioUrl);
 
   if (!response.ok) {

@@ -94,8 +94,12 @@ pub(crate) async fn start_managed_session(
     state: Arc<ManagedDeepgramStreamingState>,
     events: tauri::ipc::Channel<DeepgramStreamingCommandEvent>,
     model: Option<String>,
+    language: Option<String>,
 ) -> Result<DeepgramStreamingStartResult, ProviderError> {
-    let config = DeepgramStreamingConfig::with_model(model)?;
+    let mut config = DeepgramStreamingConfig::with_model(model)?;
+    if let Some(language) = language {
+        config.language_code = language;
+    }
     let model_id = config.model.clone();
     let session = DeepgramStreamingSession::connect_with_config(api_key, config).await?;
     let snapshot = DeepgramStreamingSnapshot::new("pending".to_string(), model_id.clone());

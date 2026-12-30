@@ -73,7 +73,10 @@ fn accept(mut stream: TcpStream, host: &str, key: &str) -> Option<WebSocket<TcpS
         }
         stream.read_exact(&mut bytes[..len]).ok()?;
         let nonce = Uuid::new_v4().simple().to_string();
-        let page = PAGE.replace("__NONCE__", &nonce);
+        let page = PAGE.replace("__NONCE__", &nonce).replace(
+            "__TAB_AUDIO__",
+            include_str!("../../../../meetings-extension/tab-audio.js"),
+        );
         let headers = format!(
             "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\n\
              Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n\
@@ -230,7 +233,20 @@ impl Tab {
 
     #[cfg(any(windows, test))]
     pub(super) fn notice(&mut self, message: &'static str) {
-        let _ = self.socket.send(Message::text(message));
+        if self.socket.send(Message::text(message)).is_err() || self.epoch == 0 {
+            return;
+        }
+        // At a desktop stop the browser is still sending audio. Dropping the
+        // socket with unread packets can reset TCP and lose the save notice.
+        // Discard the tail until the browser closes, without waiting on a hung tab.
+        let deadline = Instant::now() + Duration::from_millis(500);
+        while Instant::now() < deadline {
+            match next_message(&mut self.socket) {
+                Ok(None) => sleep(Duration::from_millis(2)),
+                Ok(Some(Message::Close(_))) | Err(_) => break,
+                Ok(Some(_)) => {}
+            }
+        }
     }
 
     pub fn set_phase(&mut self, phase: Phase) -> Native<()> {

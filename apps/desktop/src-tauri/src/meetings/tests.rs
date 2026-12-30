@@ -1,6 +1,39 @@
 use super::*;
 use std::fs;
 
+#[cfg(all(windows, target_arch = "x86_64"))]
+#[test]
+#[ignore = "Needs isolated VAAK_SPEECH_QA with Whisper Base, runtime and bundled sample as fixture.wav"]
+fn base_meeting_clip_smoke() {
+    let dir = std::path::PathBuf::from(std::env::var_os("VAAK_SPEECH_QA").unwrap());
+    let input = fs::read(dir.join("fixture.wav")).unwrap();
+    let id = Uuid::new_v4().to_string();
+    let mut track = Track::new(&dir, &id, "Bundled speech sample").unwrap();
+    track.silence(RATE).unwrap();
+    track.push(&input[44..]).unwrap();
+    let end = track.frames;
+    track.silence(RATE).unwrap();
+    track.finish(false).unwrap();
+
+    let audio = speech_window(&dir, &id, RATE, end).unwrap();
+    assert_eq!(audio, input);
+    let text = tauri::async_runtime::block_on(crate::device::run(&dir, "base", audio)).unwrap();
+    println!("Base, {} frames: {text}", end - RATE);
+    assert!(text.to_lowercase().contains("wizard"));
+    let mut data = library::new_transcript(&dir, &id, RATE, end, "base".into(), None).unwrap();
+    data.parts.push(library::TranscriptPart {
+        start_frame: RATE,
+        end_frame: end,
+        text,
+    });
+    library::save_transcript(&dir, &id, &data).unwrap();
+    assert_eq!(
+        library::load_transcript(&dir, &id, RATE, end).unwrap(),
+        Some(data)
+    );
+    library::delete(&dir, &id).unwrap();
+}
+
 #[cfg(windows)]
 #[test]
 fn chrome_picker_ignores_other_chromium_browsers_and_requires_an_absolute_path() {
@@ -135,6 +168,7 @@ fn exercise_browser(soak: bool, simulate_stall: bool, toolbar: bool) {
                 "/../../../tools/meetings/check_meet.py"
             ))
             .args(soak.then_some("--soak"))
+            .args(simulate_stall.then_some("--desktop-stop"))
             .stdin(Stdio::piped())
             .spawn()
             .unwrap();
@@ -211,7 +245,7 @@ fn exercise_browser(soak: bool, simulate_stall: bool, toolbar: bool) {
         assert_eq!(change(Action::Resume).phase, Phase::Muted);
         wait(paused.frames + RATE / 2);
         let unmuted = change(Action::Unmute);
-        if toolbar {
+        if toolbar || simulate_stall {
             wait(unmuted.frames + 2 * RATE);
             recorder.shutdown(false);
         }
@@ -221,6 +255,10 @@ fn exercise_browser(soak: bool, simulate_stall: bool, toolbar: bool) {
     let status = recorder.lock().status.clone();
     track.mark_audio_warnings(&status);
     track.finish(false).unwrap();
+    if simulate_stall {
+        // Automatic stops can have packets in flight while the desktop finalizes the WAV.
+        std::thread::sleep(Duration::from_millis(300));
+    }
     tab.notice(status.tab_save_notice());
     drop(tab);
     let success = child.wait().unwrap().success();
@@ -228,7 +266,6 @@ fn exercise_browser(soak: bool, simulate_stall: bool, toolbar: bool) {
     let bytes = fs::read(path).unwrap();
     library::delete(&root, &id).unwrap();
     fs::remove_dir(root).unwrap();
-    assert!(success);
     assert!(status.heard_tab);
     assert_eq!(recording.tab_gap, status.tab_gap_frames != 0);
     assert!(recording.frames >= RATE * 4);
@@ -275,8 +312,10 @@ fn exercise_browser(soak: bool, simulate_stall: bool, toolbar: bool) {
             "Incomplete tab audio: {failures} bad windows and {:.3} s with mic alone",
             status.tab_gap_frames as f64 / RATE as f64
         );
+        assert!(success, "The browser did not confirm the automatic stop");
         return;
     }
+    assert!(success, "The browser did not confirm the save");
     assert_eq!(
         status.tab_gap_frames, 0,
         "Mic-only intervals in a continuous test stream"
@@ -1085,4 +1124,78 @@ fn automatic_titles_follow_the_verified_provider() {
         assert!(recording_title(String::new(), provider).starts_with(prefix));
         assert_eq!(recording_title("Custom".into(), provider), "Custom");
     }
+}
+
+#[test]
+fn selected_meeting_audio_is_bounded_and_partial_seconds_keep_their_cost() {
+    let root = std::env::temp_dir().join(Uuid::new_v4().to_string());
+    let id = Uuid::new_v4().to_string();
+    let mut track = Track::new(&root, &id, "Window selection").unwrap();
+    track.push(&[7, 0, 8, 0, 9, 0, 10, 0]).unwrap();
+    track.finish(false).unwrap();
+    let wav = speech_window(&root, &id, 1, 3).unwrap();
+    assert_eq!(wav[..44], library::header(2));
+    assert_eq!(&wav[44..], &[8, 0, 9, 0]);
+    assert!(speech_window(&root, &id, 2, 2).is_err());
+    assert!(speech_window(&root, &id, 3, 5).is_err());
+    assert_eq!(meeting_cost_ms(RATE * 60), 60000);
+    assert_eq!(meeting_cost_ms(RATE * 60 + 1), 61000);
+    library::delete(&root, &id).unwrap();
+    fs::remove_dir(&root).unwrap();
+}
+
+#[test]
+fn saved_transcripts_bind_the_route_account_and_next_window() {
+    use TranscriptAction::*;
+    assert!(authorized_local_model("base", None));
+    assert!(authorized_local_model("ollama/test", Some("ollama/test")));
+    assert!(!authorized_local_model("ollama/other", Some("tiny")));
+    assert!(!authorized_local_model("vaak", Some("vaak")));
+    let root = std::env::temp_dir().join(Uuid::new_v4().to_string());
+    let id = Uuid::new_v4().to_string();
+    let account = Uuid::new_v4().to_string();
+    let frames = 300 * RATE + 1;
+    let mut track = Track::new(&root, &id, "Managed").unwrap();
+    track.silence(frames).unwrap();
+    track.finish(false).unwrap();
+    let mut data =
+        library::new_transcript(&root, &id, 0, frames, "vaak".into(), Some(account.clone()))
+            .unwrap();
+    let step = |t: &library::Transcript, offset, action| {
+        validate_step(t, "vaak", Some(&account), offset, action)
+    };
+    assert!(step(&data, 0, Check).is_err());
+    assert!(step(&data, 0, Local).is_err());
+    assert!(step(&data, 1, Send).is_err());
+    assert!(validate_step(&data, "vaak", Some("different"), 0, Send).is_err());
+    let end = step(&data, 0, Send).unwrap();
+    assert_eq!(end, RATE * 300);
+    data.pending = Some(Uuid::new_v4().to_string());
+    assert!(step(&data, 0, Send).is_err());
+    assert_eq!(step(&data, 0, Check).unwrap(), end);
+    assert_eq!(step(&data, 0, Resend).unwrap(), end);
+    assert!(!released_or_rejected("cloud_network"));
+    assert!(!released_or_rejected("result_expired"));
+    assert!(!released_or_rejected("request_not_found"));
+    assert!(released_or_rejected("provider_failed"));
+    data.pending = None;
+    assert!(step(&data, 0, Renew).is_err());
+    data.expired = true;
+    library::save_transcript(&root, &id, &data).unwrap();
+    let expired = library::load_transcript(&root, &id, 0, frames)
+        .unwrap()
+        .unwrap();
+    assert!(step(&expired, 0, Send).is_err());
+    assert!(step(&expired, 0, Resend).is_err());
+    assert_eq!(step(&expired, 0, Renew).unwrap(), end);
+    data.expired = false;
+    data.parts.push(library::TranscriptPart {
+        start_frame: 0,
+        end_frame: end,
+        text: "done".into(),
+    });
+    assert!(step(&data, 0, Send).is_err());
+    assert_eq!(step(&data, end, Send).unwrap(), frames);
+    library::delete(&root, &id).unwrap();
+    fs::remove_dir(&root).unwrap();
 }

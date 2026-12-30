@@ -20,6 +20,7 @@ import {
   setVoiceCapsuleSizeMode,
   type VoiceCapsuleSizeModeResult,
 } from "@/lib/tauri";
+import { recordStartupCheckpoint } from "@/lib/tauri/runtime";
 import { cn } from "@/lib/utils";
 import type { VoiceAgentState } from "./useAssemblyAiVoiceAgent";
 
@@ -128,7 +129,10 @@ export function VoiceCapsule({
         if (!closed) setPlacement(result);
       },
       () => {
-        if (!closed) setPlacement(null);
+        if (!closed) {
+          void recordStartupCheckpoint({ windowLabel: "voice-capsule", checkpoint: "capsule_popup_resize_failed" }).catch(() => {});
+          setPlacement(null);
+        }
       },
     );
 

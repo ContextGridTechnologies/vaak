@@ -1,11 +1,11 @@
 //! A meeting owns one directory. Only finalized WAVs are playable.
 use super::{Native, MAX_FRAMES, RATE};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     fs::{self, File, OpenOptions},
     io::{self, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
-    time::{Instant, UNIX_EPOCH},
+    time::{Instant, SystemTime, UNIX_EPOCH},
 };
 use uuid::Uuid;
 
@@ -23,9 +23,11 @@ pub struct Recording {
     pub quiet_mic: bool,
     pub quiet_tab: bool,
     pub tab_gap: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub transcript_ranges: Vec<[u64; 2]>,
 }
 
-fn header(frames: u64) -> [u8; HEADER as usize] {
+pub(super) fn header(frames: u64) -> [u8; HEADER as usize] {
     let bytes = (frames * 2) as u32;
     let mut h =
         *b"RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\0\0\0\0\0\0\0\0\x02\0\x10\0data\0\0\0\0";
@@ -36,7 +38,7 @@ fn header(frames: u64) -> [u8; HEADER as usize] {
     h
 }
 
-fn checked(path: &Path) -> io::Result<fs::Metadata> {
+pub(super) fn checked(path: &Path) -> io::Result<fs::Metadata> {
     let meta = path.symlink_metadata()?;
     #[cfg(windows)]
     {
@@ -74,15 +76,215 @@ pub fn valid_title(value: &str) -> Native<()> {
     Ok(())
 }
 
+pub(super) fn atomic_write(path: &Path, bytes: &[u8]) -> Native<()> {
+    let temp = path.with_file_name(format!("{}.tmp", Uuid::new_v4()));
+    let mut file = File::create_new(&temp)?;
+    let result = file.write_all(bytes).and_then(|_| file.sync_all());
+    drop(file);
+    if let Err(e) = result.and_then(|_| fs::rename(&temp, path)) {
+        let _ = fs::remove_file(temp);
+        return Err(e.into());
+    }
+    Ok(())
+}
+
 fn save_title(dir: &Path, title: &str) -> Native<()> {
     valid_title(title)?;
-    let temp = dir.join(format!("{}.tmp", Uuid::new_v4()));
-    let mut file = File::create_new(&temp)?;
-    file.write_all(title.trim().as_bytes())?;
-    file.sync_all()?;
-    drop(file);
-    fs::rename(temp, dir.join("title.txt"))?;
-    Ok(())
+    atomic_write(&dir.join("title.txt"), title.trim().as_bytes())
+}
+
+// One checkpoint per exact selection. A model/account change must not silently
+// reuse an older request ID or turn a partial transcript into another job.
+pub(super) const MAX_TRANSCRIPT_BYTES: u64 = 8 * 1024 * 1024;
+pub(super) const MAX_PART_BYTES: usize = 64 * 1024;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct TranscriptPart {
+    pub start_frame: u64,
+    pub end_frame: u64,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct Transcript {
+    pub start_frame: u64,
+    pub end_frame: u64,
+    pub model: String,
+    pub account_id: Option<String>,
+    pub pending: Option<String>,
+    #[serde(default)]
+    pub expired: bool,
+    pub parts: Vec<TranscriptPart>,
+    version: u8,
+    meeting_id: String,
+    source_frames: u64,
+    source_modified: SystemTime,
+}
+
+pub(super) fn transcript_window(model: &str) -> u64 {
+    if model == "vaak" {
+        300 * RATE
+    } else {
+        60 * RATE
+    }
+}
+
+fn canonical_uuid(value: &str) -> bool {
+    Uuid::parse_str(value).is_ok_and(|id| id.to_string() == value)
+}
+
+impl Transcript {
+    pub(super) fn next_frame(&self) -> u64 {
+        self.parts.last().map_or(self.start_frame, |p| p.end_frame)
+    }
+
+    fn validate(&self) -> Native<()> {
+        let managed = self.model == "vaak";
+        if self.version != 1
+            || self.model.trim().is_empty()
+            || self.model.len() > 256
+            || self.model.chars().any(char::is_control)
+            || self.account_id.is_some() != managed
+            || self
+                .account_id
+                .as_deref()
+                .is_some_and(|id| !canonical_uuid(id))
+            || (self.expired
+                && (!managed || self.pending.is_some() || self.next_frame() >= self.end_frame))
+            || self.pending.as_deref().is_some_and(|id| {
+                !managed || !canonical_uuid(id) || self.next_frame() >= self.end_frame
+            })
+        {
+            return Err("Invalid meeting transcript metadata.".into());
+        }
+        let window = transcript_window(&self.model);
+        let mut next = self.start_frame;
+        if next >= self.end_frame
+            || self.end_frame > self.source_frames
+            || self.parts.len() as u64 > (self.end_frame - next).div_ceil(window)
+        {
+            return Err("Invalid meeting transcript range.".into());
+        }
+        for part in &self.parts {
+            if part.start_frame != next
+                || part.end_frame != (next + window).min(self.end_frame)
+                || part.text.len() > MAX_PART_BYTES
+            {
+                return Err("Invalid meeting transcript part.".into());
+            }
+            next = part.end_frame;
+        }
+        Ok(())
+    }
+}
+
+fn transcript_name(start: u64, end: u64) -> String {
+    format!("transcript-{start}-{end}.json")
+}
+
+fn transcript_range(name: &str) -> Option<[u64; 2]> {
+    let prefix = ["speakers-titanet-", "speakers-", "transcript-"]
+        .into_iter()
+        .find(|prefix| name.starts_with(prefix))?;
+    let (start, end) = name
+        .strip_prefix(prefix)?
+        .strip_suffix(".json")?
+        .split_once('-')?;
+    let (start, end) = (start.parse::<u64>().ok()?, end.parse::<u64>().ok()?);
+    (start < end && end <= MAX_FRAMES && name == format!("{prefix}{start}-{end}.json"))
+        .then_some([start, end])
+}
+
+pub(super) fn new_transcript(
+    root: &Path,
+    id: &str,
+    start: u64,
+    end: u64,
+    model: String,
+    account_id: Option<String>,
+) -> Native<Transcript> {
+    let (wav, row) = saved(root, id)?;
+    let data = Transcript {
+        version: 1,
+        meeting_id: row.id,
+        source_frames: row.frames,
+        source_modified: checked(&wav)?.modified()?,
+        start_frame: start,
+        end_frame: end,
+        model,
+        account_id,
+        pending: None,
+        expired: false,
+        parts: vec![],
+    };
+    data.validate()?;
+    Ok(data)
+}
+
+fn transcript_path(root: &Path, id: &str, start: u64, end: u64) -> Native<PathBuf> {
+    let path = directory(root, id)?.join(transcript_name(start, end));
+    match checked(&path) {
+        Ok(meta) if meta.is_file() && meta.len() <= MAX_TRANSCRIPT_BYTES => (),
+        Ok(_) => return Err("Invalid meeting transcript file.".into()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => (),
+        Err(e) => return Err(e.into()),
+    }
+    Ok(path)
+}
+
+pub(super) fn load_transcript(
+    root: &Path,
+    id: &str,
+    start: u64,
+    end: u64,
+) -> Native<Option<Transcript>> {
+    let (wav, row) = saved(root, id)?;
+    if start >= end || end > row.frames {
+        return Err("Choose a valid transcript range.".into());
+    }
+    let path = transcript_path(root, id, start, end)?;
+    let file = match File::open(path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.into()),
+    };
+    let mut bytes = vec![];
+    file.take(MAX_TRANSCRIPT_BYTES + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_TRANSCRIPT_BYTES {
+        return Err("Meeting transcript is too large.".into());
+    }
+    let data: Transcript = serde_json::from_slice(&bytes)
+        .map_err(|_| "Could not read the saved meeting transcript.")?;
+    if data.meeting_id != id
+        || data.source_frames != row.frames
+        || data.source_modified != checked(&wav)?.modified()?
+        || data.start_frame != start
+        || data.end_frame != end
+    {
+        return Err("The transcript does not match this recording.".into());
+    }
+    data.validate()?;
+    Ok(Some(data))
+}
+
+pub(super) fn save_transcript(root: &Path, id: &str, data: &Transcript) -> Native<()> {
+    let (wav, row) = saved(root, id)?;
+    if data.meeting_id != id
+        || data.source_frames != row.frames
+        || data.source_modified != checked(&wav)?.modified()?
+    {
+        return Err("The recording changed during transcription.".into());
+    }
+    data.validate()?;
+    let path = transcript_path(root, id, data.start_frame, data.end_frame)?;
+    let bytes = serde_json::to_vec(data)?;
+    if bytes.len() as u64 > MAX_TRANSCRIPT_BYTES {
+        return Err("Meeting transcript is too large.".into());
+    }
+    atomic_write(&path, &bytes)
 }
 
 pub struct Track {
@@ -230,6 +432,7 @@ pub fn saved(root: &Path, id: &str) -> Native<(PathBuf, Recording)> {
         quiet_mic: dir.join("quiet-mic").is_file(),
         quiet_tab: dir.join("quiet-tab").is_file(),
         tab_gap: dir.join("tab-gap").is_file(),
+        transcript_ranges: vec![],
     };
     Ok((path, recording))
 }
@@ -255,7 +458,7 @@ pub fn list(root: &Path, active: Option<&str>) -> Native<Vec<Recording>> {
                     // A locked or otherwise unwritable partial must not hide unrelated recordings.
                     let partial = Track {
                         file,
-                        dir,
+                        dir: dir.clone(),
                         frames,
                         synced: Instant::now(),
                     };
@@ -265,7 +468,25 @@ pub fn list(root: &Path, active: Option<&str>) -> Native<Vec<Recording>> {
                 }
             }
         }
-        if let Ok((_, recording)) = saved(root, &id) {
+        if let Ok((_, mut recording)) = saved(root, &id) {
+            // List clip times only. Read the text and verify the recording on open.
+            if let Ok(entries) = fs::read_dir(&dir) {
+                for file in entries.flatten() {
+                    let Some([start, end]) = file.file_name().to_str().and_then(transcript_range)
+                    else {
+                        continue;
+                    };
+                    if end <= recording.frames
+                        && [start, end] != [0, recording.frames]
+                        && checked(&file.path())
+                            .is_ok_and(|m| m.is_file() && m.len() <= MAX_TRANSCRIPT_BYTES)
+                    {
+                        recording.transcript_ranges.push([start, end]);
+                    }
+                }
+                recording.transcript_ranges.sort_unstable();
+                recording.transcript_ranges.dedup();
+            }
             rows.push(recording);
         }
     }
@@ -314,22 +535,25 @@ pub fn delete(root: &Path, id: &str) -> Native<()> {
         dir.join("quiet-tab"),
         dir.join("tab-gap"),
     ];
+    // Validate every entry before removing even an interrupted UUID.tmp.
+    let mut sidecars = Vec::new();
     for entry in fs::read_dir(&dir)? {
         let p = entry?.path();
         if p == wav || p == title || (markers.contains(&p) && checked(&p)?.is_file()) {
             continue;
         }
-        // A crash during a title change can leave our own UUID.tmp behind.
-        if p.extension().and_then(|s| s.to_str()) == Some("tmp")
-            && p.file_stem()
-                .and_then(|s| s.to_str())
-                .is_some_and(|s| Uuid::parse_str(s).is_ok())
+        let name = p.file_name().and_then(|s| s.to_str()).unwrap_or_default();
+        if (transcript_range(name).is_some()
+            || name.strip_suffix(".tmp").is_some_and(canonical_uuid))
             && checked(&p)?.is_file()
         {
-            fs::remove_file(p)?;
+            sidecars.push(p);
         } else {
             return Err("Unexpected files in this meeting folder. The recording was kept.".into());
         }
+    }
+    for path in sidecars {
+        fs::remove_file(path)?;
     }
     fs::remove_file(wav)?;
     [title]
@@ -380,4 +604,176 @@ pub fn export(
         return Err(err.into());
     }
     Ok(dest)
+}
+
+#[cfg(test)]
+mod transcript_tests {
+    use super::*;
+
+    fn recording(frames: u64) -> (PathBuf, String) {
+        let root = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        let id = Uuid::new_v4().to_string();
+        let mut track = Track::new(&root, &id, "Demo").unwrap();
+        track.silence(frames).unwrap();
+        track.finish(false).unwrap();
+        (root, id)
+    }
+
+    fn part(start_frame: u64, end_frame: u64, text: &str) -> TranscriptPart {
+        TranscriptPart {
+            start_frame,
+            end_frame,
+            text: text.into(),
+        }
+    }
+
+    #[test]
+    fn local_checkpoint_tracks_selection_silence_and_final_frame() {
+        let (start, split) = (7, 7 + 60 * RATE);
+        let end = split + 1;
+        let (root, id) = recording(end);
+        let mut t = new_transcript(&root, &id, start, end, "base".into(), None).unwrap();
+        assert_eq!(t.next_frame(), start);
+        t.parts.push(part(start, split, ""));
+        save_transcript(&root, &id, &t).unwrap();
+        rename(&root, &id, "Changed title").unwrap();
+        assert_eq!(load_transcript(&root, &id, start, end).unwrap().unwrap(), t);
+        assert!(load_transcript(&root, &id, 0, end).unwrap().is_none());
+        t.parts.push(part(t.next_frame(), end, "शुक्रवार"));
+        save_transcript(&root, &id, &t).unwrap();
+        let saved = load_transcript(&root, &id, start, end).unwrap().unwrap();
+        assert_eq!(saved, t);
+        assert_eq!(saved.next_frame(), end);
+        let json = serde_json::to_value(&saved).unwrap();
+        assert_eq!(json["parts"][1]["startFrame"], split);
+        delete(&root, &id).unwrap();
+        assert!(save_transcript(&root, &id, &t).is_err());
+        assert!(!root.join(&id).exists());
+        fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    fn saved_clip_choices_exclude_full_recording_and_invalid_files() {
+        let (root, id) = recording(9);
+        for [start, end] in [[0, 9], [5, 9], [0, 7]] {
+            let mut t = new_transcript(&root, &id, start, end, "base".into(), None).unwrap();
+            t.parts.push(part(start, end, "text"));
+            save_transcript(&root, &id, &t).unwrap();
+        }
+        let invalid = root.join(&id).join("transcript-00-1.json");
+        fs::write(&invalid, b"unexpected").unwrap();
+        fs::write(root.join(&id).join(transcript_name(1, 10)), b"outside").unwrap();
+        assert_eq!(
+            list(&root, None).unwrap()[0].transcript_ranges,
+            [[0, 7], [5, 9]]
+        );
+        fs::remove_file(invalid).unwrap();
+        delete(&root, &id).unwrap();
+        fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    fn managed_checkpoint_preserves_request_and_rejects_bad_boundaries() {
+        let split = 300 * RATE;
+        let end = split + 1;
+        let (root, id) = recording(end);
+        let account = Some(Uuid::new_v4().to_string());
+        assert!(new_transcript(&root, &id, 0, end, "vaak".into(), None).is_err());
+        assert!(new_transcript(&root, &id, 0, end, "base".into(), account.clone()).is_err());
+        let mut t = new_transcript(&root, &id, 0, end, "vaak".into(), account).unwrap();
+        t.pending = Some("bad-id".into());
+        assert!(save_transcript(&root, &id, &t).is_err());
+        t.pending = Some(Uuid::new_v4().to_string());
+        save_transcript(&root, &id, &t).unwrap();
+        assert_eq!(load_transcript(&root, &id, 0, end).unwrap().unwrap(), t);
+        t.parts.push(part(0, 60 * RATE, "wrong size"));
+        assert!(save_transcript(&root, &id, &t).is_err());
+        t.parts = vec![part(0, split, "one"), part(split, end, "two")];
+        assert!(save_transcript(&root, &id, &t).is_err());
+        t.pending = None;
+        save_transcript(&root, &id, &t).unwrap();
+        t.parts[1].start_frame -= 1;
+        assert!(save_transcript(&root, &id, &t).is_err());
+        t.parts[1] = part(split, end, &"x".repeat(MAX_PART_BYTES + 1));
+        assert!(save_transcript(&root, &id, &t).is_err());
+        assert_eq!(
+            load_transcript(&root, &id, 0, end).unwrap().unwrap().parts[1].text,
+            "two"
+        );
+        delete(&root, &id).unwrap();
+        fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    fn transcripts_reject_changed_sources_unexpected_files_and_bad_ranges() {
+        let (root, id) = recording(3);
+        let dir = root.join(&id);
+        assert!(load_transcript(&root, "../escape", 0, 1).is_err());
+        assert!(load_transcript(&root, &id, 0, 4).is_err());
+        assert!(new_transcript(&root, &id, 1, 1, "base".into(), None).is_err());
+        let t = new_transcript(&root, &id, 0, 3, "base".into(), None).unwrap();
+        save_transcript(&root, &id, &t).unwrap();
+        let path = dir.join(transcript_name(0, 3));
+        let wrong = dir.join(transcript_name(0, 2));
+        fs::copy(&path, &wrong).unwrap();
+        assert!(load_transcript(&root, &id, 0, 2).is_err());
+        fs::write(&wrong, b"{invalid").unwrap();
+        assert!(load_transcript(&root, &id, 0, 2).is_err());
+        File::create(&wrong)
+            .unwrap()
+            .set_len(MAX_TRANSCRIPT_BYTES + 1)
+            .unwrap();
+        assert!(load_transcript(&root, &id, 0, 2).is_err());
+        let unexpected = dir.join("transcript-00-3.json");
+        fs::write(&unexpected, b"keep").unwrap();
+        let temp = dir.join(format!("{}.tmp", Uuid::new_v4()));
+        fs::write(&temp, b"partial").unwrap();
+        assert!(delete(&root, &id).is_err());
+        assert!(path.is_file() && temp.is_file() && unexpected.is_file());
+        fs::remove_file(unexpected).unwrap();
+        let wav = dir.join("audio.wav");
+        OpenOptions::new()
+            .write(true)
+            .open(&wav)
+            .unwrap()
+            .set_modified(UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000))
+            .unwrap();
+        assert!(save_transcript(&root, &id, &t).is_err());
+        assert!(load_transcript(&root, &id, 0, 3).is_err());
+        delete(&root, &id).unwrap();
+        fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    fn transcript_path_cannot_be_a_directory_or_link() {
+        let (root, id) = recording(1);
+        let t = new_transcript(&root, &id, 0, 1, "base".into(), None).unwrap();
+        let name = root.join(&id).join(transcript_name(0, 1));
+        fs::create_dir(&name).unwrap();
+        let reject = || {
+            assert!(load_transcript(&root, &id, 0, 1).is_err());
+            assert!(save_transcript(&root, &id, &t).is_err());
+            assert!(delete(&root, &id).is_err());
+        };
+        reject();
+        fs::remove_dir(&name).unwrap();
+        #[cfg(any(unix, windows))]
+        {
+            let other = root.join("outside");
+            fs::write(&other, b"keep").unwrap();
+            #[cfg(unix)]
+            let linked = std::os::unix::fs::symlink(&other, &name);
+            #[cfg(windows)]
+            let linked = std::os::windows::fs::symlink_file(&other, &name);
+            // Windows may require Developer Mode to create symbolic links.
+            if linked.is_ok() {
+                reject();
+                fs::remove_file(&name).unwrap();
+            }
+            assert_eq!(fs::read(&other).unwrap(), b"keep");
+            fs::remove_file(other).unwrap();
+        }
+        delete(&root, &id).unwrap();
+        fs::remove_dir(root).unwrap();
+    }
 }

@@ -44,8 +44,9 @@ function useAccountSession() {
         return;
       }
       if (action === "select") {
-        setActive(await saveSelectedSpeechProvider("vaak") === "vaak");
-        return;
+        const selected = await saveSelectedSpeechProvider("vaak") === "vaak";
+        setActive(selected);
+        return selected;
       }
       setActive(savedManaged || await getSelectedSpeechProvider().catch(() => null) === "vaak");
       let current: CloudAccount | null;
@@ -132,8 +133,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   return <AccountContext.Provider value={session}>{children}</AccountContext.Provider>;
 }
 
+export function useOptionalAccount() {
+  return useContext(AccountContext);
+}
+
 export function useAccount() {
-  const value = useContext(AccountContext);
+  const value = useOptionalAccount();
   if (!value) throw new Error("Account controls require AccountProvider.");
   return value;
 }

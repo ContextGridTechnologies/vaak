@@ -36,7 +36,7 @@ struct LiveUpload {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum LiveAction {
-    Start,
+    Start { language: Option<String> },
     Audio { bytes: Vec<u8> },
     Finish,
     Cancel,
@@ -67,7 +67,8 @@ pub async fn live(id: String, action: LiveAction) -> Result<Value> {
     request_id(&id)?;
     let mut active = LIVE.lock().await;
     match action {
-        LiveAction::Start => {
+        LiveAction::Start { language } => {
+            let language = managed_language(language)?;
             if active.is_some() {
                 return Err(error("cloud_busy", "Another managed recording is active."));
             }
@@ -80,6 +81,7 @@ pub async fn live(id: String, action: LiveAction) -> Result<Value> {
                 let token = access().await?;
                 let response = http
                     .post(url)
+                    .query(&[("language", language)])
                     .bearer_auth(&token)
                     .header("Content-Type", "application/octet-stream")
                     .header("Idempotency-Key", &key)
@@ -353,16 +355,18 @@ async fn decode_authenticated(response: reqwest::Response, token: &str) -> Resul
     }
     result
 }
+async fn read_as(path: &str, token: &str) -> Result<Value> {
+    let response = client()?
+        .request(Method::GET, format!("{}{path}", base()?))
+        .bearer_auth(token)
+        .send()
+        .await
+        .map_err(network)?;
+    decode_authenticated(response, token).await
+}
+
 pub async fn get(path: &str) -> Result<Value> {
-    let read = |token: String| async move {
-        let response = client()?
-            .request(Method::GET, format!("{}{path}", base()?))
-            .bearer_auth(&token)
-            .send()
-            .await
-            .map_err(network)?;
-        decode_authenticated(response, &token).await
-    };
+    let read = |token: String| async move { read_as(path, &token).await };
     // Retry only a read rejected by the API. Never replay a failed rotation
     // or a potentially billable upload.
     let result = read(access().await?).await;
@@ -644,6 +648,10 @@ pub async fn transcribe(
             "Managed transcription requires a WAV recording up to five minutes",
         ));
     }
+    post_wav(id, audio, managed_language(language)?, access().await?).await
+}
+
+fn managed_language(language: Option<String>) -> Result<String> {
     let language = language.unwrap_or_else(|| "auto".to_string());
     if !matches!(language.as_str(), "auto" | "en" | "hi") {
         return Err(error(
@@ -651,8 +659,54 @@ pub async fn transcribe(
             "Unsupported managed transcription language",
         ));
     }
+    Ok(language)
+}
+
+// Bind the paid upload to the verified account. Credentials never cross the webview.
+pub(crate) struct MeetingUpload(String);
+
+impl MeetingUpload {
+    pub(crate) async fn prepare(account_id: &str, remaining_ms: u64) -> Result<Self> {
+        let token = access().await?;
+        let account = read_as("/v1/me", &token).await?;
+        if account["id"].as_str() != Some(account_id) || account["status"] != "active" {
+            return Err(error(
+                "account_changed",
+                "Sign in with the original Vaak account.",
+            ));
+        }
+        let wallet = read_as("/v1/wallet", &token).await?;
+        validate_meeting_wallet(&wallet, remaining_ms)?;
+        Ok(Self(token))
+    }
+
+    pub(crate) async fn send(self, id: &str, audio: Vec<u8>) -> Result<Value> {
+        request_id(id)?;
+        if !(46..=9_600_044).contains(&audio.len()) {
+            return Err(error("cloud_audio", "Invalid meeting audio length."));
+        }
+        post_wav(id, audio, "auto".into(), self.0).await
+    }
+}
+
+fn validate_meeting_wallet(wallet: &Value, remaining_ms: u64) -> Result<()> {
+    if wallet["batchEligible"] != true {
+        return Err(error(
+            "batch_unavailable",
+            "Managed meeting transcription is unavailable for this account.",
+        ));
+    }
+    if remaining_ms == 0 || wallet["availableMs"].as_u64().unwrap_or(0) < remaining_ms {
+        return Err(error(
+            "insufficient_credits",
+            "Not enough credits for the remaining audio.",
+        ));
+    }
+    Ok(())
+}
+
+async fn post_wav(id: &str, audio: Vec<u8>, language: String, token: String) -> Result<Value> {
     // Exactly one billable POST. A lost response is recovered only by GET on this persisted UUID.
-    let token = access().await?;
     let response = client()?
         .post(format!("{}/v1/transcriptions", base()?))
         .query(&[("language", language)])
@@ -679,6 +733,31 @@ pub async fn transcribe(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn live_and_batch_accept_the_same_language_hints() {
+        for (input, expected) in [
+            (json!({"action":"start"}), "auto"),
+            (json!({"action":"start","language":"hi"}), "hi"),
+        ] {
+            let LiveAction::Start { language } = serde_json::from_value(input).unwrap() else {
+                panic!()
+            };
+            assert_eq!(managed_language(language).unwrap(), expected);
+        }
+        assert!(managed_language(Some("hinglish".into())).is_err());
+    }
+
+    #[test]
+    fn meeting_upload_needs_batch_access_and_the_full_remaining_balance() {
+        let mut wallet = json!({"availableMs":60000, "liveEligible":true});
+        assert!(validate_meeting_wallet(&wallet, 60000).is_err());
+        wallet["batchEligible"] = json!(true);
+        wallet["liveEligible"] = json!(false);
+        assert!(validate_meeting_wallet(&wallet, 60000).is_ok());
+        assert!(validate_meeting_wallet(&wallet, 61000).is_err());
+        assert!(validate_meeting_wallet(&wallet, 0).is_err());
+    }
 
     #[test]
     fn only_a_definitively_rejected_refresh_retires_the_same_credential() {

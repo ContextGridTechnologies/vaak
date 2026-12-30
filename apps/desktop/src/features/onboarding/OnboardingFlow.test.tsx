@@ -141,7 +141,7 @@ describe("OnboardingGate", () => {
     expect(
       await screen.findByRole("heading", { name: "Choose how to use Vaak" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Local setup")).toBeInTheDocument();
+    expect(screen.getByText("Use your API key")).toBeInTheDocument();
     expect(screen.getByText("No Vaak account required")).toBeInTheDocument();
     expect(screen.getByText("Bring your own provider key")).toBeInTheDocument();
     expect(screen.getByText("Settings stay on this device")).toBeInTheDocument();
@@ -183,7 +183,7 @@ describe("OnboardingGate", () => {
     );
 
     await user.click(
-      await screen.findByRole("button", { name: "Continue locally" }),
+      await screen.findByRole("button", { name: "Connect a provider" }),
     );
 
     expect(
@@ -456,7 +456,7 @@ describe("OnboardingGate", () => {
     );
 
     await user.click(
-      await screen.findByRole("button", { name: "Continue locally" }),
+      await screen.findByRole("button", { name: "Connect a provider" }),
     );
 
     expect(analyticsState.analytics.capture).toHaveBeenCalledWith(

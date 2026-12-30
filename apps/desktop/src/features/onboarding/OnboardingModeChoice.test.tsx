@@ -19,6 +19,15 @@ describe("OnboardingModeChoice", () => {
     expect(capability).not.toHaveBeenCalled();
   });
 
+  it("starts the third mode without contacting a provider", async () => {
+    environment.cloudBaseUrl = "https://api.vaak.dev";
+    const choose = vi.fn();
+    renderApp(<OnboardingModeChoice error={null} savingMode={null} onSelectMode={choose} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Choose a model" }));
+    expect(choose).toHaveBeenCalledWith("device");
+    expect(capability).not.toHaveBeenCalled();
+  });
+
   it("does not contact Vaak until the user explicitly chooses managed setup", async () => {
     environment.cloudBaseUrl="https://api.vaak.dev";
     capability.mockResolvedValue({managedEnabled:true});
@@ -49,7 +58,7 @@ describe("OnboardingModeChoice", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Continue with Managed Vaak" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/unable to reach/i);
-    await user.click(screen.getByRole("button", { name: "Continue locally" }));
+    await user.click(screen.getByRole("button", { name: "Connect a provider" }));
     expect(choose).toHaveBeenCalledWith("local");
   });
 
@@ -63,7 +72,7 @@ describe("OnboardingModeChoice", () => {
     );
 
     expect(screen.getByTestId("app-screen-content")).toHaveClass(
-      "max-w-[56rem]",
+      "max-w-[64rem]",
       "gap-5",
       "px-6",
       "py-6",
@@ -84,9 +93,9 @@ describe("OnboardingModeChoice", () => {
     expect(grid).toHaveClass(
       "mx-auto",
       "w-full",
-      "max-w-[56rem]",
+      "max-w-[64rem]",
       "justify-center",
-      "grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))]",
+      "grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]",
     );
     expect(grid).not.toHaveClass("md:grid-cols-3");
     expect(grid).not.toHaveClass("md:grid-cols-2");

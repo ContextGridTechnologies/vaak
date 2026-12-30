@@ -246,8 +246,12 @@ a billing hold on the affected account until an operator investigates it.
 All account and audio routes require `Authorization: Bearer <accessToken>`.
 `GET /v1/capabilities` is public and advertises enablement, price, model and the
 five-minute limit. `GET /v1/wallet` returns integer `balanceMs`, `reservedMs`,
-and `availableMs`. `GET /v1/usage?limit=20&cursor=...` lists only that owner's
-records, newest first, bounded to 50 items; it returns `items` and `nextCursor`.
+and `availableMs`. Its `liveEligible` flag includes the one-second credit minimum
+for live dictation. The `batchEligible` flag checks account and provider access
+for saved WAVs independently of balance. Compare `availableMs` with the full
+rounded cost before upload. The server rechecks credit and capacity on admission.
+`GET /v1/usage?limit=20&cursor=...` lists only that owner's records, newest first,
+bounded to 50 items. It returns `items` and `nextCursor`.
 
 `POST /v1/transcriptions?language=auto` accepts raw `audio/wav`, not multipart.
 `Idempotency-Key` must be a UUID and is the public `requestId`. Language is

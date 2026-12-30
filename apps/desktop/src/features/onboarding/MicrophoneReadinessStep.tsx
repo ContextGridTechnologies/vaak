@@ -41,6 +41,7 @@ import {
 } from "@/hooks/useMicrophoneSelection";
 
 type MicrophoneReadinessStepProps = {
+  device?: boolean;
   managed?: boolean;
   error: string | null;
   onBack: () => void;
@@ -48,6 +49,7 @@ type MicrophoneReadinessStepProps = {
 };
 
 export function MicrophoneReadinessStep({
+  device = false,
   managed = false,
   error,
   onBack,
@@ -75,7 +77,7 @@ export function MicrophoneReadinessStep({
     ? "Microphone ready"
     : "Microphone access needed";
   const setupDescription = activeMicrophone
-    ? managed ? "Next, set your shortcut." : "Next, connect your speech provider."
+    ? device ? "Next, choose a local speech model." : managed ? "Next, set your shortcut." : "Next, connect your speech provider."
     : hasPermission
       ? "Test this input to check that it’s available."
       : "Allow access so Vaak can check your selected microphone.";
@@ -86,6 +88,7 @@ export function MicrophoneReadinessStep({
         <OnboardingProgressHeader
           step={managed ? 3 : 2}
           totalSteps={5}
+          device={device}
           managed={managed}
           title="Choose your microphone"
           description="Select an input and check that your voice registers."

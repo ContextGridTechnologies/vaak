@@ -26,11 +26,21 @@ def wait_for_test_window(browser, helper):
     helper.evaluate('document.title = "Vaak test capture fixture"')
     print("Activate the Vaak test capture fixture window if it is not in front.", flush=True)
     until = time.monotonic() + 40
+    restored = False
     while time.monotonic() < until:
         owner = ctypes.c_ulong()
         user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), ctypes.byref(owner))
         if owner.value == pid:
             return
+        if not restored:
+            # A visible test tab can have document focus while Windows keeps another app in front.
+            client = helper.context.new_cdp_session(helper)
+            window = client.send("Browser.getWindowForTarget")["windowId"]
+            for state in ("minimized", "normal"):
+                client.send("Browser.setWindowBounds", {"windowId": window, "bounds": {"windowState": state}})
+                helper.wait_for_timeout(250)
+            client.detach()
+            restored = True
         helper.wait_for_timeout(120)
     raise AssertionError("The isolated test window never received focus")
 

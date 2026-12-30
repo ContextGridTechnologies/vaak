@@ -5,6 +5,17 @@ use std::{
     sync::OnceLock,
 };
 
+// Diagnostic fields are deliberately separate from window handles and call keys.
+// Only fixed labels, supported applications and timing leave the detector.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct ScanTrace {
+    pub stage: &'static str,
+    pub browser: Option<MeetBrowser>,
+    pub provider: Option<Provider>,
+    pub tracked: bool,
+    pub warmed: bool,
+}
+
 pub(super) enum Observation {
     Active {
         provider: Provider,

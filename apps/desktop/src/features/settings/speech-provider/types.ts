@@ -59,6 +59,7 @@ export const DEFAULT_SMALLEST_MODEL = SMALLEST_MODELS[0].value;
 
 export const providerLabels: Record<SpeechProviderId, string> = {
   vaak: "Managed Vaak",
+  device: "On this computer",
   openai: "OpenAI",
   "azure-openai": "Azure OpenAI",
   "azure-ai-speech": "Azure AI Speech",

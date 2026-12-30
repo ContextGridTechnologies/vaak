@@ -9,8 +9,10 @@ from tests.support import isolate_settings
 
 from vaak_backend.api.application import create_app
 from vaak_backend.api.dependencies import current_account
+from vaak_backend.domain.policy import PRICE
 from vaak_backend.infra.config import Settings
 from vaak_backend.infra.database import Database
+from vaak_backend.service.wallet import WalletService
 
 
 class APIContractTests(unittest.IsolatedAsyncioTestCase):
@@ -86,6 +88,43 @@ class APIContractTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(response.headers["Referrer-Policy"], "no-referrer")
             self.assertTrue(http.is_closed)
             dispose.assert_awaited_once_with(database.engine)
+
+    async def test_saved_audio_eligibility_is_separate_from_balance_and_live(self):
+        """The selected WAV duration determines the minimum credit, not the live threshold."""
+        user = {"id": uuid.uuid4(), "status": "active", "billing_hold": False}
+        settings = Settings(
+            managed_enabled=True,
+            pilot_user_ids=str(user["id"]),
+            groq_api_key="test",
+            daily_provider_budget_usd="1",
+        )
+        database = Database(settings)
+        self.addAsyncCleanup(database.engine.dispose)
+        app = create_app(database=database)
+        app.dependency_overrides[current_account] = lambda: user
+        balance = {"balanceMs": 1000, "reservedMs": 1000, "availableMs": 0, "price": PRICE}
+        with patch.object(WalletService, "wallet", side_effect=lambda _: balance.copy()):
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as client:
+
+                async def eligibility():
+                    response = await client.get("/v1/wallet")
+                    self.assertEqual(response.status_code, 200)
+                    data = response.json()
+                    return data["batchEligible"], data["liveEligible"]
+
+                self.assertEqual(await eligibility(), (True, False))
+                balance.update(reservedMs=0, availableMs=1000)
+                self.assertEqual(await eligibility(), (True, False))
+                settings.assemblyai_api_key = "test"
+                self.assertEqual(await eligibility(), (True, True))
+                with patch.object(settings, "groq_api_key", ""):
+                    self.assertEqual(await eligibility(), (False, True))
+                with patch.object(settings, "pilot_user_ids", ""):
+                    self.assertEqual(await eligibility(), (False, False))
+                user["billing_hold"] = True
+                self.assertEqual(await eligibility(), (False, False))
 
     async def test_profile_filters_internal_account_fields(self):
         """The transport schema must preserve camelCase and exclude stored secret hashes."""

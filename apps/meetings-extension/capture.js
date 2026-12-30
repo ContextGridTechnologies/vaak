@@ -10,6 +10,7 @@ function releaseAudio(s) {
   clearInterval(s.watch);
   s.frames.length = 0;
   s.epoch = 0;
+  s.processor?.disconnect();
   s.stream?.getTracks().forEach(t => t.stop());
   s.context?.close().catch(() => {});
   s.context = s.stream = null;
@@ -86,19 +87,16 @@ async function openAudio(s, msg, challenge) {
   const source = ctx.createMediaStreamSource(stream);
   // tabCapture suppresses normal playback. Restore it even during Pause.
   source.connect(ctx.destination);
-  await ctx.audioWorklet.addModule("pcm.js");
   await ctx.resume();
   if (ctx.state !== "running" || ctx.sampleRate !== 16000 || !await isSameCall(s)) throw new Error();
-  const processor = s.processor = new AudioWorkletNode(ctx, "tab-audio", {
-    channelCount: 1, channelCountMode: "explicit",
-  });
-  processor.onprocessorerror = () => stop(s, "Audio processing stopped. Check Saved meetings.");
-  processor.port.onmessage = ({ data }) => {
-    if (current !== s || !s.epoch || new DataView(data).getUint32(0, true) !== s.epoch) return;
+  const send = data => {
+    if (data === "ready" || current !== s || !s.epoch || new DataView(data).getUint32(0, true) !== s.epoch) return;
     if (s.frames.length >= 60) return stop(s, "Audio checks stalled. Check Saved meetings.");
     s.frames.push(data);
   };
-  source.connect(processor).connect(ctx.destination);
+  s.processor = await startTabAudio(ctx, audio, "pcm.js", send,
+    () => stop(s, "Audio processing stopped. Check Saved meetings."));
+  if (current !== s) { s.processor.disconnect(); return; }
   const proof = await crypto.subtle.sign("HMAC", key, bytes("record " + msg.browser + " " + pair));
   if (current !== s) return;
   s.lastCheck = performance.now();
@@ -133,7 +131,7 @@ function start(msg) {
     const [epoch, phase] = data.split(" ");
     s.epoch = phase === "paused" ? 0 : Number(epoch);
     s.frames.length = 0;
-    s.processor.port.postMessage(s.epoch);
+    s.processor.setEpoch(s.epoch);
     void badge(s.epoch ? "REC" : "II", "Stop and save in Vaak", true);
   };
 }

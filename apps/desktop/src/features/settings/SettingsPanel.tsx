@@ -67,7 +67,7 @@ export function SettingsPanel({ activeSection }: SettingsPanelProps = {}) {
             </h2>
             <p className="text-sm text-muted-foreground">
               {selectedSectionConfig?.description ??
-                "Choose the transcription provider Vaak uses for dictation."}
+                "Choose where your audio is transcribed and how you pay."}
             </p>
           </div>
 

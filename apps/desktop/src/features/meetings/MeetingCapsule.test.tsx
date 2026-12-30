@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTauriCommandHarness, expectTauriCommand } from "@/test/tauri";
@@ -104,6 +104,35 @@ async function capsule(status: unknown = detected, busy = false) {
 }
 
 describe("Meeting capsule", () => {
+  it("logs first display, layout and dismissal without identifiers, with no repeated mount on polls", async () => {
+    vi.useFakeTimers();
+    const api = createTauriCommandHarness();
+    api.resolveCommand("meeting_busy", false);
+    api.resolveCommand("meeting_capsule_status", { ...detected, call: { ...detected.call, id: "private-call", offerId: "private-offer" } });
+    api.resolveCommand("record_startup_checkpoint", undefined);
+    api.resolveCommand("meeting_dismiss_offer", undefined);
+    render(<StrictMode><MeetingCapsule /></StrictMode>);
+    await tick(0);
+    await tick(2300);
+    fireEvent.click(screen.getByRole("button", { name: "Skip this call" }));
+    await tick(1000);
+    const events = api.calls.filter(c => c.command === "record_startup_checkpoint").map(c => c.args);
+    expect(events.map(e => e?.checkpoint)).toEqual(["meeting_prompt_mounted", "meeting_prompt_clipped", "meeting_prompt_skip", "meeting_prompt_unmounted"]);
+    expect(JSON.stringify(events)).not.toContain("private-");
+  });
+
+  it("logs a failed polling period only once and reports recovery without the error body", async () => {
+    let failed = true;
+    const api = await capsule(() => failed ? Promise.reject(new Error("private-url")) : detected);
+    await tick(2600);
+    failed = false;
+    await tick(1200);
+    const events = api.calls.filter(c => c.command === "record_startup_checkpoint").map(c => c.args);
+    const polls = events.map(e => e?.checkpoint).filter(name => String(name).includes("poll_"));
+    expect(polls).toEqual(["meeting_prompt_poll_failed", "meeting_prompt_poll_recovered"]);
+    expect(JSON.stringify(events)).not.toContain("private-url");
+  });
+
   it.each([
     ["teams", "edge", "Teams in Edge"],
     ["teams", null, "Teams desktop"],

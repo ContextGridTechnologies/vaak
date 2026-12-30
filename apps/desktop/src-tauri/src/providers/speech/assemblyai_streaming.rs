@@ -92,9 +92,13 @@ pub(crate) async fn start_managed_session(
     state: Arc<ManagedAssemblyAiStreamingState>,
     events: tauri::ipc::Channel<AssemblyAiStreamingCommandEvent>,
     model: Option<String>,
+    language: Option<String>,
     prompt: Option<String>,
 ) -> Result<AssemblyAiStreamingStartResult, ProviderError> {
-    let config = AssemblyAiStreamingConfig::with_model(model)?.with_prompt(prompt);
+    let mut config = AssemblyAiStreamingConfig::with_model(model)?.with_prompt(prompt);
+    if let Some(language) = language {
+        config.language_code = language;
+    }
     let model_id = config.speech_model.clone();
     let session = AssemblyAiStreamingSession::connect_with_config(api_key, config).await?;
     let snapshot = AssemblyAiStreamingSnapshot::new("pending".to_string(), model_id.clone());

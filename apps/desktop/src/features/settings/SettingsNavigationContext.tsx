@@ -12,6 +12,7 @@ import {
 type SettingsNavigationContextValue = {
   activeSection: SettingsSectionId;
   openSpeechProvider?: () => void;
+  openMcpCatalog?: () => void;
   setActiveSection: (section: SettingsSectionId) => void;
 };
 
@@ -25,12 +26,13 @@ type SettingsNavigationProviderProps = SettingsNavigationContextValue & {
 export function SettingsNavigationProvider({
   activeSection,
   children,
+  openMcpCatalog,
   openSpeechProvider,
   setActiveSection,
 }: SettingsNavigationProviderProps) {
   return (
     <SettingsNavigationContext.Provider
-      value={{ activeSection, setActiveSection, openSpeechProvider }}
+      value={{ activeSection, setActiveSection, openSpeechProvider, openMcpCatalog }}
     >
       {children}
     </SettingsNavigationContext.Provider>

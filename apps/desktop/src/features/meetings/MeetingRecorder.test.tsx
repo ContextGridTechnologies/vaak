@@ -58,6 +58,9 @@ function setup(initial: unknown = idle) {
   api.resolveCommand("meeting_status", initial);
   api.resolveCommand("meeting_prompts", "ask");
   api.resolveCommand("meeting_waveform", [0, 4000, 0]);
+  api.resolveCommand("meeting_transcript", null);
+  api.resolveCommand("device_models", { direct: true, selected: "tiny", runtimeBytes: 0,
+    models: [{ id: "tiny", bytes: 77691713, ready: true }] });
   api.resolveCommand("meeting_list", []);
   api.resolveCommand("meeting_devices", [{ id: "mic-1", name: "Studio mic" }]);
   api.resolveCommand("meeting_start", live);
@@ -92,6 +95,50 @@ describe("Matching Voice with the Windows capture endpoint", () => {
 });
 
 describe("Meeting Recorder", () => {
+  it("offers only the chosen clip for transcription and reopens its saved text from the player", async () => {
+    const { api } = setup();
+    const clip = { startFrame: 32_000, endFrame: 64_000 };
+    const result = { model: "tiny", ...clip, parts: [{ ...clip, text: "Two seconds only" }] };
+    api.resolveCommand("meeting_list", [saved]);
+    fireEvent.click(await screen.findByRole("button", { name: /Open Design review/ }));
+    fireEvent.change(await screen.findByRole("combobox", { name: "Transcript range" }), { target: { value: "new" } });
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "00:02" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "00:04" } });
+    fireEvent.click(screen.getByRole("button", { name: "Transcribe selection" }));
+    expect(await screen.findByRole("combobox", { name: "Transcript range" })).toHaveValue("32000-64000");
+    expect(api.calls.some(c => c.command === "meeting_transcribe")).toBe(false);
+    api.resolveCommand("meeting_list", [{ ...saved, transcriptRanges: [[32_000, 64_000]] }]);
+    api.resolveCommand("meeting_transcribe", result);
+    fireEvent.click(await screen.findByRole("button", { name: "Transcribe locally" }));
+    await screen.findByText("Two seconds only");
+    expectTauriCommand(api, "meeting_transcribe", { ...clip, id: saved.id, model: "tiny", action: "local", offset: 32_000 });
+    api.resolveCommand("meeting_transcript", ({ startFrame }: { startFrame: number }) => startFrame === 32_000 ? result : null);
+    fireEvent.click(screen.getByRole("button", { name: "Meetings" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Open Design review/ }));
+    const ranges = await screen.findByRole("combobox", { name: "Transcript range" });
+    expect(ranges).toHaveValue("full");
+    fireEvent.change(ranges, { target: { value: "32000-64000" } });
+    await screen.findByText("Two seconds only");
+    expect(api.calls.filter(c => c.command === "meeting_transcribe")).toHaveLength(1);
+  });
+
+  it("transcribes a saved recording in local windows without sending audio to a provider", async () => {
+    const { api } = setup();
+    api.resolveCommand("meeting_list", [{ ...saved, frames: 960_001 }]);
+    api.resolveCommand("meeting_transcribe", ({ offset }: { offset: number }) => ({
+      model: "tiny", startFrame: 0, endFrame: 960_001,
+      parts: [{ startFrame: 0, endFrame: 960_000, text: "first" },
+        ...(offset ? [{ startFrame: 960_000, endFrame: 960_001, text: "second" }] : [])],
+    }));
+    fireEvent.click(await screen.findByRole("button", { name: /Open Design review/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Transcribe locally" }));
+    await screen.findByText("second");
+    expect(screen.getByText("first")).toBeVisible();
+    expectTauriCommand(api, "meeting_transcribe", { id: saved.id, model: "tiny", action: "local",
+      startFrame: 0, endFrame: 960_001, offset: 960_000 });
+    expect(api.calls.some(c => c.command.startsWith("cloud_") || c.command === "transcribe_recording")).toBe(false);
+  });
+
   it.each(["manual", "prompt", "toolbar"])("uses the Voice mic for a %s start even if Windows and legacy Meetings disagree", async entry => {
     localStorage.setItem("vaak.meetingMic", "jack");
     const { api, lock, rerender, media } = setup();
@@ -517,7 +564,7 @@ describe("Meeting Recorder", () => {
     expect(screen.getByLabelText("Meeting name")).toHaveValue("");
     expect(screen.getByRole("checkbox")).not.toBeChecked();
     expect(lock).toHaveBeenLastCalledWith(false);
-    expect(api.calls.every(c => c.command.startsWith("meeting_") || ["get_microphone_selection", "save_microphone_selection"].includes(c.command))).toBe(true);
+    expect(api.calls.every(c => c.command.startsWith("meeting_") || ["get_microphone_selection", "save_microphone_selection", "device_models"].includes(c.command))).toBe(true);
   });
 
   it("warns about silent samples, clears on signal and waits for the save before releasing Voice", async () => {
@@ -737,7 +784,7 @@ describe("Meeting Recorder", () => {
     await screen.findByText(/Downloads\/clip.wav/);
     expectTauriCommand(api, "meeting_export", { id: "room", startFrame: 400000, endFrame: 640000 });
     expect(screen.queryByRole("button", { name: "Export full recording" })).toBeNull();
-    expect(api.calls.every(c => c.command.startsWith("meeting_") || c.command === "get_microphone_selection")).toBe(true);
+    expect(api.calls.every(c => c.command.startsWith("meeting_") || c.command === "get_microphone_selection" || c.command === "device_models")).toBe(true);
   });
 
   it("includes the partial last second without rounding the exported frame count", async () => {

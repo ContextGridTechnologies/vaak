@@ -40,6 +40,10 @@ const SOURCES: &[(&str, &str)] = &[
         include_str!("../../../../meetings-extension/capture.js"),
     ),
     (
+        "tab-audio.js",
+        include_str!("../../../../meetings-extension/tab-audio.js"),
+    ),
+    (
         "pcm.js",
         include_str!("../../../../meetings-extension/pcm.js"),
     ),
@@ -334,7 +338,13 @@ pub(super) fn fixture(bridge: &Bridge) -> (std::process::Child, Tab) {
     loop {
         if let Ok((stream, _)) = listener.accept() {
             let (tab, browser) = authorize(stream, &pair).unwrap();
-            assert_eq!(browser, MeetBrowser::Chrome);
+            let (expected, other) =
+                if std::env::var("VAAK_MEET_TEST_BROWSER").as_deref() == Ok("msedge") {
+                    (MeetBrowser::Edge, MeetBrowser::Chrome)
+                } else {
+                    (MeetBrowser::Chrome, MeetBrowser::Edge)
+                };
+            assert_eq!(browser, expected);
             *bridge.pending.lock().unwrap() = Some(Ticket {
                 id: "fixture".into(),
                 browser,
@@ -342,7 +352,7 @@ pub(super) fn fixture(bridge: &Bridge) -> (std::process::Child, Tab) {
                 tab,
             });
             assert!(bridge.take("other", Some(browser)).is_err());
-            assert!(bridge.take("fixture", Some(MeetBrowser::Edge)).is_err());
+            assert!(bridge.take("fixture", Some(other)).is_err());
             let tab = bridge.take("fixture", Some(browser)).unwrap();
             assert!(bridge.take("fixture", Some(browser)).is_err());
             return (child, tab);

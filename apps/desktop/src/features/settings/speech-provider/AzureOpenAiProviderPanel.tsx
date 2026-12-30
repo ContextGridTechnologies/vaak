@@ -1,6 +1,5 @@
 import type { FormEvent } from "react";
 
-import { Button } from "@/components/ui/button";
 import {
   Field,
   FieldError,
@@ -10,8 +9,10 @@ import {
 import { Input } from "@/components/ui/input";
 
 import { SAVED_KEY_PLACEHOLDER } from "./types";
+import { ProviderActions, type ProviderAction } from "./ProviderActions";
 
 type AzureOpenAiProviderPanelProps = {
+  action?: ProviderAction;
   apiKey: string;
   apiVersion: string;
   deploymentId: string;
@@ -43,6 +44,7 @@ export function AzureOpenAiProviderPanel({
   isSaving,
   isTesting,
   showTestButton = true,
+  action,
   onApiKeyChange,
   onApiVersionChange,
   onDeploymentIdChange,
@@ -128,22 +130,15 @@ export function AzureOpenAiProviderPanel({
               </div>
             </Field>
 
-            <div className="flex flex-wrap gap-2 md:pl-[9rem]">
-              <Button type="submit" className="w-fit" disabled={disabled}>
-                {isSaving ? "Saving..." : "Save and use Azure OpenAI"}
-              </Button>
-              {showTestButton ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-fit"
-                  disabled={isLoading || isSaving || isTesting}
-                  onClick={onTest}
-                >
-                  {isTesting ? "Testing..." : "Test provider"}
-                </Button>
-              ) : null}
-            </div>
+            <ProviderActions
+              name="Azure OpenAI"
+              action={action}
+              disabled={disabled}
+              busy={isLoading || isSaving || isTesting}
+              isSaving={isSaving}
+              isTesting={isTesting}
+              onTest={showTestButton ? onTest : undefined}
+            />
           </FieldGroup>
         </div>
       </FieldGroup>

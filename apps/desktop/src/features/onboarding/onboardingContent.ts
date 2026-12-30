@@ -1,11 +1,12 @@
 import {
   CloudCogIcon,
+  HardDriveDownloadIcon,
   LaptopMinimalCheckIcon,
   type LucideIcon,
 } from "lucide-react";
 
 export type OnboardingModeCardConfig = {
-  id: "local" | "managed";
+  id: "local" | "managed" | "device";
   icon: LucideIcon;
   title: string;
   badge?: string;
@@ -20,14 +21,14 @@ export function onboardingModeCards(managedEnabled: boolean): OnboardingModeCard
   const local: OnboardingModeCardConfig = {
     id: "local",
     icon: LaptopMinimalCheckIcon,
-    title: "Local setup",
+    title: "Use your API key",
     description: "Send audio directly to your provider.",
     points: [
       "Bring your own provider key",
       "No Vaak account required",
       "Settings stay on this device",
     ],
-    actionLabel: "Continue locally",
+    actionLabel: "Connect a provider",
     selected: !managedEnabled,
   };
   const managed: OnboardingModeCardConfig = {
@@ -42,5 +43,13 @@ export function onboardingModeCards(managedEnabled: boolean): OnboardingModeCard
     selected: managedEnabled,
     future: !managedEnabled,
   };
-  return managedEnabled ? [managed, local] : [local, managed];
+  const device: OnboardingModeCardConfig = {
+    id: "device",
+    icon: HardDriveDownloadIcon,
+    title: "On this computer",
+    description: "Transcribe offline with a local model.",
+    points: ["Download TinyASR or Whisper, or use Ollama", "No key or credits needed", "Test before switching"],
+    actionLabel: "Choose a model",
+  };
+  return managedEnabled ? [managed, local, device] : [device, local, managed];
 }

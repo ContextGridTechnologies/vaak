@@ -222,6 +222,7 @@ export function OnboardingGate({ children }: OnboardingGateProps) {
   if (state.currentStep === "microphoneReadiness") {
     return withRecorder(
       <MicrophoneReadinessStep
+          device={state.selectedMode === "device"}
         managed={managed}
         error={error}
         onBack={() =>
@@ -237,6 +238,7 @@ export function OnboardingGate({ children }: OnboardingGateProps) {
   if (state.currentStep === "providerSetup") {
     return withRecorder(
       <ProviderSetupStep
+          device={state.selectedMode === "device"}
         managed={managed}
         error={error}
         onBack={() =>

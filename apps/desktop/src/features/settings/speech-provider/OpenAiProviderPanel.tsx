@@ -1,6 +1,5 @@
 import type { FormEvent } from "react";
 
-import { Button } from "@/components/ui/button";
 import {
   Field,
   FieldError,
@@ -18,8 +17,10 @@ import {
 import type { ProviderStatus } from "@/lib/tauri";
 
 import { OPENAI_MODELS, SAVED_KEY_PLACEHOLDER } from "./types";
+import { ProviderActions, type ProviderAction } from "./ProviderActions";
 
 type OpenAiProviderPanelProps = {
+  action?: ProviderAction;
   apiKey: string;
   error?: string;
   headerMeta?: string;
@@ -44,6 +45,7 @@ export function OpenAiProviderPanel({
   isTesting,
   model,
   showTestButton = true,
+  action,
   status,
   onApiKeyChange,
   onModelChange,
@@ -108,26 +110,15 @@ export function OpenAiProviderPanel({
               </div>
             </Field>
 
-            <div className="flex flex-wrap gap-2 md:pl-[9rem]">
-              <Button
-                type="submit"
-                className="w-fit"
-                disabled={disabled}
-              >
-                {isSaving ? "Saving..." : "Save and use OpenAI"}
-              </Button>
-              {showTestButton ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-fit"
-                  disabled={isLoading || isSaving || isTesting}
-                  onClick={onTest}
-                >
-                  {isTesting ? "Testing..." : "Test provider"}
-                </Button>
-              ) : null}
-            </div>
+            <ProviderActions
+              name="OpenAI"
+              action={action}
+              disabled={disabled}
+              busy={isLoading || isSaving || isTesting}
+              isSaving={isSaving}
+              isTesting={isTesting}
+              onTest={showTestButton ? onTest : undefined}
+            />
           </FieldGroup>
         </div>
       </FieldGroup>

@@ -57,9 +57,14 @@ import {
   transcribeRecording,
   updateDictationRecord,
   type DictationRecord,
+  type SystemSettings,
 } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
 
+import { effectiveLanguage, formatDictation, recognitionLanguage } from "@/features/dictation/dictationLanguage";
+import { getDictationProfile } from "@/lib/tauri/providers";
+import { recordingModel } from "@/features/settings/speech-provider/speechDisplay";
+import { NextDictation } from "./NextDictation";
 import { analyzeAudioForRetry } from "./retryAudioProcessing";
 
 type ActivityStatus = DictationRecord["insertion"]["status"];
@@ -74,7 +79,7 @@ type HomeActivity = {
   targetName: string;
   inputKindLabel: string;
   transcriptPreview: string;
-  providerLabel: string;
+  providerLabel: string | null;
   capturedAt: string;
   audio: DictationRecord["audio"] | null | undefined;
   processedAudio: DictationRecord["processedAudio"] | null | undefined;
@@ -123,7 +128,8 @@ const appIcon: Record<string, LucideIcon> = {
 
 export function HomePanel() {
   const [records, setRecords] = useState<DictationRecord[]>([]);
-  const [showSkippedTranscripts, setShowSkippedTranscripts] = useState(false);
+  const [settings, setSettings] = useState<SystemSettings>();
+  const showSkippedTranscripts = settings?.showSkippedTranscripts ?? false;
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasLoadedAllRecords, setHasLoadedAllRecords] = useState(false);
   const [activityLoadError, setActivityLoadError] = useState<string | null>(null);
@@ -151,7 +157,7 @@ export function HomePanel() {
     getSystemSettings()
       .then((settings) => {
         if (!disposed) {
-          setShowSkippedTranscripts(settings.showSkippedTranscripts);
+          setSettings(settings);
         }
       })
       .catch((error) => {
@@ -296,13 +302,23 @@ export function HomePanel() {
     setRetryErrors((current) => ({ ...current, [activity.recordId]: "" }));
     setRetryingRecordIds((current) => new Set(current).add(activity.recordId));
 
+    const providerId = normalizeProviderId(activity.sourceRecord.provider.providerId);
+    const transcript = (rawText: string) => {
+      const finalText = formatDictation(rawText, language);
+      return { rawText, finalText, characterCount: finalText.length };
+    };
+    let language = settings?.dictationLanguage;
     try {
-      if (activity.sourceRecord.provider.providerId === "vaak") {
+      if (language && language !== "default") {
+        const profile = await getDictationProfile(providerId);
+        language = effectiveLanguage(language, profile.languages);
+      }
+      if (providerId === "vaak") {
         const transcription = await recoverManagedTranscript(activity.sourceRecord, cloudPoll);
         const recovered = await updateDictationRecord(activity.recordId, {
           recording: activity.sourceRecord.recording, processedAudio: activity.sourceRecord.processedAudio,
           provider: activity.sourceRecord.provider,
-          transcript: {rawText:transcription.text,finalText:transcription.text,characterCount:transcription.text.length},
+          transcript: transcript(transcription.text),
           insertion: {status:"recovered",method:null,errorCode:null,errorMessage:null},
         });
         setRecords(current => replaceRecord(current, recovered));
@@ -316,17 +332,20 @@ export function HomePanel() {
       const originalAudioBlob = new Blob([savedAudio.audioBytes], {
         type: savedAudio.mimeType,
       });
-      const providerId = normalizeProviderId(
-        activity.sourceRecord.provider.providerId,
-      );
       const reprocessedAudio = await analyzeAudioForRetry(originalAudioBlob).catch(
         (error) => {
           console.error("Failed to reprocess retry audio", error);
           return null;
         },
       );
-      const transcription = await transcribeRetryAudio({
+      const transcription = providerId === "device" ? await transcribeRecording({
         providerId,
+        audioBlob: reprocessedAudio?.processedAudio ?? originalAudioBlob,
+        language: recognitionLanguage(providerId, language),
+        model: activity.sourceRecord.provider.modelId ?? undefined,
+      }) : await transcribeRetryAudio({
+        providerId,
+        language: recognitionLanguage(providerId, language),
         reprocessedAudio,
         fallbackAudioBlob: originalAudioBlob,
       });
@@ -342,11 +361,7 @@ export function HomePanel() {
           providerId: transcription.providerId ?? providerId,
           modelId: transcription.model ?? activity.sourceRecord.provider.modelId,
         },
-        transcript: {
-          rawText: transcription.text,
-          finalText: transcription.text,
-          characterCount: transcription.text.length,
-        },
+        transcript: transcript(transcription.text),
         insertion: {
           errorCode: transcription.text.length > 0 ? null : "empty_retry_transcript",
           errorMessage:
@@ -376,19 +391,22 @@ export function HomePanel() {
   return (
     <div className="min-h-full text-foreground">
       <main data-testid="app-screen-content" className={cn(appScreenContentClassName, "gap-6")}>
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-[26px] font-semibold tracking-tight">Dictation</h1>
-          {shortcut && (
-            <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              Hold
-              {shortcut.split("+").map((part) => (
-                <kbd key={part} className="rounded-md border border-b-2 bg-sidebar px-2 py-0.5 font-sans text-[13px] font-medium text-foreground">
-                  {part}
-                </kbd>
-              ))}
-              to dictate
-            </div>
-          )}
+        <header className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="text-[26px] font-semibold tracking-tight">Dictation</h1>
+            {shortcut && (
+              <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                Hold
+                {shortcut.split("+").map((part) => (
+                  <kbd key={part} className="rounded-md border border-b-2 bg-sidebar px-2 py-0.5 font-sans text-[13px] font-medium text-foreground">
+                    {part}
+                  </kbd>
+                ))}
+                to dictate
+              </div>
+            )}
+          </div>
+          <NextDictation settings={settings} onSettingsChange={setSettings} />
         </header>
         <section
           data-testid="voice-productivity-hero"
@@ -420,7 +438,7 @@ export function HomePanel() {
             <h2 className="text-lg font-semibold tracking-tight">Recent dictations</h2>
             <div className="flex items-center gap-4">
               <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-                <MonitorIcon className="size-4" />On this device
+                <MonitorIcon className="size-4" />Saved locally
               </span>
               <Button
                 size="sm"
@@ -750,11 +768,13 @@ function ActivityFeedItem({
                 ) : null}
                 <div
                   data-testid={`activity-metadata-${activity.recordId}`}
-                  className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5"
+                  className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden"
                 >
-                  <span className="min-w-0 max-w-full truncate text-[12px] text-muted-foreground">
-                    {activity.providerLabel}
-                  </span>
+                  {activity.providerLabel && (
+                    <span className="min-w-0 max-w-full truncate text-[12px] text-muted-foreground" title={activity.providerLabel}>
+                      {activity.providerLabel}
+                    </span>
+                  )}
                   {activity.audio ? (
                     <Button
                       type="button"
@@ -963,7 +983,7 @@ function mapRecordToActivity(
     transcriptPreview:
       record.transcript.finalText.trim() ||
       (record.insertion.status === "failed" ? record.transcript.rawText.trim() : ""),
-    providerLabel: formatProviderLabel(record),
+    providerLabel: recordingModel(record.provider),
     capturedAt: record.capturedAt,
     audio: record.audio,
     processedAudio: record.processedAudio,
@@ -990,6 +1010,7 @@ function resolveRetryTranscriptionBlobs(input: {
 }
 
 async function transcribeRetryAudio(input: {
+  language: string;
   providerId: string;
   reprocessedAudio: Awaited<ReturnType<typeof analyzeAudioForRetry>> | null;
   fallbackAudioBlob: Blob;
@@ -998,6 +1019,7 @@ async function transcribeRetryAudio(input: {
   const primary = await transcribeRetryBlobs({
     audioBlobs: primaryBlobs,
     providerId: input.providerId,
+    language: input.language,
   });
 
   if (primary.text.length > 0 || input.providerId === "assemblyai") {
@@ -1008,6 +1030,7 @@ async function transcribeRetryAudio(input: {
     const fullProcessed = await transcribeRetryBlobs({
       audioBlobs: [input.reprocessedAudio.processedAudio],
       providerId: input.providerId,
+      language: input.language,
     });
     if (fullProcessed.text.length > 0) {
       return fullProcessed;
@@ -1018,6 +1041,7 @@ async function transcribeRetryAudio(input: {
     return transcribeRetryBlobs({
       audioBlobs: [input.fallbackAudioBlob],
       providerId: input.providerId,
+      language: input.language,
     });
   }
 
@@ -1025,6 +1049,7 @@ async function transcribeRetryAudio(input: {
 }
 
 async function transcribeRetryBlobs(input: {
+  language: string;
   providerId: string;
   audioBlobs: Blob[];
 }) {
@@ -1038,7 +1063,7 @@ async function transcribeRetryBlobs(input: {
       const result = await transcribeRecording({
         providerId: input.providerId,
         audioBlob,
-        language: "en",
+        language: input.language,
       });
       providerId = providerId ?? result.providerId;
       model = model ?? result.model;
@@ -1174,22 +1199,6 @@ function formatInputKind(inputKind: string) {
   }
 }
 
-function formatProviderLabel(record: DictationRecord) {
-  // Reserved for future activity metadata/product decisions.
-  if (!record.provider) {
-    return "Provider unknown";
-  }
-
-  const providerName = providerDisplayName[record.provider.providerId];
-  const label = providerName || capitalize(record.provider.providerId);
-
-  if (record.provider.providerId === "vaak" || !record.provider.modelId) {
-    return label;
-  }
-
-  return `${label} · ${record.provider.modelId}`;
-}
-
 function formatProcessingSummary(record: DictationRecord) {
   // Reserved for future diagnostics/product decisions around timing visibility.
   const processingMs = record.recording?.postProcessingMs;
@@ -1218,19 +1227,6 @@ function formatProcessingSummary(record: DictationRecord) {
 
   return parts.length > 0 ? parts.join(" · ") : null;
 }
-
-const providerDisplayName: Record<string, string> = {
-  vaak: "Managed Vaak",
-  openai: "OpenAI",
-  assemblyai: "AssemblyAI",
-  deepgram: "Deepgram",
-  groq: "Groq",
-  elevenlabs: "ElevenLabs",
-  smallest: "Smallest AI",
-  azure_openai: "Azure OpenAI",
-  "azure-openai": "Azure OpenAI",
-  "azure-ai-speech": "Azure AI Speech",
-};
 
 function formatRelativeTime(value: string) {
   const date = new Date(value);

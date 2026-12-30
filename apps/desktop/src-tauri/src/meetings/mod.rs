@@ -12,6 +12,7 @@ mod meet_tab;
 #[cfg(windows)]
 mod mic_activity;
 mod prompts;
+pub(crate) mod speakers;
 #[cfg(test)]
 mod tests;
 #[cfg(windows)]
@@ -225,8 +226,11 @@ pub struct Recorder {
     #[cfg(windows)]
     bridge: extension::Bridge,
     prompts: Mutex<prompts::Prompts>,
+    #[cfg(windows)]
+    discovery: std::sync::Arc<tokio::sync::Mutex<()>>,
     wake: Condvar,
     files: Mutex<()>,
+    transcription: tokio::sync::Mutex<()>,
 }
 
 impl Recorder {
@@ -743,9 +747,8 @@ fn run(app: &AppHandle, id: &str, device_id: &str, title: &str, source: Source) 
                 .finish(outcome.is_err())
                 .map_err(|e| format!("Meeting save failed. Check disk space. {e}"))?;
             if let Some(tab) = &mut tab {
-                let owner = recorder.lock();
-                if outcome.is_ok() && owner.status.error.is_none() {
-                    tab.notice(owner.status.tab_save_notice());
+                if outcome.is_ok() && recorder.lock().status.error.is_none() {
+                    tab.notice(status.tab_save_notice());
                 }
             }
         } else {
@@ -829,41 +832,87 @@ pub async fn meeting_capsule_status(
     let recorder = window.state::<Recorder>();
     #[cfg(windows)]
     let call = {
-        let available = {
+        use detection::{Observation, ScanTrace};
+        let start = Instant::now();
+        let blocked = {
             let owner = recorder.lock();
-            owner.status.id.is_none() && owner.status.playing_id.is_none() && !owner.hotkey
+            if owner.status.id.is_some() {
+                Some("recorder_busy")
+            } else if owner.status.playing_id.is_some() {
+                Some("playback")
+            } else if owner.hotkey || !discover {
+                Some("voice_busy")
+            } else {
+                None
+            }
         };
-        if discover
-            && available
-            && matches!(
-                recording_mode(&window),
-                Ok(prompts::Mode::Ask | prompts::Mode::Auto | prompts::Mode::AutoAll)
-            )
-        {
+        let blocked = blocked.or_else(|| match recording_mode(&window) {
+            Err(_) => Some("preference_error"),
+            Ok(prompts::Mode::Manual) => Some("manual"),
+            Ok(_) => None,
+        });
+        if let Some(stage) = blocked {
+            recorder.prompts().log_poll(
+                ScanTrace {
+                    stage,
+                    ..Default::default()
+                },
+                "paused",
+                start,
+            );
+            None
+        } else if let Ok(permit) = recorder.discovery.clone().try_lock_owned() {
             let previous = recorder.prompts().previous();
             let scan = tauri::async_runtime::spawn_blocking(move || {
-                use windows_meet::Observation;
-                let observation = windows_meet::discover(previous);
+                // A timeout does not cancel synchronous UI Automation. Keep a
+                // single worker until it returns, ignoring its late result.
+                let _permit = permit;
+                let mut trace = ScanTrace::default();
+                let observation = windows_meet::discover(previous, &mut trace);
                 let mic = match observation {
                     Observation::Unknown | Observation::Other { .. } => {
                         mic_activity::browser_using_mic()
                     }
                     _ => None,
                 };
-                (observation, mic)
+                (observation, mic, trace)
             });
-            let (observation, mic) =
+            let (observation, mic, trace) =
                 match tokio::time::timeout(Duration::from_millis(1500), scan).await {
                     Ok(Ok(result)) => result,
-                    _ => (windows_meet::Observation::Unknown, None),
+                    result => {
+                        let stage = if result.is_err() {
+                            "scan_timeout"
+                        } else {
+                            "worker_error"
+                        };
+                        (
+                            Observation::Unknown,
+                            None,
+                            ScanTrace {
+                                stage,
+                                ..Default::default()
+                            },
+                        )
+                    }
                 };
-            let call = recorder.prompts().suggest(observation, mic, Instant::now());
+            let call = recorder
+                .prompts()
+                .suggest_logged(observation, mic, trace, start);
             call.map(|mut call| {
                 call.toolbar_setup =
                     call.provider == Some(Provider::Meet) && recorder.bridge.enabled();
                 call
             })
         } else {
+            recorder.prompts().log_poll(
+                ScanTrace {
+                    stage: "worker_busy",
+                    ..Default::default()
+                },
+                "paused",
+                start,
+            );
             None
         }
     };
@@ -1148,6 +1197,242 @@ async fn control(window: WebviewWindow, id: String, action: Action) -> Result<St
     }
 }
 
+// vaak: one section runs at a time across all recordings. Use per-recording
+// locks if parallel jobs are needed. Capture stays independent during inference.
+#[tauri::command]
+pub async fn meeting_transcript(
+    window: WebviewWindow,
+    id: String,
+    start_frame: u64,
+    end_frame: u64,
+) -> Result<serde_json::Value, String> {
+    guard(&window, "meeting_transcript")?;
+    let recorder = window.state::<Recorder>();
+    let _job = recorder.transcription.lock().await;
+    let _files = recorder.files.lock().map_err(|e| e.to_string())?;
+    let data = library::load_transcript(&root(window.app_handle())?, &id, start_frame, end_frame)
+        .map_err(|e| e.to_string())?;
+    serde_json::to_value(data).map_err(|e| e.to_string())
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum TranscriptAction {
+    Local,
+    Send,
+    Check,
+    Resend,
+    Renew,
+}
+
+fn validate_step(
+    data: &library::Transcript,
+    model: &str,
+    account: Option<&str>,
+    offset: u64,
+    action: TranscriptAction,
+) -> Result<u64, String> {
+    if data.model != model
+        || data.account_id.as_deref() != account
+        || data.next_frame() != offset
+        || offset >= data.end_frame
+    {
+        return Err("The saved transcript changed. Reopen the recording to continue.".into());
+    }
+    if data.expired != (action == TranscriptAction::Renew) {
+        return Err("Review the additional charge before requesting expired text again.".into());
+    }
+    match (action, model == "vaak", data.pending.is_some()) {
+        (TranscriptAction::Local, false, false)
+        | (TranscriptAction::Send | TranscriptAction::Renew, true, false)
+        | (TranscriptAction::Check | TranscriptAction::Resend, true, true) => (),
+        _ => return Err("Check the saved transcription status before continuing.".into()),
+    }
+    Ok((offset + library::transcript_window(model)).min(data.end_frame))
+}
+
+fn authorized_local_model(model: &str, selected: Option<&str>) -> bool {
+    model != "vaak" && (model == "base" || selected == Some(model))
+}
+
+fn meeting_cost_ms(frames: u64) -> u64 {
+    frames.div_ceil(RATE) * 1000
+}
+
+fn released_or_rejected(code: &str) -> bool {
+    matches!(
+        code,
+        "provider_failed"
+            | "provider_timeout"
+            | "client_disconnected"
+            | "insufficient_credits"
+            | "concurrency_limit"
+            | "rate_limit"
+            | "billing_hold"
+            | "batch_unavailable"
+            | "cloud_transcription_failed"
+            | "invalid_audio"
+    )
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn meeting_transcribe(
+    window: WebviewWindow,
+    id: String,
+    start_frame: u64,
+    end_frame: u64,
+    offset: u64,
+    model: String,
+    account_id: Option<String>,
+    action: TranscriptAction,
+) -> Result<serde_json::Value, String> {
+    guard(&window, "meeting_transcribe")?;
+    let recorder = window.state::<Recorder>();
+    let _job = recorder
+        .transcription
+        .try_lock()
+        .map_err(|_| "Another meeting section is still being transcribed. Try again shortly.")?;
+    let dir = root(window.app_handle())?;
+    let mut data = {
+        let _files = recorder.files.lock().map_err(|e| e.to_string())?;
+        match library::load_transcript(&dir, &id, start_frame, end_frame)
+            .map_err(|e| e.to_string())?
+        {
+            Some(saved)
+                if saved.pending.is_some()
+                    || !saved.parts.is_empty()
+                    || (saved.expired && action != TranscriptAction::Local) =>
+            {
+                saved
+            }
+            _ => library::new_transcript(
+                &dir,
+                &id,
+                start_frame,
+                end_frame,
+                model.clone(),
+                account_id.clone(),
+            )
+            .map_err(|e| e.to_string())?,
+        }
+    };
+    let end = validate_step(&data, &model, account_id.as_deref(), offset, action)?;
+    let checkpoint = |value: &library::Transcript| -> Result<(), String> {
+        let _files = recorder.files.lock().map_err(|e| e.to_string())?;
+        library::save_transcript(&dir, &id, value).map_err(|e| e.to_string())
+    };
+    let text = if action == TranscriptAction::Local {
+        let settings = window.state::<crate::storage::LocalSettingsStore>();
+        let selected = settings.device_model().map_err(|e| e.message)?;
+        if !authorized_local_model(&model, selected.as_deref()) {
+            return Err(
+                "Your speech model changed. Select the original model in Settings to resume."
+                    .into(),
+            );
+        }
+        let audio = speech_window(&dir, &id, offset, end)?;
+        crate::device::transcribe(&window, model, audio)
+            .await
+            .map_err(|e| e.message)?
+            .text
+    } else {
+        let account = account_id
+            .as_deref()
+            .ok_or("Sign in to use Vaak credits.")?;
+        let response = if action == TranscriptAction::Check {
+            let owner = crate::cloud::account().await.map_err(|e| e.message)?;
+            if owner["id"].as_str() != Some(account) {
+                return Err("Sign in with the original Vaak account to check this request.".into());
+            }
+            crate::cloud::poll(data.pending.as_deref().ok_or("No pending request.")?).await
+        } else {
+            let upload =
+                crate::cloud::MeetingUpload::prepare(account, meeting_cost_ms(end_frame - offset))
+                    .await
+                    .map_err(|e| e.message)?;
+            let audio = speech_window(&dir, &id, offset, end)?;
+            // A lost response never starts a new charge. A user-requested resend
+            // after a missing status uses the exact same idempotency key.
+            let key = data
+                .pending
+                .clone()
+                .unwrap_or_else(|| Uuid::new_v4().to_string());
+            data.expired = false;
+            data.pending = Some(key.clone());
+            checkpoint(&data)?;
+            upload.send(&key, audio).await
+        };
+        match response {
+            Ok(value) => value["text"]
+                .as_str()
+                .ok_or("The result is incomplete. Check status.")?
+                .to_owned(),
+            Err(e) => {
+                if e.code == "result_expired" {
+                    // The service already settled this charge. Persist the warning
+                    // across restarts and require a new, explicit approval.
+                    data.pending = None;
+                    data.expired = true;
+                    checkpoint(&data)?;
+                    return Ok(serde_json::json!({ "status": "result_expired" }));
+                }
+                if released_or_rejected(&e.code) {
+                    data.pending = None;
+                    checkpoint(&data)?;
+                }
+                if e.code == "request_not_found" {
+                    // Only a confirmed missing request can offer an explicit resend.
+                    return Ok(serde_json::json!({ "status": "request_not_found" }));
+                }
+                return Err(e.message);
+            }
+        }
+    };
+    data.pending = None;
+    data.parts.push(library::TranscriptPart {
+        start_frame: offset,
+        end_frame: end,
+        text,
+    });
+    checkpoint(&data)?;
+    serde_json::to_value(data).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+pub(crate) fn fixture_window(dir: &std::path::Path, wav: &[u8]) -> Vec<u8> {
+    let id = Uuid::new_v4().to_string();
+    let mut track = Track::new(dir, &id, "Sample").unwrap();
+    track.push(&wav[44..]).unwrap();
+    track.finish(false).unwrap();
+    let result = speech_window(dir, &id, 0, (wav.len() as u64 - 44) / 2).unwrap();
+    library::delete(dir, &id).unwrap();
+    result
+}
+
+fn speech_window(
+    dir: &std::path::Path,
+    id: &str,
+    offset: u64,
+    end: u64,
+) -> Result<Vec<u8>, String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let (path, row) = library::saved(dir, id).map_err(|e| e.to_string())?;
+    if offset >= end || end > row.frames || end - offset > 300 * RATE {
+        return Err("Invalid recording position.".into());
+    }
+    let frames = end - offset;
+    let mut audio = library::header(frames).to_vec();
+    let header_len = audio.len();
+    let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    file.seek(SeekFrom::Start(header_len as u64 + offset * 2))
+        .map_err(|e| e.to_string())?;
+    audio.resize(header_len + frames as usize * 2, 0);
+    file.read_exact(&mut audio[header_len..])
+        .map_err(|e| e.to_string())?;
+    Ok(audio)
+}
+
 #[tauri::command]
 pub async fn meeting_waveform(window: WebviewWindow, id: String) -> Result<Vec<u16>, String> {
     guard(&window, "meeting_waveform")?;
@@ -1184,6 +1469,9 @@ pub async fn meeting_rename(
 pub async fn meeting_delete(window: WebviewWindow, id: String) -> Result<(), String> {
     guard(&window, "meeting_delete")?;
     let recorder = window.state::<Recorder>();
+    let _job = recorder.transcription.try_lock().map_err(|_| {
+        "A transcript is being saved. Wait for the section to finish before deleting."
+    })?;
     let _files = recorder.files.lock().map_err(|e| e.to_string())?;
     {
         let mut owner = recorder.lock();

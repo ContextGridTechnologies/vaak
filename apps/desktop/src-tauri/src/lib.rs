@@ -1,6 +1,7 @@
 mod agent;
 mod commands;
 mod config;
+mod device;
 mod mcp;
 mod meetings;
 mod platform;
@@ -332,6 +333,14 @@ pub fn run() {
             meetings::meeting_capsule_control,
             meetings::meeting_acknowledge,
             meetings::meeting_list,
+            device::device_models,
+            device::device_download,
+            device::device_pause,
+            device::device_ollama,
+            device::device_test_and_use,
+            meetings::meeting_transcript,
+            meetings::meeting_transcribe,
+            meetings::speakers::meeting_speakers,
             meetings::meeting_waveform,
             meetings::meeting_rename,
             meetings::meeting_delete,
@@ -353,6 +362,7 @@ pub fn run() {
             commands::get_app_shell_preferences,
             commands::save_app_shell_preferences,
             commands::get_system_settings,
+            commands::get_dictation_profile,
             commands::save_system_settings,
             commands::get_voice_capsule_placement,
             commands::save_voice_capsule_placement,

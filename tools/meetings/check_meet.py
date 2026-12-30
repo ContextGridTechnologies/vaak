@@ -29,6 +29,12 @@ def check_helper_states(context, host, html, peer):
                   navigator.mediaDevices.getDisplayMedia = () => new Promise(r => window.shareLate = r);
                 }""")
                 choose.click()
+            elif event == "gaps":
+                # Verify the fallback can carry real tab samples without the audio track processor.
+                page.evaluate("window.MediaStreamTrackProcessor = undefined")
+                socket.on_message(lambda data: socket.send("1 recording") if data == "ready" else None)
+                choose.click()
+                page.get_by_text("Sound detected in the shared tab").wait_for()
             elif event == "ended":
                 peer.evaluate("player.pause()")
                 socket.on_message(lambda data: socket.send("1 recording") if data == "ready" else None)
@@ -51,10 +57,10 @@ def check_helper_states(context, host, html, peer):
             page.get_by_text("No recording was made.", exact=False).wait_for()
         expect(choose).to_be_hidden()
         page.close()
-    print("Verified cancel, timeout with late sharing, rejection, silence, recovery, call loss and saved gap warning")
+    print("Verified cancel, timeout with late sharing, rejection, silence, recovery, call loss, Web Audio fallback and saved gap warning")
 
 
-def run(url, soak=False):
+def run(url, soak=False, desktop_stop=False):
     if not re.fullmatch(r"http://127\.0\.0\.1:\d{1,5}/#[0-9a-f]{32}", url):
         raise ValueError("Launch this check through the Rust test.")
     host = url.split("#")[0]
@@ -218,7 +224,7 @@ def run(url, soak=False):
                 helper.get_by_role("heading", name="Recording shared tab", exact=True).wait_for(
                     state="hidden", timeout=7_500_000
                 )
-                expect(helper.get_by_role("heading", name="Recording saved", exact=True)).to_be_visible()
+                expect(helper.get_by_role("heading", level=1)).to_have_text("Recording saved")
                 assert peer.evaluate("receiver.connectionState === 'connected' && !player.paused")
                 assert other.evaluate("ctx.state === 'running'")
                 assert not errors, errors
@@ -229,9 +235,10 @@ def run(url, soak=False):
             helper.wait_for_timeout(1400)
             assert peer.evaluate("receiver.connectionState === 'connected' && !player.paused")
             assert other.evaluate("ctx.state === 'running'")
-            helper.bring_to_front()
-            helper.get_by_role("button", name="Stop and save").click()
-            helper.get_by_role("heading", name="Recording saved").wait_for()
+            if not desktop_stop:
+                helper.bring_to_front()
+                helper.get_by_role("button", name="Stop and save").click()
+            expect(helper.get_by_role("heading", level=1)).to_have_text("Recording saved")
             check_helper_states(context, host, html, peer)
             assert not errors, errors
         finally:
@@ -239,4 +246,4 @@ def run(url, soak=False):
 
 
 if __name__ == "__main__":
-    run(sys.stdin.readline().strip(), sys.argv[1:] == ["--soak"])
+    run(sys.stdin.readline().strip(), "--soak" in sys.argv, "--desktop-stop" in sys.argv)

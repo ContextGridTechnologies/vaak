@@ -5,10 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useDictationLoop, type DictationLoopSession } from "./useDictationLoop";
 
 const {
-  getSelectedSpeechProvider,
-  getSystemSettings,
   insertIntoActiveTarget,
-  listenToTauriEvent,
   persistDictationAudio,
   recordStartupCheckpoint,
   saveDictationRecord,
@@ -16,10 +13,7 @@ const {
   targetSnapshotFromFocusedField,
   transcribeRecording,
 } = vi.hoisted(() => ({
-  getSelectedSpeechProvider: vi.fn(),
-  getSystemSettings: vi.fn(),
   insertIntoActiveTarget: vi.fn(),
-  listenToTauriEvent: vi.fn(),
   persistDictationAudio: vi.fn(),
   recordStartupCheckpoint: vi.fn(),
   saveDictationRecord: vi.fn(),
@@ -34,12 +28,7 @@ const analytics = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/tauri", () => ({
-  SPEECH_PROVIDER_CHANGED_EVENT: "vaak://speech-provider-changed",
-  SYSTEM_SETTINGS_CHANGED_EVENT: "vaak://system-settings-changed",
-  getSelectedSpeechProvider,
-  getSystemSettings,
   insertIntoActiveTarget,
-  listenToTauriEvent,
   persistDictationAudio,
   recordStartupCheckpoint,
   saveDictationRecord,
@@ -67,6 +56,8 @@ vi.mock("@/config/app-env", () => ({
 
 function session(overrides: Partial<DictationLoopSession> = {}) {
   return {
+    captureProvider: "openai",
+    captureMode: "streaming",
     dictationTrigger: "hotkey",
     completedMode: "dictation",
     audioBlob: null,
@@ -129,8 +120,53 @@ function StrictModeWrapper({ children }: { children: ReactNode }) {
 }
 
 describe("useDictationLoop", () => {
+  it("never forwards audio with an unknown capture provider, even after a settings change", async () => {
+    const audioBlob = recordingBlob();
+    const { result, rerender } = renderHook(
+      (value: DictationLoopSession) => useDictationLoop(value),
+      { initialProps: session({ audioBlob, captureProvider: null }) },
+    );
+    await waitFor(() => expect(result.current.state).toBe("error"));
+    rerender(session({ audioBlob, captureProvider: "openai" }));
+    expect(transcribeRecording).not.toHaveBeenCalled();
+    expect(insertIntoActiveTarget).not.toHaveBeenCalled();
+  });
+
+  it("keeps a retryable recording instead of pasting a different script in Hinglish mode", async () => {
+    const data = analyzedSession({ captureProvider: "device", captureLanguage: "hinglish", audioBlob: recordingBlob() });
+    transcribeRecording.mockResolvedValue({ providerId: "device", model: "base", text: "کل میٹنگ ہے" });
+    const { result } = renderHook(() => useDictationLoop(data));
+    await waitFor(() => expect(result.current.state).toBe("error"));
+    expect(result.current.message).toContain("different script");
+    expect(insertIntoActiveTarget).not.toHaveBeenCalled();
+    expect(saveDictationRecord).toHaveBeenCalledWith(expect.objectContaining({
+      insertion: expect.objectContaining({ status: "failed" }),
+    }));
+  });
+
+  it("inserts Hinglish and keeps the original transcription in history", async () => {
+    const data = analyzedSession({ captureProvider: "device", captureLanguage: "hinglish", audioBlob: recordingBlob() });
+    transcribeRecording.mockResolvedValue({ providerId: "device", model: "base", text: "कल मीटिंग है।" });
+    renderHook(() => useDictationLoop(data));
+    await waitFor(() => expect(insertIntoActiveTarget).toHaveBeenCalledWith("Kal meeting hai."));
+    expect(transcribeRecording).toHaveBeenCalledWith(expect.objectContaining({ language: "hi" }));
+    await waitFor(() => expect(saveDictationRecord).toHaveBeenCalledWith(expect.objectContaining({
+      transcript: { rawText: "कल मीटिंग है।", finalText: "Kal meeting hai.", characterCount: 16 },
+    })));
+  });
+
+  it("sends one multilingual WAV to the device provider chosen at capture", async () => {
+    const data = analyzedSession({ captureProvider: "device", audioBlob: recordingBlob() });
+    transcribeRecording.mockResolvedValue({ providerId: "device", model: "tiny", text: "hello" });
+    renderHook(() => useDictationLoop(data));
+    await waitFor(() => expect(insertIntoActiveTarget).toHaveBeenCalled());
+    expect(transcribeRecording).toHaveBeenCalledTimes(1);
+    expect(transcribeRecording).toHaveBeenCalledWith(expect.objectContaining({
+      providerId: "device", language: "auto", audioBlob: data.captureAnalysis?.processedAudio,
+    }));
+  });
+
   it("inserts the live result under the original request ID without uploading the saved clip", async () => {
-    getSelectedSpeechProvider.mockResolvedValue("vaak");
     const requestId = "a4f7c2b6-7507-4fe8-a26e-45a590a3fc38";
     const event = { providerId: "vaak", providerMode: "streaming", eventType: "provider_response_wait", durationMs: 175 };
     const finish = vi.fn().mockResolvedValue({
@@ -144,6 +180,7 @@ describe("useDictationLoop", () => {
       ...draft, recordId: "live-record", sessionId: "capture-one",
     }));
     renderHook(() => useDictationLoop(analyzedSession({
+      captureProvider: "vaak",
       audioBlob: recordingBlob(),
       managedLive: { requestId, finish, cancel: vi.fn() },
     })));
@@ -164,12 +201,12 @@ describe("useDictationLoop", () => {
   });
 
   it("preserves an expired managed recording with sign-in guidance and no audio replay", async () => {
-    getSelectedSpeechProvider.mockResolvedValue("vaak");
     const finish = vi.fn().mockRejectedValue({ code: "invalid_session", message: "Expired" });
     saveDictationRecord.mockImplementation(async draft => ({
       ...draft, recordId: "live-record", sessionId: "capture-one",
     }));
     renderHook(() => useDictationLoop(analyzedSession({
+      captureProvider: "vaak",
       audioBlob: recordingBlob(),
       managedLive: { requestId: crypto.randomUUID(), finish, cancel: vi.fn() },
     })));
@@ -187,11 +224,11 @@ describe("useDictationLoop", () => {
   });
 
   it("cancels the upload when it cannot save the request ID locally", async () => {
-    getSelectedSpeechProvider.mockResolvedValue("vaak");
     saveDictationRecord.mockResolvedValue(undefined);
     const finish = vi.fn();
     const cancel = vi.fn();
     renderHook(() => useDictationLoop(analyzedSession({
+      captureProvider: "vaak",
       audioBlob: recordingBlob(),
       managedLive: { requestId: crypto.randomUUID(), finish, cancel },
     })));
@@ -201,11 +238,10 @@ describe("useDictationLoop", () => {
   });
 
   it("persists a managed UUID before sending one full WAV with automatic language and updates the same record", async () => {
-    getSelectedSpeechProvider.mockResolvedValue("vaak");
     const id = "a4f7c2b6-7507-4fe8-a26e-45a590a3fc38";
     saveDictationRecord.mockImplementation(async draft => ({...draft,recordId:"record-one",sessionId:"capture-one",managedRequestId:id}));
     updateDictationRecord.mockImplementation(async (recordId,patch) => ({...patch,recordId,sessionId:"capture-one",managedRequestId:id}));
-    const captured = analyzedSession({audioBlob:recordingBlob()});
+    const captured = analyzedSession({ captureProvider: "vaak", audioBlob: recordingBlob() });
     captured.captureAnalysis!.transcriptionSegments = [recordingBlob(),recordingBlob()];
     transcribeRecording.mockImplementation(async input => {
       expect(saveDictationRecord).toHaveBeenCalledTimes(1);
@@ -223,17 +259,10 @@ describe("useDictationLoop", () => {
     vi.clearAllMocks();
     analytics.capture.mockReset();
     analytics.captureError.mockReset();
-    getSelectedSpeechProvider.mockResolvedValue("openai");
-    getSystemSettings.mockResolvedValue({
-      dictationMode: "streaming",
-      launchOnStartup: true,
-      showSkippedTranscripts: false,
-    });
     insertIntoActiveTarget.mockResolvedValue({
       characters: 5,
       method: "send_input",
     });
-    listenToTauriEvent.mockResolvedValue(() => {});
     persistDictationAudio.mockResolvedValue({
       relativePath: "recordings/2026/05/02/recording.webm",
       mimeType: "audio/webm",
@@ -301,13 +330,6 @@ describe("useDictationLoop", () => {
 
   it("does not retranscribe the same audio blob when the provider changes later", async () => {
     const audioBlob = recordingBlob();
-    let providerChanged:
-      | ((event: { payload: "azure-openai" }) => void | Promise<void>)
-      | null = null;
-    listenToTauriEvent.mockImplementation(async (_event, handler) => {
-      providerChanged = handler;
-      return () => {};
-    });
     transcribeRecording.mockResolvedValue({
       durationMs: 1200,
       model: "gpt-4o-mini-transcribe",
@@ -315,15 +337,13 @@ describe("useDictationLoop", () => {
       text: "",
     });
 
-    renderHook(() => useDictationLoop(session({ audioBlob })));
+    const { rerender } = renderHook(
+      (value: DictationLoopSession) => useDictationLoop(value),
+      { initialProps: session({ audioBlob }) },
+    );
 
     await waitFor(() => expect(transcribeRecording).toHaveBeenCalledTimes(1));
-    await act(async () => {
-      await providerChanged?.({ payload: "azure-openai" });
-    });
-    await act(async () => {
-      await Promise.resolve();
-    });
+    rerender(session({ audioBlob, captureProvider: "azure-openai" }));
 
     expect(transcribeRecording).toHaveBeenCalledTimes(1);
   });
@@ -760,12 +780,6 @@ describe("useDictationLoop", () => {
 
   it("falls back to AssemblyAI async transcription for quiet low-volume speech", async () => {
     const audioBlob = recordingBlob();
-    getSelectedSpeechProvider.mockResolvedValue("assemblyai");
-    getSystemSettings.mockResolvedValue({
-      dictationMode: "standard",
-      launchOnStartup: true,
-      showSkippedTranscripts: false,
-    });
     transcribeRecording.mockResolvedValueOnce({
       durationMs: 1200,
       model: "universal-3-pro",
@@ -776,6 +790,8 @@ describe("useDictationLoop", () => {
     const { result } = renderHook(() =>
       useDictationLoop(
         analyzedSession({
+          captureProvider: "assemblyai",
+          captureMode: "standard",
           audioBlob,
           captureAnalysis: {
             disposition: "unclear",
@@ -810,12 +826,6 @@ describe("useDictationLoop", () => {
 
   it("records diagnostic checkpoints around AssemblyAI async fallback processing", async () => {
     const audioBlob = recordingBlob();
-    getSelectedSpeechProvider.mockResolvedValue("assemblyai");
-    getSystemSettings.mockResolvedValue({
-      dictationMode: "standard",
-      launchOnStartup: true,
-      showSkippedTranscripts: false,
-    });
     transcribeRecording.mockResolvedValueOnce({
       durationMs: 1200,
       model: "universal-3-pro",
@@ -826,6 +836,8 @@ describe("useDictationLoop", () => {
     renderHook(() =>
       useDictationLoop(
         session({
+          captureProvider: "assemblyai",
+          captureMode: "standard",
           audioBlob,
           streamingError: "provider closed streaming socket",
         }),
@@ -1277,16 +1289,12 @@ describe("useDictationLoop", () => {
   it("uses the raw recording for AssemblyAI even when processed audio is available", async () => {
     const audioBlob = recordingBlob();
     const processedSegment = new Blob(["processed"], { type: "audio/wav" });
-    getSelectedSpeechProvider.mockResolvedValue("assemblyai");
-    getSystemSettings.mockResolvedValue({
-      dictationMode: "standard",
-      launchOnStartup: true,
-      showSkippedTranscripts: false,
-    });
 
     renderHook(() =>
       useDictationLoop(
         analyzedSession({
+          captureProvider: "assemblyai",
+          captureMode: "standard",
           audioBlob,
           captureAnalysis: {
             disposition: "ready",
@@ -1318,11 +1326,11 @@ describe("useDictationLoop", () => {
 
   it("inserts a final AssemblyAI streaming transcript without async retranscription", async () => {
     const audioBlob = recordingBlob();
-    getSelectedSpeechProvider.mockResolvedValue("assemblyai");
 
     renderHook(() =>
       useDictationLoop(
         session({
+          captureProvider: "assemblyai",
           audioBlob,
           streamingTranscript: "streamed final",
           streamingProviderEvents: [
@@ -1371,11 +1379,11 @@ describe("useDictationLoop", () => {
 
   it("inserts a final Smallest AI streaming transcript without async retranscription", async () => {
     const audioBlob = recordingBlob();
-    getSelectedSpeechProvider.mockResolvedValue("smallest");
 
     renderHook(() =>
       useDictationLoop(
         session({
+          captureProvider: "smallest",
           audioBlob,
           streamingTranscript: "smallest streamed final",
           streamingProviderEvents: [
@@ -1418,11 +1426,11 @@ describe("useDictationLoop", () => {
 
   it("inserts a final ElevenLabs streaming transcript without async retranscription", async () => {
     const audioBlob = recordingBlob();
-    getSelectedSpeechProvider.mockResolvedValue("elevenlabs");
 
     renderHook(() =>
       useDictationLoop(
         session({
+          captureProvider: "elevenlabs",
           audioBlob,
           streamingTranscript: "elevenlabs streamed final",
           streamingProviderEvents: [
@@ -1465,11 +1473,11 @@ describe("useDictationLoop", () => {
 
   it("inserts a final Deepgram streaming transcript without async retranscription", async () => {
     const audioBlob = recordingBlob();
-    getSelectedSpeechProvider.mockResolvedValue("deepgram");
 
     renderHook(() =>
       useDictationLoop(
         session({
+          captureProvider: "deepgram",
           audioBlob,
           streamingTranscript: "deepgram streamed final",
           streamingProviderEvents: [
@@ -1512,7 +1520,6 @@ describe("useDictationLoop", () => {
 
   it("waits briefly for an AssemblyAI streaming final before falling back to async", async () => {
     const audioBlob = recordingBlob();
-    getSelectedSpeechProvider.mockResolvedValue("assemblyai");
     const streamingStarted = {
       eventType: "stream_session_started",
       providerId: "assemblyai",
@@ -1528,6 +1535,7 @@ describe("useDictationLoop", () => {
       {
         initialProps: {
           value: session({
+            captureProvider: "assemblyai",
             audioBlob,
             streamingProviderEvents: [streamingStarted],
           }),
@@ -1543,6 +1551,7 @@ describe("useDictationLoop", () => {
 
     rerender({
       value: session({
+        captureProvider: "assemblyai",
         audioBlob,
         streamingProviderEvents: [
           streamingStarted,
@@ -1582,7 +1591,6 @@ describe("useDictationLoop", () => {
 
   it("waits for streaming termination before inserting an already partial streaming transcript", async () => {
     const audioBlob = recordingBlob();
-    getSelectedSpeechProvider.mockResolvedValue("smallest");
     const streamingStarted = {
       eventType: "stream_session_started",
       providerId: "smallest",
@@ -1607,6 +1615,7 @@ describe("useDictationLoop", () => {
       {
         initialProps: {
           value: session({
+            captureProvider: "smallest",
             audioBlob,
             streamingProviderEvents: [streamingStarted, firstFinal],
             streamingTranscript: "first two lines",
@@ -1626,6 +1635,7 @@ describe("useDictationLoop", () => {
 
     rerender({
       value: session({
+        captureProvider: "smallest",
         audioBlob,
         streamingProviderEvents: [
           streamingStarted,
@@ -1659,7 +1669,6 @@ describe("useDictationLoop", () => {
 
   it("falls back to async AssemblyAI when streaming fails before a final transcript", async () => {
     const audioBlob = recordingBlob();
-    getSelectedSpeechProvider.mockResolvedValue("assemblyai");
     transcribeRecording.mockResolvedValueOnce({
       durationMs: 1200,
       model: "universal-3-pro",
@@ -1670,6 +1679,7 @@ describe("useDictationLoop", () => {
     renderHook(() =>
       useDictationLoop(
         session({
+          captureProvider: "assemblyai",
           audioBlob,
           streamingError: "AssemblyAI streaming is disabled",
           streamingProviderEvents: [
@@ -1714,7 +1724,6 @@ describe("useDictationLoop", () => {
 
   it("falls back to batch ElevenLabs when streaming fails before a final transcript", async () => {
     const audioBlob = recordingBlob();
-    getSelectedSpeechProvider.mockResolvedValue("elevenlabs");
     transcribeRecording.mockResolvedValueOnce({
       durationMs: 1200,
       model: "scribe_v2",
@@ -1725,6 +1734,7 @@ describe("useDictationLoop", () => {
     renderHook(() =>
       useDictationLoop(
         session({
+          captureProvider: "elevenlabs",
           audioBlob,
           streamingError: "ElevenLabs streaming is unavailable",
           streamingProviderEvents: [
@@ -1771,7 +1781,6 @@ describe("useDictationLoop", () => {
 
   it("falls back to batch Deepgram when streaming fails before a final transcript", async () => {
     const audioBlob = recordingBlob();
-    getSelectedSpeechProvider.mockResolvedValue("deepgram");
     transcribeRecording.mockResolvedValueOnce({
       durationMs: 1200,
       model: "nova-3",
@@ -1782,6 +1791,7 @@ describe("useDictationLoop", () => {
     renderHook(() =>
       useDictationLoop(
         session({
+          captureProvider: "deepgram",
           audioBlob,
           streamingError: "Deepgram streaming is unavailable",
           streamingProviderEvents: [
@@ -1826,10 +1836,8 @@ describe("useDictationLoop", () => {
     );
   });
 
-  it("keeps the selected provider when system settings loading fails", async () => {
+  it("keeps the capture provider for a recording with a streaming error", async () => {
     const audioBlob = recordingBlob();
-    getSelectedSpeechProvider.mockResolvedValue("assemblyai");
-    getSystemSettings.mockRejectedValue(new Error("settings unavailable"));
     transcribeRecording.mockResolvedValueOnce({
       durationMs: 1200,
       model: "universal-3-pro",
@@ -1840,6 +1848,7 @@ describe("useDictationLoop", () => {
     renderHook(() =>
       useDictationLoop(
         session({
+          captureProvider: "assemblyai",
           audioBlob,
           streamingError: "AssemblyAI streaming unavailable",
         }),
@@ -1858,12 +1867,6 @@ describe("useDictationLoop", () => {
 
   it("falls back to async AssemblyAI when forced streaming is unavailable", async () => {
     const audioBlob = recordingBlob();
-    getSelectedSpeechProvider.mockResolvedValue("assemblyai");
-    getSystemSettings.mockResolvedValue({
-      dictationMode: "streaming",
-      launchOnStartup: true,
-      showSkippedTranscripts: false,
-    });
     transcribeRecording.mockResolvedValueOnce({
       durationMs: 1200,
       model: "universal-3-pro",
@@ -1874,6 +1877,7 @@ describe("useDictationLoop", () => {
     renderHook(() =>
       useDictationLoop(
         session({
+          captureProvider: "assemblyai",
           audioBlob,
           streamingError: "AssemblyAI streaming is disabled",
           streamingProviderEvents: [
@@ -2119,16 +2123,10 @@ describe("useDictationLoop", () => {
 
   it("uses the Deepgram display label in transcription errors", async () => {
     const audioBlob = recordingBlob();
-    getSelectedSpeechProvider.mockResolvedValue("deepgram");
-    getSystemSettings.mockResolvedValue({
-      dictationMode: "standard",
-      launchOnStartup: true,
-      showSkippedTranscripts: false,
-    });
     transcribeRecording.mockRejectedValue(new Error("provider unavailable"));
 
     const { result } = renderHook(() =>
-      useDictationLoop(session({ audioBlob })),
+      useDictationLoop(session({ captureProvider: "deepgram", captureMode: "standard", audioBlob })),
     );
 
     await waitFor(() => {

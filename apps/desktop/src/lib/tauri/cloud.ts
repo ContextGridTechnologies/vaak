@@ -3,7 +3,7 @@ import type { TranscriptResult } from "./providers";
 
 export type CloudAccount = {id:string; email:string; displayName:string | null; status:string};
 export type CloudPrice = {id:string; amountMinor:number; currency:string; creditMs:number};
-export type CloudWallet = {balanceMs:number; reservedMs:number; availableMs:number; liveEligible?:boolean; price:CloudPrice};
+export type CloudWallet = {balanceMs:number; reservedMs:number; availableMs:number; liveEligible?:boolean; batchEligible?:boolean; price:CloudPrice};
 export function canDictateLive(account: CloudAccount | null, wallet: CloudWallet | null) {
   // Older pilot servers report only the available balance.
   return account?.status === "active" && wallet !== null && wallet.availableMs >= 1000 &&
@@ -43,12 +43,12 @@ export const billingCheckout = (packId: string, country: string, key: string) =>
 export const cloudUsage = (): Promise<CloudUsage> => invokeTauri("cloud_usage");
 export const cloudPoll = (requestId:string): Promise<TranscriptResult> => invokeTauri("cloud_poll",{requestId});
 
-export function createManagedLiveUpload() {
+export function createManagedLiveUpload(language?: string) {
   const requestId = crypto.randomUUID();
-  const invoke = <T>(input: { action: string; bytes?: number[] }) =>
+  const invoke = <T>(input: { action: string; language?: string; bytes?: number[] }) =>
     invokeTauri<T>("cloud_live", { requestId, input });
   let failure: { error: unknown } | undefined;
-  const started = invoke<void>({ action: "start" }).catch((error) => { failure ??= { error }; });
+  const started = invoke<void>({ action: "start", language }).catch((error) => { failure ??= { error }; });
   let queue = started;
   let response: Promise<TranscriptResult> | undefined;
   let cancellation: Promise<void> | undefined;

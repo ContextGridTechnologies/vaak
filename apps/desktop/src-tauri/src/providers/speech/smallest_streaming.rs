@@ -87,8 +87,12 @@ pub(crate) async fn start_managed_session(
     state: Arc<ManagedSmallestStreamingState>,
     events: tauri::ipc::Channel<SmallestStreamingCommandEvent>,
     model: Option<String>,
+    language: Option<String>,
 ) -> Result<SmallestStreamingStartResult, ProviderError> {
-    let config = SmallestStreamingConfig::with_model(model)?;
+    let mut config = SmallestStreamingConfig::with_model(model)?;
+    if let Some(language) = language {
+        config.language_code = language;
+    }
     let model_id = config.model.clone();
     let session = SmallestStreamingSession::connect_with_config(api_key, config).await?;
     let snapshot = SmallestStreamingSnapshot::new("pending".to_string(), model_id.clone());

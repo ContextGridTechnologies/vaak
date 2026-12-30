@@ -31,6 +31,7 @@ export type Meeting = {
   frames: number;
   createdAt: number;
   recovered: boolean;
+  transcriptRanges?: [number, number][];
   quietOutput?: boolean;
   quietTab?: boolean;
   tabGap?: boolean;

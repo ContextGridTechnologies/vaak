@@ -76,6 +76,8 @@ fn command_window_policy(command: &str) -> Option<CommandWindowPolicy> {
         | "save_dictation_record"
         | "persist_dictation_audio"
         | "get_selected_speech_provider"
+        | "get_system_settings"
+        | "get_dictation_profile"
         | "get_assemblyai_voice_agent_token"
         | "execute_voice_agent_tool"
         | "resolve_voice_agent_tool_approval"
@@ -120,6 +122,14 @@ fn command_window_policy(command: &str) -> Option<CommandWindowPolicy> {
         | "meeting_start"
         | "meeting_control"
         | "meeting_list"
+        | "device_models"
+        | "device_download"
+        | "device_pause"
+        | "device_ollama"
+        | "device_test_and_use"
+        | "meeting_transcript"
+        | "meeting_transcribe"
+        | "meeting_speakers"
         | "meeting_waveform"
         | "meeting_rename"
         | "meeting_delete"
@@ -155,7 +165,6 @@ fn command_window_policy(command: &str) -> Option<CommandWindowPolicy> {
         | "test_speech_provider"
         | "get_app_shell_preferences"
         | "save_app_shell_preferences"
-        | "get_system_settings"
         | "save_system_settings"
         | "save_microphone_selection"
         | "save_onboarding_mode"
@@ -691,7 +700,7 @@ pub fn get_selected_speech_provider(
 ) -> Result<String, ProviderError> {
     let selected = settings
         .selected_speech_provider_or_migrate(credentials::legacy_selected_speech_provider)?;
-    if selected != "vaak" {
+    if selected != "vaak" && selected != "device" {
         speech::validate_provider_id(&selected)?;
     }
     Ok(selected)
@@ -704,6 +713,9 @@ pub async fn get_provider_status(
     settings: State<'_, LocalSettingsStore>,
 ) -> Result<ProviderStatus, ProviderError> {
     ensure_command_allowed_for_window("get_provider_status", window.label())?;
+    if provider_id == "device" {
+        return crate::device::status(&window, &settings).await;
+    }
     if provider_id == "vaak" {
         return crate::cloud::status().await;
     }
@@ -717,6 +729,17 @@ pub async fn test_speech_provider(
     settings: State<'_, LocalSettingsStore>,
 ) -> Result<ProviderStatus, ProviderError> {
     ensure_command_allowed_for_window("test_speech_provider", window.label())?;
+    if provider_id == "device" {
+        let status = crate::device::status(&window, &settings).await?;
+        return if status.configured {
+            Ok(status)
+        } else {
+            Err(ProviderError::new(
+                "device_speech",
+                "Choose and test a local model first.",
+            ))
+        };
+    }
     if provider_id == "vaak" {
         let status = crate::cloud::status().await?;
         if !status.configured {
@@ -772,6 +795,71 @@ pub fn save_app_shell_preferences(
     settings.save_app_shell_preferences(preferences)
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DictationProfile {
+    languages: Vec<&'static str>,
+    batch_only: bool,
+}
+
+fn dictation_profile(provider: &str, model: &str) -> DictationProfile {
+    let batch_only =
+        speech::transcription_model_route(provider, model, speech::TranscriptionMode::Batch)
+            .is_some()
+            && speech::transcription_model_route(
+                provider,
+                model,
+                speech::TranscriptionMode::Streaming,
+            )
+            .is_none();
+    DictationProfile {
+        languages: speech::dictation_languages(provider, model).to_vec(),
+        batch_only,
+    }
+}
+
+// Both windows get the same capabilities, without exposing credentials or endpoints.
+#[tauri::command]
+pub fn get_dictation_profile(
+    window: WebviewWindow,
+    provider_id: String,
+    settings: State<'_, LocalSettingsStore>,
+) -> Result<DictationProfile, ProviderError> {
+    ensure_command_allowed_for_window("get_dictation_profile", window.label())?;
+    let id = provider_id.as_str();
+    let model = match id {
+        "device" => settings.device_model()?,
+        "vaak" | "azure-ai-speech" => None,
+        _ => {
+            speech::validate_provider_id(id)?;
+            let config = settings
+                .provider_config_or_migrate(id, || credentials::legacy_provider_config(id))?;
+            if id == "azure-openai" {
+                config.and_then(|c| c.deployment_id)
+            } else if let Some(model) = config.and_then(|c| c.model) {
+                Some(model)
+            } else {
+                let mode = if matches!(id, "assemblyai" | "deepgram" | "elevenlabs" | "smallest")
+                    && settings.system_settings()?.dictation_mode != "standard"
+                {
+                    speech::TranscriptionMode::Streaming
+                } else {
+                    speech::TranscriptionMode::Batch
+                };
+                speech::resolve_model_for_mode(id, None, mode)?
+            }
+        }
+    };
+    let model = model.as_deref().unwrap_or_default();
+    let mut profile = dictation_profile(id, model);
+    if id == "device" && crate::device::tiny::pack(model).is_some() {
+        let packs = crate::device::active_packs(&window, &settings, model)?;
+        profile.languages = crate::device::tiny::languages(&packs);
+        profile.batch_only = true;
+    }
+    Ok(profile)
+}
+
 #[tauri::command]
 pub fn get_system_settings(
     window: WebviewWindow,
@@ -789,7 +877,9 @@ pub fn save_system_settings(
     settings: SystemSettings,
 ) -> Result<SystemSettings, ProviderError> {
     ensure_command_allowed_for_window("save_system_settings", window.label())?;
-    apply_startup_launch_setting(&app, settings.launch_on_startup)?;
+    if local_settings.system_settings()?.launch_on_startup != settings.launch_on_startup {
+        apply_startup_launch_setting(&app, settings.launch_on_startup)?;
+    }
     let saved_settings = local_settings.save_system_settings(settings)?;
     app.emit(SYSTEM_SETTINGS_CHANGED_EVENT, saved_settings.clone())
         .map_err(|err| ProviderFailure::SettingsStore(err.to_string()))?;
@@ -1111,6 +1201,40 @@ pub async fn transcribe_recording(
     settings: State<'_, LocalSettingsStore>,
 ) -> Result<serde_json::Value, ProviderError> {
     ensure_command_allowed_for_window("transcribe_recording", window.label())?;
+    if provider_id == "device" {
+        let saved = crate::device::selected(&settings)?;
+        let mut packs = crate::device::active_packs(&window, &settings, &saved)?;
+        if let Some(original) = model.as_deref() {
+            // Retries stay on the recorded model, including an automatically chosen pack.
+            packs.retain(|pack| pack.id == original);
+        }
+        if model.as_ref().is_some_and(|id| id != &saved) && packs.is_empty() {
+            return Err(ProviderError::new(
+                "device_speech",
+                "Select the original local model to retry.",
+            ));
+        }
+        let model = model.unwrap_or(saved);
+        let language = if packs.is_empty() {
+            let hint = language.map(|s| if s == "hi-Deva" { "hi".into() } else { s });
+            let hint = recognition_language(hint, false)?;
+            speech::check_dictation_language("device", &model, hint.as_deref())?;
+            hint
+        } else {
+            // The pack language table is the allowlist for the local decoder.
+            language
+        };
+        let result = crate::device::transcribe_with_language(
+            &window,
+            model,
+            audio_bytes,
+            language.as_deref().unwrap_or("auto"),
+            packs,
+        )
+        .await?;
+        return serde_json::to_value(result)
+            .map_err(|_| ProviderError::new("serialization", "Could not return transcript"));
+    }
     if provider_id == "vaak" {
         return crate::cloud::transcribe(
             request_id.as_deref().ok_or_else(|| {
@@ -1144,10 +1268,24 @@ pub async fn transcribe_recording(
     })
 }
 
+// These values are used in command arguments and streaming URLs.
+fn recognition_language(
+    language: Option<String>,
+    multilingual: bool,
+) -> Result<Option<String>, ProviderError> {
+    match language.as_deref() {
+        None | Some("auto") => Ok(None),
+        Some("en" | "hi" | "es" | "fr" | "de" | "it" | "pt") => Ok(language),
+        Some("multi") if multilingual => Ok(language),
+        _ => Err(ProviderFailure::InvalidRequest("unsupported recognition language".into()).into()),
+    }
+}
+
 #[tauri::command]
 pub async fn start_assemblyai_streaming_session(
     window: WebviewWindow,
     events: Channel<AssemblyAiStreamingCommandEvent>,
+    language: Option<String>,
     streaming: State<'_, Arc<ManagedAssemblyAiStreamingState>>,
     settings: State<'_, LocalSettingsStore>,
 ) -> Result<AssemblyAiStreamingStartResult, ProviderError> {
@@ -1169,11 +1307,17 @@ pub async fn start_assemblyai_streaming_session(
             speech::TranscriptionMode::Streaming,
         )
     });
+    speech::check_dictation_language(
+        "assemblyai",
+        model.as_deref().unwrap_or_default(),
+        language.as_deref(),
+    )?;
     assemblyai_streaming::start_managed_session(
         &api_key,
         Arc::clone(streaming.inner()),
         events,
         model,
+        recognition_language(language, false)?,
         prompt,
     )
     .await
@@ -1511,6 +1655,7 @@ pub fn cleanup_assemblyai_streaming_sessions(
 pub async fn start_deepgram_streaming_session(
     window: WebviewWindow,
     events: Channel<DeepgramStreamingCommandEvent>,
+    language: Option<String>,
     streaming: State<'_, Arc<ManagedDeepgramStreamingState>>,
     settings: State<'_, LocalSettingsStore>,
 ) -> Result<DeepgramStreamingStartResult, ProviderError> {
@@ -1524,11 +1669,17 @@ pub async fn start_deepgram_streaming_session(
         provider_config,
         speech::TranscriptionMode::Streaming,
     )?;
+    speech::check_dictation_language(
+        "deepgram",
+        model.as_deref().unwrap_or_default(),
+        language.as_deref(),
+    )?;
     deepgram_streaming::start_managed_session(
         &api_key,
         Arc::clone(streaming.inner()),
         events,
         model,
+        recognition_language(language, true)?,
     )
     .await
 }
@@ -1567,6 +1718,7 @@ pub fn cleanup_deepgram_streaming_sessions(
 pub async fn start_elevenlabs_streaming_session(
     window: WebviewWindow,
     events: Channel<ElevenLabsStreamingCommandEvent>,
+    language: Option<String>,
     streaming: State<'_, Arc<ManagedElevenLabsStreamingState>>,
     settings: State<'_, LocalSettingsStore>,
 ) -> Result<ElevenLabsStreamingStartResult, ProviderError> {
@@ -1580,11 +1732,17 @@ pub async fn start_elevenlabs_streaming_session(
         provider_config,
         speech::TranscriptionMode::Streaming,
     )?;
+    speech::check_dictation_language(
+        "elevenlabs",
+        model.as_deref().unwrap_or_default(),
+        language.as_deref(),
+    )?;
     elevenlabs_streaming::start_managed_session(
         &api_key,
         Arc::clone(streaming.inner()),
         events,
         model,
+        recognition_language(language, false)?,
     )
     .await
 }
@@ -1623,6 +1781,7 @@ pub fn cleanup_elevenlabs_streaming_sessions(
 pub async fn start_smallest_streaming_session(
     window: WebviewWindow,
     events: Channel<SmallestStreamingCommandEvent>,
+    language: Option<String>,
     streaming: State<'_, Arc<ManagedSmallestStreamingState>>,
     settings: State<'_, LocalSettingsStore>,
 ) -> Result<SmallestStreamingStartResult, ProviderError> {
@@ -1636,11 +1795,17 @@ pub async fn start_smallest_streaming_session(
         provider_config,
         speech::TranscriptionMode::Streaming,
     )?;
+    speech::check_dictation_language(
+        "smallest",
+        model.as_deref().unwrap_or_default(),
+        language.as_deref(),
+    )?;
     smallest_streaming::start_managed_session(
         &api_key,
         Arc::clone(streaming.inner()),
         events,
         model,
+        recognition_language(language, false)?,
     )
     .await
 }
@@ -1722,6 +1887,35 @@ mod tests {
     use super::*;
 
     #[test]
+    fn profile_uses_the_selected_models_actual_route() {
+        assert!(dictation_profile("smallest", "pulse-pro").batch_only);
+        assert!(dictation_profile("elevenlabs", "scribe_v2").batch_only);
+        assert!(!dictation_profile("elevenlabs", "scribe_v2_realtime").batch_only);
+        assert!(!dictation_profile("assemblyai", "universal-3-5-pro").batch_only);
+        assert!(dictation_profile("device", "ollama/custom")
+            .languages
+            .is_empty());
+    }
+
+    #[test]
+    fn language_hints_are_safe_for_streaming_and_whisper() {
+        assert_eq!(
+            recognition_language(Some("auto".into()), false).unwrap(),
+            None
+        );
+        assert_eq!(
+            recognition_language(Some("hi".into()), false)
+                .unwrap()
+                .as_deref(),
+            Some("hi")
+        );
+        assert!(recognition_language(Some("multi".into()), true).is_ok());
+        for value in ["multi", "hinglish", "en&model=x", "-h"] {
+            assert!(recognition_language(Some(value.into()), false).is_err());
+        }
+    }
+
+    #[test]
     fn command_policy_denies_sensitive_commands_from_voice_capsule() {
         for command in [
             "save_provider_key",
@@ -1770,6 +1964,8 @@ mod tests {
             "capture_dictation_target",
             "insert_into_active_target",
             "get_selected_speech_provider",
+            "get_system_settings",
+            "get_dictation_profile",
             "get_assemblyai_voice_agent_token",
             "execute_voice_agent_tool",
             "release_voice_agent_tool_snapshot",

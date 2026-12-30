@@ -16,6 +16,7 @@ import {
   desktopHotkeysSupported as desktopHotkeysSupportedOn,
 } from "@/lib/desktop-hotkeys";
 import { normalizeError } from "@/lib/errors";
+import { effectiveLanguage, recognitionLanguage } from "../dictationLanguage";
 import { createManagedLiveUpload } from "@/lib/tauri/cloud";
 import {
   captureDictationTarget,
@@ -24,8 +25,10 @@ import {
   cleanupElevenLabsStreamingSessions,
   cleanupSmallestStreamingSessions,
   getHotkeyBindings,
+  getDictationProfile,
   getSelectedSpeechProvider,
   getSystemSettings,
+  type DictationLanguage,
   type DictationMode,
   type FocusedFieldInfo,
   type HotkeyBindings,
@@ -145,9 +148,6 @@ export function useDictationSession({
     null,
   );
   const [recordingEndedAt, setRecordingEndedAt] = useState<string | null>(null);
-  const [selectedSpeechProvider, setSelectedSpeechProvider] =
-    useState<SpeechProviderId | null>(null);
-  const [dictationMode, setDictationMode] = useState<DictationMode | null>(null);
   const [streamingError, setStreamingError] = useState<string | null>(null);
   const [streamingProviderEvents, setStreamingProviderEvents] = useState<
     ProviderTimelineEvent[]
@@ -170,7 +170,12 @@ export function useDictationSession({
   const streamingProviderRef = useRef<StreamingProviderId | null>(null);
   const streamingStartingProviderRef = useRef<StreamingProviderId | null>(null);
   const streamingGenerationRef = useRef(0);
+  const [capture, setCapture] = useState<{ provider: SpeechProviderId | null; mode: DictationMode; language: DictationLanguage } | null>(null);
+  const captureRef = useRef(capture);
+  const stoppedRef = useRef(false);
   const selectedSpeechProviderRef = useRef<SpeechProviderId | null>(null);
+  const settingsReadRef = useRef<Promise<void> | null>(null);
+  const languageRef = useRef<DictationLanguage>("default");
   const dictationModeRef = useRef<DictationMode>(DEFAULT_DICTATION_MODE);
   const streamingSuppressedRef = useRef(false);
   const enabledRef = useRef(enabled);
@@ -276,7 +281,9 @@ export function useDictationSession({
     const profile = STREAMING_PROVIDER_PROFILES[provider];
     const streamingGeneration = streamingGenerationRef.current;
     streamingStartingProviderRef.current = provider;
+    const language = captureRef.current?.language;
     const startPromise = profile.start({
+      language: language && language !== "default" ? recognitionLanguage(provider, language) : undefined,
       onEvent: (event) => {
         if (streamingGeneration !== streamingGenerationRef.current) {
           return;
@@ -349,11 +356,12 @@ export function useDictationSession({
       if (
         enabledRef.current &&
         processingEnabled &&
-        (managedLiveRef.current || selectedSpeechProviderRef.current === "vaak")
+        (managedLiveRef.current || (captureRef.current?.provider ?? selectedSpeechProviderRef.current) === "vaak")
       ) {
         if (streamingSuppressedRef.current || !chunk.length) return;
         if (!managedLiveRef.current) {
-          managedLiveRef.current = createManagedLiveUpload();
+          const language = recognitionLanguage("vaak", captureRef.current?.language);
+          managedLiveRef.current = createManagedLiveUpload(language);
           setManagedLive(managedLiveRef.current);
         }
         managedLiveRef.current.send(chunk);
@@ -363,8 +371,8 @@ export function useDictationSession({
         streamingProviderRef.current ??
         streamingStartingProviderRef.current ??
         streamingProviderForSettings(
-          selectedSpeechProviderRef.current,
-          dictationModeRef.current,
+          captureRef.current?.provider ?? selectedSpeechProviderRef.current,
+          captureRef.current?.mode ?? dictationModeRef.current,
           processingEnabled,
         );
       if (
@@ -406,10 +414,8 @@ export function useDictationSession({
     [
       ensureStreamingStarted,
       failStreaming,
-      dictationMode,
       processingEnabled,
       sendStreamingFrame,
-      selectedSpeechProvider,
     ],
   );
 
@@ -448,8 +454,8 @@ export function useDictationSession({
       streamingProviderRef.current ??
       streamingStartingProviderRef.current ??
       streamingProviderForSettings(
-        selectedSpeechProviderRef.current,
-        dictationModeRef.current,
+        captureRef.current?.provider ?? selectedSpeechProviderRef.current,
+        captureRef.current?.mode ?? dictationModeRef.current,
         processingEnabled,
       );
     if (!provider) {
@@ -480,8 +486,8 @@ export function useDictationSession({
       streamingProviderRef.current ??
       streamingStartingProviderRef.current ??
       streamingProviderForSettings(
-        selectedSpeechProviderRef.current,
-        dictationModeRef.current,
+        captureRef.current?.provider ?? selectedSpeechProviderRef.current,
+        captureRef.current?.mode ?? dictationModeRef.current,
         processingEnabled,
       );
     const detachedStreamingGeneration = streamingGenerationRef.current;
@@ -567,14 +573,43 @@ export function useDictationSession({
       clearPendingHotkeyStop();
       setFocusedFieldError(null);
       setCompletedMode(null);
+      // A settings change applies to the next recording, including its batch fallback.
+      const selected = selectedSpeechProviderRef.current;
+      const pendingSettings = settingsReadRef.current;
+      const initialMode = dictationModeRef.current;
+      const initialLanguage = languageRef.current;
+      stoppedRef.current = false;
       const cancellation = resetStreamingState();
       const generation = streamingGenerationRef.current;
       const isCurrent = () =>
         enabledRef.current && generation === streamingGenerationRef.current;
-      await Promise.all([cancellation, cleanupStreamingSessions()]);
-      if (!isCurrent()) {
+      const canStart = () => isCurrent() && !stoppedRef.current;
+      await Promise.all([cancellation, cleanupStreamingSessions(), pendingSettings]);
+      if (!canStart()) return;
+      if (processingEnabled && !selected && !selectedSpeechProviderRef.current) {
+        const saved = await getSelectedSpeechProvider().catch(() => null);
+        if (!canStart()) return;
+        selectedSpeechProviderRef.current ??= saved;
+      }
+      const provider = selected ?? selectedSpeechProviderRef.current;
+      if (processingEnabled && !provider) {
+        setActiveMode("idle");
+        setFocusedFieldError("Could not read your speech provider. Check Settings and try again.");
+        captureStartFailure(trigger, "recording", "recording_failed");
         return;
       }
+      let mode = pendingSettings ? dictationModeRef.current : initialMode;
+      let language = pendingSettings ? languageRef.current : initialLanguage;
+      // Some providers offer both batch-only and realtime models.
+      if (processingEnabled && provider &&
+          (language !== "default" || streamingProviderForSettings(provider, mode, true))) {
+        const profile = await getDictationProfile(provider).catch(() => null);
+        if (!canStart()) return;
+        language = effectiveLanguage(language, profile?.languages ?? []);
+        if (profile?.batchOnly) mode = "standard";
+      }
+      captureRef.current = { provider, mode, language };
+      setCapture(captureRef.current);
       streamingSuppressedRef.current = false;
       setDictationTrigger(trigger);
       setRecordingStartedAt(new Date().toISOString());
@@ -605,12 +640,12 @@ export function useDictationSession({
 
       const target = captureDictationTarget();
       // Managed capture sends audio outside the device as soon as it starts.
-      const requiresTarget = selectedSpeechProviderRef.current === "vaak";
+      const requiresTarget = provider === "vaak";
       const [fieldResult, recordingResult] = await Promise.allSettled([
         target,
         requiresTarget
           ? target.then(
-              () => (isCurrent() ? start() : undefined),
+              () => (canStart() ? start() : undefined),
               () => undefined,
             )
           : start(),
@@ -666,11 +701,12 @@ export function useDictationSession({
         return;
       }
 
+      stoppedRef.current = true;
       setCompletedMode(mode);
       setActiveMode("idle");
       clearPendingHotkeyStop();
       const tailMs =
-        mode === "dictation" && selectedSpeechProviderRef.current === "vaak"
+        mode === "dictation" && (captureRef.current?.provider ?? selectedSpeechProviderRef.current) === "vaak"
           ? MANAGED_STOP_TAIL_MS
           : HOTKEY_STOP_TAIL_MS;
       hotkeyStopTimerRef.current = globalThis.setTimeout(() => {
@@ -700,6 +736,7 @@ export function useDictationSession({
     }
 
     clearPendingHotkeyStop();
+    stoppedRef.current = true;
     setCompletedMode("dictation");
     streamingSuppressedRef.current = false;
     setActiveMode("idle");
@@ -748,41 +785,22 @@ export function useDictationSession({
     let disposed = false;
     let unlistenProvider: (() => void) | undefined;
     let unlistenSettings: (() => void) | undefined;
-    const loadSelectedProvider = async () => {
-      try {
-        const provider = await getSelectedSpeechProvider();
-        if (disposed) {
-          return;
-        }
-        selectedSpeechProviderRef.current = provider;
-        setSelectedSpeechProvider(provider);
-
-        try {
-          const systemSettings = await getSystemSettings();
-          if (disposed) {
-            return;
-          }
-          dictationModeRef.current = systemSettings.dictationMode;
-          setDictationMode(systemSettings.dictationMode);
-        } catch {
-          if (disposed) {
-            return;
-          }
-          dictationModeRef.current = DEFAULT_DICTATION_MODE;
-          setDictationMode(DEFAULT_DICTATION_MODE);
-        }
-      } catch {
-        if (disposed) {
-          return;
-        }
-        selectedSpeechProviderRef.current = null;
-        dictationModeRef.current = DEFAULT_DICTATION_MODE;
-        setSelectedSpeechProvider(null);
-        setDictationMode(DEFAULT_DICTATION_MODE);
+    selectedSpeechProviderRef.current = null;
+    dictationModeRef.current = DEFAULT_DICTATION_MODE;
+    languageRef.current = "default";
+    let settingsChanged = false;
+    // A startup read can finish after the user has already changed settings.
+    void getSelectedSpeechProvider().then(provider => {
+      if (!disposed) selectedSpeechProviderRef.current ??= provider;
+    }).catch(() => {}); // Retried before opening the microphone.
+    settingsReadRef.current = getSystemSettings().then(settings => {
+      if (!disposed && !settingsChanged) {
+        dictationModeRef.current = settings.dictationMode;
+        languageRef.current = settings.dictationLanguage ?? "default";
       }
-    };
-
-    void loadSelectedProvider();
+    }).catch(() => {}).finally(() => {
+      if (!disposed) settingsReadRef.current = null;
+    });
     void listenToTauriEvent<SpeechProviderId>(
       SPEECH_PROVIDER_CHANGED_EVENT,
       (event) => {
@@ -790,7 +808,6 @@ export function useDictationSession({
           return;
         }
         selectedSpeechProviderRef.current = event.payload;
-        setSelectedSpeechProvider(event.payload);
       },
     ).then((detach) => {
       if (disposed) {
@@ -805,8 +822,10 @@ export function useDictationSession({
         if (disposed) {
           return;
         }
+        settingsChanged = true;
+        settingsReadRef.current = null;
+        languageRef.current = event.payload.dictationLanguage ?? "default";
         dictationModeRef.current = event.payload.dictationMode;
-        setDictationMode(event.payload.dictationMode);
       },
     ).then((detach) => {
       if (disposed) {
@@ -1028,6 +1047,9 @@ export function useDictationSession({
     streamingProviderEvents,
     streamingTranscript,
     managedLive,
+    captureProvider: capture?.provider ?? null,
+    captureMode: capture?.mode ?? DEFAULT_DICTATION_MODE,
+    captureLanguage: capture?.language ?? "default",
     refresh,
     requestPermission: requestMicrophoneAccess,
     reset,

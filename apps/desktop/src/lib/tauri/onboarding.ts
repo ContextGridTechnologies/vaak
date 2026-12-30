@@ -1,6 +1,6 @@
 import { invokeTauri } from "./runtime";
 
-export type OnboardingMode = "local" | "sync" | "managed";
+export type OnboardingMode = "local" | "sync" | "managed" | "device";
 
 export type OnboardingStep =
   | "modeChoice"

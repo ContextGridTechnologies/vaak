@@ -57,6 +57,7 @@
     const signal = el("signal");
     const review = "Recording was interrupted. Check the saved duration in Vaak → Meetings before relying on it.";
     const retry = "No recording was made. Start again from Meetings in Vaak.";
+    __TAB_AUDIO__
     let stream, context, processor, socket;
     let done = false, started = false, saving = false, epoch = 0;
     let heard = false, quietBlocks = 0;
@@ -130,7 +131,7 @@
       started = true;
       epoch = paused ? 0 : Number(next);
       stream.getAudioTracks()[0].enabled = !paused;
-      processor.port.postMessage(epoch);
+      processor.setEpoch(epoch);
       heading.textContent = paused ? "Recording paused" : "Recording shared tab";
       el("instructions").textContent = "Keep this page open in the background. For presentations, use another window. Switching tabs in the Meet window can stop recording.";
       signal.hidden = paused;
@@ -178,7 +179,7 @@
       button.disabled = true;
       el("error").textContent = "";
       try {
-        context = new AudioContext({ sampleRate: 16000 });
+        context = new AudioContext({ sampleRate: 16000, latencyHint: 0.04 });
         // Controllers are single-use. The desktop checks the focused call before opening the mic.
         if (typeof CaptureController !== "function" || !CaptureController.prototype.setFocusBehavior) {
           closeTracks();
@@ -222,14 +223,8 @@
         stream.getVideoTracks().forEach(track => track.stop());
         await context.resume();
         if (done) return;
-        const url = URL.createObjectURL(new Blob(["(" + installProcessor.toString() + ")()"], { type: "application/javascript" }));
-        try { await context.audioWorklet.addModule(url); }
-        finally { URL.revokeObjectURL(url); }
-        if (done) return;
         if (context.sampleRate !== 16000 || audio.readyState !== "live") throw new Error();
-        processor = new AudioWorkletNode(context, "tab-audio", { channelCount: 1, channelCountMode: "explicit" });
-        processor.onprocessorerror = () => finish("Audio processing stopped", started ? review : retry);
-        processor.port.onmessage = ({ data }) => {
+        const send = data => {
           if (done || saving) return;
           if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > 32000) {
             finish("Connection to Vaak interrupted", started ? review : retry);
@@ -241,9 +236,12 @@
           }
           socket.send(data);
         };
-        context.createMediaStreamSource(new MediaStream([audio])).connect(processor);
-        // The worklet leaves the output silent. The shared tab keeps its own playback.
-        processor.connect(context.destination);
+        const url = URL.createObjectURL(new Blob(["(" + installProcessor.toString() + ")()"], { type: "application/javascript" }));
+        try {
+          processor = await startTabAudio(context, audio, url, send,
+            () => finish("Audio processing stopped", started ? review : retry));
+        } finally { URL.revokeObjectURL(url); }
+        if (done) { processor.disconnect(); return; }
         button.hidden = true;
         heading.textContent = "Checking your call…";
         el("instructions").textContent = "Keep this page open and stay on the Meet tab in its own window.";

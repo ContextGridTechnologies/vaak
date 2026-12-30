@@ -91,8 +91,12 @@ pub(crate) async fn start_managed_session(
     state: Arc<ManagedElevenLabsStreamingState>,
     events: tauri::ipc::Channel<ElevenLabsStreamingCommandEvent>,
     model: Option<String>,
+    language: Option<String>,
 ) -> Result<ElevenLabsStreamingStartResult, ProviderError> {
-    let config = ElevenLabsStreamingConfig::with_model(model)?;
+    let mut config = ElevenLabsStreamingConfig::with_model(model)?;
+    if let Some(language) = language {
+        config.language_code = language;
+    }
     let model_id = config.model.clone();
     let session = ElevenLabsStreamingSession::connect_with_config(api_key, config).await?;
     let snapshot = ElevenLabsStreamingSnapshot::new("pending".to_string(), model_id.clone());

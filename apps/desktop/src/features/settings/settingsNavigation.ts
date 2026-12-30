@@ -29,7 +29,7 @@ export const allSettingsSections: readonly SettingsSectionConfig[] = [
   {
     value: "speech-provider",
     label: "Speech provider",
-    description: "Choose the transcription provider Vaak uses for dictation.",
+    description: "Choose where your audio is transcribed and how you pay.",
     icon: AudioLinesIcon,
   },
   {

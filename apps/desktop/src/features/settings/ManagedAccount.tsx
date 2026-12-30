@@ -36,10 +36,11 @@ function Setup({ onReady }: SetupProps) {
   return <AccountDetails onReady={onReady} />;
 }
 
-export function AccountDetails({ onReady }: SetupProps) {
+export function AccountDetails({ onReady, onSelected }: SetupProps & { onSelected?: () => void }) {
   const { account, wallet, busy, active, ready, error, loginEnabled, canClearSession, enabled, capabilities, run } = useAccount();
   const { openSpeechProvider } = useSettingsNavigation();
   const [opened, setOpened] = useState(false);
+  const [showCheckout, setShowCheckout] = useState(false);
   useEffect(() => {
     void run("refresh");
     setOpened(true);
@@ -54,6 +55,7 @@ export function AccountDetails({ onReady }: SetupProps) {
     </p>
   );
   const testingPayments = import.meta.env.DEV && enabled && capabilities?.paymentsEnabled === true;
+  const canAddCredits = testingPayments && account?.status === "active";
   const price = wallet?.price ?? capabilities?.price;
 
   return (
@@ -97,11 +99,19 @@ export function AccountDetails({ onReady }: SetupProps) {
                   <RefreshCwIcon className={busy === "refresh" ? "animate-spin" : undefined} aria-hidden="true" />
                   Refresh balance
                 </Button>
+                {onSelected && canAddCredits && (
+                  <Button variant="outline" size="sm" aria-expanded={showCheckout}
+                    onClick={() => setShowCheckout(current => !current)}>
+                    <WalletIcon aria-hidden /> Add credits
+                  </Button>
+                )}
                 <Button size="sm" variant={active ? "secondary" : "default"}
                   className={active ? "disabled:opacity-100" : undefined}
-                  disabled={!!busy || !ready || active} onClick={() => void run("select")}>
+                  disabled={!!busy || !ready || active} onClick={async () => {
+                    if (await run("select")) onSelected?.();
+                  }}>
                   {active && <CheckIcon aria-hidden="true" />}
-                  {active ? "Managed Vaak selected" : "Use Managed Vaak"}
+                  {active ? "Using Vaak credits" : "Use Vaak credits"}
                 </Button>
               </div>
             </div>
@@ -110,10 +120,11 @@ export function AccountDetails({ onReady }: SetupProps) {
             ) : enabled && wallet && !ready && (
               <p role="status">{wallet.availableMs < 1000 ? "You need credits to use Managed Vaak." : "Managed dictation is unavailable for this account."}</p>
             )}
-            {testingPayments && account.status === "active" && (
-              <CreditCheckout key={account.id} />
-            )}
-            <p className="text-xs text-muted-foreground">Managed Vaak sends your audio to Vaak for transcription.</p>
+            {canAddCredits && (!onSelected || showCheckout) && <CreditCheckout key={account.id} />}
+            <p className="text-xs text-muted-foreground">
+              {onSelected ? "Vaak transcribes your audio in the cloud for 1 credit per minute."
+                : "Managed Vaak sends your audio to Vaak for transcription."}
+            </p>
           </>
         ) : (
           <div className={cn("relative isolate flex flex-col items-start gap-5 overflow-hidden",
@@ -169,7 +180,7 @@ export function AccountDetails({ onReady }: SetupProps) {
             Try again
           </Button>
         )}
-        {!account && !onReady && openSpeechProvider && (
+        {!account && !onReady && !onSelected && openSpeechProvider && (
           <Button
             variant="ghost"
             disabled={!!busy}
@@ -178,8 +189,8 @@ export function AccountDetails({ onReady }: SetupProps) {
           >
             <KeyRoundIcon className="size-5 text-muted-foreground" aria-hidden />
             <span className="flex-1">
-              <span className="block text-[14px] font-medium">Use your own API key</span>
-              <span className="block text-[13px] font-normal text-muted-foreground">Choose a speech provider without signing in.</span>
+              <span className="block text-[14px] font-medium">Use a local model or your own API key</span>
+              <span className="block text-[13px] font-normal text-muted-foreground">Open Speech provider to set up dictation without signing in.</span>
             </span>
             <ChevronRightIcon aria-hidden className="text-muted-foreground" />
           </Button>
@@ -232,7 +243,7 @@ function UsageTable() {
         : !usage ? <p role="status" className="text-sm text-muted-foreground">Loading usage…</p>
         : !usage.items.length ? <p className="text-sm text-muted-foreground">No managed transcriptions yet.</p>
         : (
-          <div className="overflow-hidden rounded-xl border bg-card">
+          <div className="overflow-x-auto rounded-xl border bg-card">
             <table className="w-full text-left text-sm" aria-label="Recent usage">
               <thead className="bg-muted/40 text-xs text-muted-foreground">
                 <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">

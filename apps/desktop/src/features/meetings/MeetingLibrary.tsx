@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { MeetingTranscript } from "./MeetingTranscript";
 import { ArrowLeft, AudioLines, Check, Download, Ellipsis, HardDrive, Pencil, Play, Scissors, Square, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -60,12 +61,14 @@ export function MeetingLibrary({ meetings, selected, justSaved, select, busy, st
   const [name, setName] = useState("");
   const [deleting, setDeleting] = useState<string>();
   const [clipping, setClipping] = useState(false);
+  const [selection, setSelection] = useState<{ id: string; start: number; end: number }>();
   const [menu, setMenu] = useState<string>();
   const [opensUp, setOpensUp] = useState(false);
   const chosen = meetings.find(row => row.id === selected);
 
   function open(id?: string, clip = false) {
     setClipping(clip);
+    setSelection(undefined);
     setEditing(undefined);
     setDeleting(undefined);
     setMenu(undefined);
@@ -113,7 +116,16 @@ export function MeetingLibrary({ meetings, selected, justSaved, select, busy, st
   if (chosen) {
     const { id, title, frames } = chosen;
     const playing = status?.playingId === id;
+    const range = selection?.id === id ? selection : { start: 0, end: frames };
+    const partial = range.start !== 0 || range.end !== frames;
+    const clips = [...(chosen.transcriptRanges ?? [])];
+    const newClip = partial && !clips.some(([start, end]) => start === range.start && end === range.end);
+    if (newClip) clips.push([range.start, range.end]);
     const position = playing ? status.playbackFrames : 0;
+    function chooseClip() {
+      if (playing) play(id, null);
+      setClipping(true);
+    }
     return <section aria-label="Recording player" className="space-y-5">
       <div className="flex items-center justify-between">
         <Button variant="ghost" disabled={busy} onClick={() => {
@@ -137,6 +149,7 @@ export function MeetingLibrary({ meetings, selected, justSaved, select, busy, st
           {soundWarning(chosen)}. {chosen.quietMic ? "Check the shared microphone in Recording settings before your next call." : "Play this recording to check the audio."}
         </p>}
         {clipping ? <ClipSelection meeting={chosen} busy={busy} playing={playing} position={position}
+          transcribe={(start, end) => { setSelection({ id, start, end }); setClipping(false); }}
           preview={(start, end) => play(id, playing ? null : start, end)}
           save={(startFrame, endFrame) => exportFile(id, { startFrame, endFrame })} /> : <>
           <div>
@@ -154,13 +167,31 @@ export function MeetingLibrary({ meetings, selected, justSaved, select, busy, st
             <Button disabled={busy} onClick={() => play(id, playing ? null : 0)}>
               {playing ? <><Square />Stop playback</> : <><Play />Play</>}
             </Button>
-            <Button variant="outline" disabled={busy} onClick={() => { if (playing) play(id, null); setClipping(true); }}>
+            <Button variant="outline" disabled={busy} onClick={chooseClip}>
               <Scissors /> Make clip
             </Button>
             <Button variant="ghost" disabled={busy} onClick={() => exportFile(id)}><Download /> Export full recording</Button>
           </div>
         </>}
       </article>
+      {!clipping && <MeetingTranscript key={[id, range.start, range.end].join("-")} id={id}
+        startFrame={range.start} endFrame={range.end} play={(start, end) => play(id, start, end)}
+        onSaved={newClip ? () => { void reload().catch(() => notify("Reopen Meetings to refresh saved clips.")); } : undefined}>
+        <select aria-label="Transcript range" disabled={busy}
+          className="h-8 max-w-full cursor-pointer rounded-lg border bg-background px-2 text-xs tabular-nums"
+          value={partial ? range.start + "-" + range.end : "full"}
+          onChange={e => {
+            if (e.target.value === "new") return chooseClip();
+            const clip = clips.find(([start, end]) => start + "-" + end === e.target.value);
+            setSelection(clip && { id, start: clip[0], end: clip[1] });
+          }}>
+          <option value="full">Full recording</option>
+          {clips.map(([start, end]) => <option key={start + "-" + end} value={start + "-" + end}>
+            {duration(start)} – {duration(Math.ceil(end / FRAME_RATE) * FRAME_RATE)}
+          </option>)}
+          <option value="new">Choose a section…</option>
+        </select>
+      </MeetingTranscript>}
     </section>;
   }
 
@@ -208,7 +239,7 @@ export function MeetingLibrary({ meetings, selected, justSaved, select, busy, st
         </div>
         {editing === id && nameForm(item)}
         {deleting === id && <div role="group" aria-label="Confirm deletion" className="mt-3 flex flex-wrap items-center gap-2">
-          <p className="mr-auto">Permanently delete this recording from Vaak?</p>
+          <p className="mr-auto">Permanently delete this recording and its transcripts from Vaak?</p>
           <Button variant="outline" disabled={busy} onClick={() => setDeleting(undefined)}>Cancel</Button>
           <Button variant="destructive" disabled={busy} onClick={() => void run(async () => {
             if (status?.playingId === id) await recorder.stopPlayback();
@@ -227,13 +258,14 @@ function parseTime(value: string) {
   return value.split(":").reduce((total, part) => total * 60 + Number(part), 0);
 }
 
-function ClipSelection({ meeting, busy, playing, position, preview, save }: {
+function ClipSelection({ meeting, busy, playing, position, preview, save, transcribe }: {
   meeting: Meeting;
   busy: boolean;
   playing: boolean;
   position: number;
   preview: (start: number, end: number) => void;
   save: (start: number, end: number) => void;
+  transcribe: (start: number, end: number) => void;
 }) {
   const total = Math.ceil(meeting.frames / FRAME_RATE);
   const [from, setFrom] = useState("00:00:00");
@@ -278,6 +310,7 @@ function ClipSelection({ meeting, busy, playing, position, preview, save }: {
         <Button disabled={busy || !valid} onClick={() => save(start, last)}>
           <Download /> Export {valid && last - start >= FRAME_RATE ? duration(last - start) + " " : ""}clip
         </Button>
+        <Button variant="outline" disabled={busy || playing || !valid} onClick={() => transcribe(start, last)}>Transcribe selection</Button>
         {playing && <span role="status">{duration(position)}</span>}
       </div>
     </div>

@@ -43,6 +43,8 @@ dirs = "6"
 rmcp = { version = "3.1.1", default-features = false, features = ["client", "transport-child-process"] }
 sha2 = "0.10"
 ring = "0.17"
+flate2 = "1"
+tinyasr = { path = "../vendor/tinyasr" }
 zip = { version = "4", default-features = false, features = ["deflate"] }
 windows = { version = "0.56", features = [
   "Win32_Devices_FunctionDiscovery",
@@ -76,6 +78,13 @@ tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSColor", "NSWindow", "objc2-core-foundation"] }
+
+# CPU inference needs optimized kernels even in the development app.
+[profile.dev.package.tinyasr]
+opt-level = 3
+
+[profile.release.package.tinyasr]
+opt-level = 3
 
 [profile.release]
 codegen-units = 1

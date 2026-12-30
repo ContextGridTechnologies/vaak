@@ -17,6 +17,7 @@ const {
   cleanupSmallestStreamingSessions,
   getFocusedField,
   getHotkeyBindings,
+  getDictationProfile,
   getSelectedSpeechProvider,
   getSystemSettings,
   isTauriRuntime,
@@ -41,6 +42,7 @@ const {
     cleanupSmallestStreamingSessions: vi.fn(),
     getFocusedField: vi.fn(),
     getHotkeyBindings: vi.fn(),
+    getDictationProfile: vi.fn(),
     getSelectedSpeechProvider: vi.fn(),
     getSystemSettings: vi.fn(),
     isTauriRuntime: vi.fn(),
@@ -88,6 +90,7 @@ vi.mock("@/lib/tauri", () => ({
   cleanupSmallestStreamingSessions,
   getFocusedField,
   getHotkeyBindings,
+  getDictationProfile,
   getSelectedSpeechProvider,
   getSystemSettings,
   isTauriRuntime,
@@ -193,6 +196,8 @@ describe("useDictationSession", () => {
     captureDictationTarget.mockReset();
     getFocusedField.mockReset();
     getHotkeyBindings.mockReset();
+    vi.mocked(createManagedLiveUpload).mockReset();
+    getDictationProfile.mockReset();
     getSystemSettings.mockReset();
     getSelectedSpeechProvider.mockReset();
     isTauriRuntime.mockReset();
@@ -219,6 +224,7 @@ describe("useDictationSession", () => {
       command: "Ctrl+Win+Alt",
       dictation: "Ctrl+Win",
     });
+    getDictationProfile.mockResolvedValue({ languages: ["en", "hi"], batchOnly: false });
     getSelectedSpeechProvider.mockResolvedValue("openai");
     getSystemSettings.mockResolvedValue({
       dictationMode: "streaming",
@@ -332,6 +338,101 @@ describe("useDictationSession", () => {
     expect(startRecording).toHaveBeenCalledTimes(1);
     expect(result.current.focusedField).toEqual(field);
     expect(result.current.activeMode).toBe("dictation");
+  });
+
+  it("keeps the mic closed when the provider is unreadable and recovers on retry", async () => {
+    useAvailableMicrophone();
+    getSelectedSpeechProvider.mockRejectedValue(new Error("settings read failed"));
+    const { result } = renderHook(() => useDictationSession());
+    await act(async () => { await result.current.startManualDictation(); });
+    expect(startRecording).not.toHaveBeenCalled();
+    expect(result.current.activeMode).toBe("idle");
+    expect(result.current.focusedFieldError).toMatch(/speech provider/i);
+    getSelectedSpeechProvider.mockResolvedValue("device");
+    await act(async () => { await result.current.startManualDictation(); });
+    expect(startRecording).toHaveBeenCalledOnce();
+    expect(result.current.captureProvider).toBe("device");
+    expect(result.current.focusedFieldError).toBeNull();
+  });
+
+  it("does not start late when the user stops during a provider lookup", async () => {
+    useAvailableMicrophone();
+    let finish!: (value: string) => void;
+    getSelectedSpeechProvider.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    const { result } = renderHook(() => useDictationSession());
+    let pending!: Promise<void>;
+    await act(async () => { pending = result.current.startManualDictation(); });
+    act(() => result.current.stopManualRecording());
+    await act(async () => { finish("vaak"); await pending; });
+    expect(startRecording).not.toHaveBeenCalled();
+  });
+
+  it("keeps the selected provider when reading the dictation mode fails", async () => {
+    useAvailableMicrophone();
+    getSelectedSpeechProvider.mockResolvedValue("assemblyai");
+    getSystemSettings.mockRejectedValue(new Error("settings unavailable"));
+    const { result } = renderHook(() => useDictationSession());
+    await act(async () => { await result.current.startManualDictation(); });
+    expect(result.current.captureProvider).toBe("assemblyai");
+    expect(result.current.captureMode).toBe("streaming");
+  });
+
+  it("uses batch on English-only Pulse Pro even without an explicit language", async () => {
+    useAvailableMicrophone();
+    getSelectedSpeechProvider.mockResolvedValue("smallest");
+    getDictationProfile.mockResolvedValueOnce({ languages: ["en"], batchOnly: true });
+    const { result } = renderHook(() => useDictationSession());
+    await act(async () => { await result.current.startManualDictation(); });
+    expect(result.current.captureMode).toBe("standard");
+    expect(result.current.captureLanguage).toBe("default");
+    expect(startSmallestStreamingSession).not.toHaveBeenCalled();
+  });
+
+  it("uses only the chosen model's supported language and recording mode after restart", async () => {
+    useAvailableMicrophone();
+    getSelectedSpeechProvider.mockResolvedValue("smallest");
+    getSystemSettings.mockResolvedValue({ dictationMode: "streaming", dictationLanguage: "hinglish" });
+    getDictationProfile.mockResolvedValueOnce({ languages: ["en"], batchOnly: true });
+    const { result } = renderHook(() => useDictationSession());
+    await act(async () => { await result.current.startManualDictation(); });
+    expect(getDictationProfile).toHaveBeenCalledWith("smallest");
+    expect(result.current.captureLanguage).toBe("default");
+    expect(result.current.captureMode).toBe("standard");
+    act(() => result.current.stopManualRecording());
+    await act(async () => { await result.current.startManualDictation(); });
+    expect(result.current.captureLanguage).toBe("hinglish");
+    expect(result.current.captureMode).toBe("streaming");
+  });
+
+  it("prefers a new selection over a late startup read and locks it for one recording", async () => {
+    useAvailableMicrophone();
+    let resolveStartup!: (value: string) => void;
+    getSelectedSpeechProvider.mockReturnValue(new Promise(resolve => { resolveStartup = resolve; }));
+    const { result } = renderHook(() => useDictationSession());
+    const change = listenToTauriEvent.mock.calls.find(([event]) => event === "vaak://speech-provider-changed")![1];
+    await act(async () => { change({ payload: "device" }); resolveStartup("vaak"); });
+    await act(async () => { await result.current.startManualDictation(); });
+    expect(result.current.captureProvider).toBe("device");
+    const mode = listenToTauriEvent.mock.calls.find(([event]) => event === "vaak://system-settings-changed")![1];
+    vi.mocked(createManagedLiveUpload).mockClear().mockReturnValueOnce({
+      requestId: crypto.randomUUID(), send: vi.fn(), finish: vi.fn(), cancel: vi.fn(),
+    });
+    act(() => {
+      change({ payload: "vaak" });
+      mode({ payload: { dictationMode: "standard", dictationLanguage: "hinglish" } });
+      vi.mocked(useAudioRecorder).mock.lastCall?.[0]?.onPcm16Chunk?.(new Uint8Array(1600), 16000);
+    });
+    expect(createManagedLiveUpload).not.toHaveBeenCalled();
+    expect(result.current.captureProvider).toBe("device");
+    expect(result.current.captureMode).toBe("streaming");
+    expect(result.current.captureLanguage).toBe("default");
+    act(() => result.current.stopManualRecording());
+    await act(async () => { await result.current.startManualDictation(); });
+    expect(result.current.captureProvider).toBe("vaak");
+    expect(result.current.captureMode).toBe("standard");
+    expect(result.current.captureLanguage).toBe("hinglish");
+    act(() => vi.mocked(useAudioRecorder).mock.lastCall?.[0]?.onPcm16Chunk?.(new Uint8Array(1600), 16000));
+    expect(createManagedLiveUpload).toHaveBeenCalledWith("hi");
   });
 
   it("releases the capsule after managed dictation finds no writable target and permits a retry", async () => {

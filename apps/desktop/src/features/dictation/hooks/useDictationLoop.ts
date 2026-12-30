@@ -1,3 +1,5 @@
+import type { DictationLanguage } from "@/lib/tauri/system-settings";
+import { formatDictation, recognitionLanguage } from "../dictationLanguage";
 import { managedCaptureAudio } from "@/lib/tauri/managed";
 import type { createManagedLiveUpload } from "@/lib/tauri/cloud";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
@@ -6,18 +8,13 @@ import { appEnvironment } from "@/config/app-env";
 import { analytics } from "@/lib/analytics/browser";
 import { isManagedSessionError, normalizeError } from "@/lib/errors";
 import {
-  getSelectedSpeechProvider,
-  getSystemSettings,
   insertIntoActiveTarget,
-  listenToTauriEvent,
   persistDictationAudio,
   recordStartupCheckpoint,
   saveDictationRecord,
   updateDictationRecord,
   type DictationRecord,
   type DictationRecordingDiagnostics,
-  SPEECH_PROVIDER_CHANGED_EVENT,
-  SYSTEM_SETTINGS_CHANGED_EVENT,
   targetSnapshotFromFocusedField,
   transcribeRecording,
   type DictationRecordDraft,
@@ -77,6 +74,9 @@ type SegmentTranscriptionResult =
   | { error: unknown };
 
 export type DictationLoopSession = {
+  captureProvider: SpeechProviderId | null;
+  captureMode: DictationMode;
+  captureLanguage?: DictationLanguage;
   audioBlob: Blob | null;
   captureAnalysis?: CaptureAnalysis | null;
   dictationTrigger: "hotkey" | "manual" | null;
@@ -104,6 +104,7 @@ type DictationLoopState = {
 };
 
 const providerLabels: Partial<Record<SpeechProviderId, string>> = {
+  device: "On this computer",
   openai: "OpenAI",
   "azure-openai": "Azure OpenAI",
   "azure-ai-speech": "Azure AI Speech",
@@ -124,7 +125,6 @@ const RAW_TRANSCRIPTION_FALLBACK_PEAK_DBFS = -30;
 const INSERTION_TIMEOUT_MS = 5_000;
 const STREAMING_FINAL_WAIT_MS = 1_500;
 const STREAMING_FINAL_POLL_MS = 50;
-const DEFAULT_DICTATION_MODE: DictationMode = "streaming";
 
 export function useDictationLoop(
   session: DictationLoopSession,
@@ -132,79 +132,14 @@ export function useDictationLoop(
   const lastProcessedKeyRef = useRef<string | null>(null);
   const latestSessionRef = useRef(session);
   const mountedRef = useRef(true);
-  const [selectedProviderId, setProviderId] = useState<SpeechProviderId | null>(null);
-  const providerId = session.managedLive ? "vaak" : selectedProviderId;
-  const [dictationMode, setDictationMode] =
-    useState<DictationMode>(DEFAULT_DICTATION_MODE);
+  const providerId = session.managedLive ? "vaak" : session.captureProvider;
+  const dictationMode = session.captureMode;
   const [loopState, setLoopState] = useState<DictationLoopState>(idleState);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    let disposed = false;
-    let unlistenProvider: (() => void) | undefined;
-    let unlistenSettings: (() => void) | undefined;
-
-    const loadSelectedProvider = async () => {
-      try {
-        const selectedProvider = await getSelectedSpeechProvider();
-        if (!disposed) {
-          setProviderId(selectedProvider);
-        }
-
-        try {
-          const systemSettings = await getSystemSettings();
-          if (!disposed) {
-            setDictationMode(systemSettings.dictationMode);
-          }
-        } catch {
-          if (!disposed) {
-            setDictationMode(DEFAULT_DICTATION_MODE);
-          }
-        }
-      } catch {
-        if (!disposed) {
-          setProviderId("openai");
-          setDictationMode(DEFAULT_DICTATION_MODE);
-        }
-      }
-    };
-
-    void loadSelectedProvider();
-    void listenToTauriEvent<SpeechProviderId>(
-      SPEECH_PROVIDER_CHANGED_EVENT,
-      (event) => {
-        setProviderId(event.payload);
-      },
-    ).then((detach) => {
-      if (disposed) {
-        detach();
-        return;
-      }
-      unlistenProvider = detach;
-    });
-    void listenToTauriEvent<Awaited<ReturnType<typeof getSystemSettings>>>(
-      SYSTEM_SETTINGS_CHANGED_EVENT,
-      (event) => {
-        setDictationMode(event.payload.dictationMode);
-      },
-    ).then((detach) => {
-      if (disposed) {
-        detach();
-        return;
-      }
-      unlistenSettings = detach;
-    });
-
-    return () => {
-      disposed = true;
-      unlistenProvider?.();
-      unlistenSettings?.();
     };
   }, []);
 
@@ -241,7 +176,6 @@ export function useDictationLoop(
   useEffect(() => {
     if (
       !session.audioBlob ||
-      !providerId ||
       session.isRecording ||
       session.focusedFieldError ||
       session.recorderError ||
@@ -258,6 +192,11 @@ export function useDictationLoop(
     }
 
     lastProcessedKeyRef.current = recordingKey;
+    if (!providerId) {
+      const message = "No speech provider was selected for this recording. Check Settings and try again.";
+      setLoopState({ ...idleState, state: "error", message, error: { kind: "transcription", message } });
+      return;
+    }
 
     const label = providerLabels[providerId] ?? providerId;
     const isActiveRun = () => {
@@ -378,6 +317,7 @@ export function useDictationLoop(
       }
 
       let text: string;
+      let rawText: string;
       let transcriptionContext:
         | {
             providerId: string;
@@ -491,7 +431,7 @@ export function useDictationLoop(
                 const result = await transcribeRecording({
                   providerId,
                   audioBlob: segmentBlob,
-                  language: providerId === "vaak" ? "auto" : "en",
+                  language: recognitionLanguage(providerId, session.captureLanguage),
                   requestId: managedRecord?.managedRequestId ?? managedRecord?.sessionId,
                 });
                 const requestTiming = providerRequestTimingFromResult(
@@ -546,6 +486,8 @@ export function useDictationLoop(
             .filter((value) => value.length > 0)
             .join(" ");
         }
+        rawText = text;
+        text = formatDictation(rawText, session.captureLanguage);
         recordDictationLoopCheckpoint("dictation_loop_transcription_completed", {
           modelId: transcriptionContext?.modelId ?? null,
           providerId: transcriptionContext?.providerId ?? providerId,
@@ -667,7 +609,7 @@ export function useDictationLoop(
           transcript: {
             characterCount: 0,
             finalText: text,
-            rawText: text,
+            rawText,
           },
           insertion: {
             errorCode: null,
@@ -737,7 +679,7 @@ export function useDictationLoop(
           transcript: {
             characterCount: text.length,
             finalText: text,
-            rawText: text,
+            rawText,
           },
           insertion: {
             errorCode: null,
@@ -825,7 +767,7 @@ export function useDictationLoop(
           transcript: {
             characterCount: text.length,
             finalText: text,
-            rawText: text,
+            rawText,
           },
           insertion: {
             errorCode: "insertion_failed",
@@ -843,6 +785,7 @@ export function useDictationLoop(
   }, [
     providerId,
     dictationMode,
+    session.captureLanguage,
     session.audioBlob,
     session.completedMode,
     session.dictationTrigger,
@@ -911,7 +854,7 @@ function resolveTranscriptionSegments(
   captureAnalysis: CaptureAnalysis | null,
   audioBlob: Blob,
 ): Blob[] {
-  if (providerId === "vaak") return [captureAnalysis?.processedAudio ?? audioBlob];
+  if (providerId === "vaak" || providerId === "device") return [captureAnalysis?.processedAudio ?? audioBlob];
   if (shouldPreferRawAudio(providerId, captureAnalysis)) {
     return [audioBlob];
   }

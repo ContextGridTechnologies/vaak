@@ -2,7 +2,9 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AccountProvider } from "@/features/account/AccountProvider";
 import { azureReadyStatus, openAiNeedsKeyStatus } from "@/test/fixtures";
+import { createTauriCommandHarness } from "@/test/tauri";
 import { renderApp } from "@/test/render";
 import { selectComboboxOption } from "@/test/select";
 
@@ -19,6 +21,7 @@ const providerApi = vi.hoisted(() => ({
   testSpeechProvider: vi.fn(),
 }));
 
+vi.mock("@/config/app-env", () => ({ appEnvironment: { cloudBaseUrl: "https://api.example.test" } }));
 vi.mock("@/lib/tauri", () => ({
   ...providerApi,
 }));
@@ -111,6 +114,173 @@ describe("SpeechProviderSettings", () => {
       configured: true,
       configComplete: true,
     });
+  });
+
+  it("keeps the saved model visible while editing, testing or failing to save", async () => {
+    const user = userEvent.setup();
+    providerApi.getSelectedSpeechProvider.mockResolvedValue("assemblyai");
+    providerApi.getProviderStatus.mockImplementation(async (providerId: string) => ({
+      providerId, configured: true, configComplete: true,
+    }));
+    providerApi.getProviderConfig.mockImplementation(async (providerId: string) =>
+      providerId === "assemblyai" ? { model: "universal-3-5-pro" } : null,
+    );
+    renderApp(<SpeechProviderSettings />);
+    const summary = await screen.findByRole("status", { name: "Dictation setup" });
+    expect(summary).toHaveTextContent("Next dictation");
+    expect(summary).toHaveTextContent("AssemblyAI · Universal-3.5 Pro");
+    expect(summary).toHaveTextContent("No Vaak credits");
+    expect(screen.getByRole("button", { name: "In use" })).toBeDisabled();
+    await selectComboboxOption(user, screen.getByRole("combobox", { name: "Model" }), "Universal-3 Realtime Pro");
+    expect(summary).toHaveTextContent("AssemblyAI · Universal-3.5 Pro");
+    expect(screen.getByText("Unsaved changes")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Test provider" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "OpenAI" }));
+    expect(screen.getByRole("button", { name: "AssemblyAI" })).toHaveAttribute("aria-current", "true");
+    await user.click(screen.getByRole("button", { name: "Test provider" }));
+    expect(summary).toHaveTextContent("AssemblyAI · Universal-3.5 Pro");
+    expect(providerApi.saveSpeechProviderSetup).not.toHaveBeenCalled();
+    expect(screen.getByText(/OpenAI test passed. Your active provider is unchanged/)).toBeVisible();
+    providerApi.saveSpeechProviderSetup.mockRejectedValueOnce(new Error("Save failed"));
+    await user.click(screen.getByRole("button", { name: "Use OpenAI" }));
+    expect(screen.queryByRole("button", { name: "Retry provider test" })).toBeNull();
+    expect(summary).toHaveTextContent("AssemblyAI · Universal-3.5 Pro");
+    await user.click(screen.getByRole("button", { name: "Use OpenAI" }));
+    await waitFor(() => expect(summary).toHaveTextContent("OpenAI · GPT-4o mini Transcribe"));
+    expect(screen.getByRole("button", { name: "OpenAI" })).toHaveAttribute("aria-current", "true");
+  });
+
+  it("restores the saved local model on restart and keeps it active while browsing API providers", async () => {
+    const user = userEvent.setup();
+    const api = createTauriCommandHarness();
+    api.resolveCommand("device_models", {
+      direct: true, selected: "base", runtimeBytes: 0,
+      models: [{ id: "base", ready: true, bytes: 148000000 }],
+    });
+    providerApi.getSelectedSpeechProvider.mockResolvedValue("device");
+    providerApi.getProviderStatus.mockImplementation(async (providerId: string) => ({
+      providerId, configured: providerId === "assemblyai", configComplete: true,
+    }));
+    renderApp(<SpeechProviderSettings />);
+    const summary = await screen.findByRole("status", { name: "Dictation setup" });
+    expect(summary).toHaveTextContent("Whisper Base");
+    expect(summary).toHaveTextContent("Audio stays on this computer");
+    expect(screen.getByRole("tab", { name: "On this computer" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "Test again" })).toBeVisible();
+    await user.click(screen.getByRole("tab", { name: "Your API key" }));
+    expect(screen.getByRole("button", { name: "AssemblyAI" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Use AssemblyAI" })).toBeEnabled();
+    expect(summary).toHaveTextContent("Whisper Base");
+    expect(providerApi.saveSpeechProviderSetup).not.toHaveBeenCalled();
+    expect(api.calls.map(call => call.command)).toEqual(["device_models"]);
+  });
+
+  it.each(["openai", "device"])("keeps %s active while viewing credits and only switches on confirmation", async provider => {
+    const api = createTauriCommandHarness();
+    providerApi.getSelectedSpeechProvider.mockResolvedValue(provider);
+    api.resolveCommand("get_selected_speech_provider", provider);
+    api.resolveCommand("device_models", {
+      direct: true, selected: "base", runtimeBytes: 0, models: [{ id: "base", ready: true, bytes: 148000000 }],
+    });
+    api.resolveCommand("cloud_capabilities", { loginEnabled: true, managedEnabled: true, paymentsEnabled: true });
+    api.resolveCommand("cloud_account", { status: "active", id: "a", email: "me@example.com" });
+    api.resolveCommand("cloud_wallet", { availableMs: 60000, reservedMs: 0, liveEligible: true });
+    api.resolveCommand("cloud_usage", { items: [], nextCursor: null });
+    api.resolveCommand("cloud_billing", { eligible: true, countries: ["IN"], packId: "test", amountMinor: 500, creditMs: 30000000 });
+    api.resolveCommand("save_selected_speech_provider", "vaak");
+    providerApi.getProviderStatus.mockResolvedValue({ configured: true, configComplete: true });
+    const user = userEvent.setup();
+    renderApp(<AccountProvider><SpeechProviderSettings /></AccountProvider>);
+    const summary = await screen.findByRole("status", { name: "Dictation setup" });
+    expect(api.calls.some(call => call.command.startsWith("cloud_"))).toBe(false);
+    await user.click(screen.getByRole("tab", { name: "Vaak credits" }));
+    expect(await screen.findByText("me@example.com")).toBeVisible();
+    expect(await screen.findByText("Recent usage")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Manage account" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Add credits" }));
+    expect(await screen.findByText("Choose a credit pack")).toBeVisible();
+    expect(summary).toHaveTextContent(provider === "device" ? "Whisper Base" : "OpenAI · GPT-4o mini Transcribe");
+    expect(api.calls.some(call => call.command === "save_selected_speech_provider")).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Use Vaak credits" }));
+    await waitFor(() => expect(summary).toHaveTextContent("Vaak credits"));
+    expect(screen.getByRole("button", { name: "Using Vaak credits" })).toBeDisabled();
+    expect(api.calls.filter(call => call.command === "save_selected_speech_provider")).toHaveLength(1);
+  });
+
+  it("keeps the current provider after sign-in and after a failed switch", async () => {
+    const api = createTauriCommandHarness();
+    api.resolveCommand("get_selected_speech_provider", "openai");
+    api.resolveCommand("cloud_capabilities", { loginEnabled: true, managedEnabled: true });
+    api.resolveCommand("cloud_account", null);
+    api.resolveCommand("cloud_login", { status: "active", id: "a", email: "me@example.com" });
+    api.resolveCommand("cloud_wallet", { availableMs: 60000, reservedMs: 0, liveEligible: true });
+    api.resolveCommand("cloud_usage", { items: [] });
+    api.rejectCommand("save_selected_speech_provider", { message: "Could not save selection" });
+    const user = userEvent.setup();
+    renderApp(<AccountProvider><SpeechProviderSettings /></AccountProvider>);
+    await user.click(await screen.findByRole("tab", { name: "Vaak credits" }));
+    await user.click(await screen.findByRole("button", { name: "Sign in with Google" }));
+    const useCredits = await screen.findByRole("button", { name: "Use Vaak credits" });
+    expect(api.calls.some(call => call.command === "save_selected_speech_provider")).toBe(false);
+    await user.click(useCredits);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not save selection");
+    expect(screen.getByRole("status", { name: "Dictation setup" })).toHaveTextContent("OpenAI");
+  });
+
+  it("leaves the current model active when there are no available credits", async () => {
+    const api = createTauriCommandHarness();
+    api.resolveCommand("get_selected_speech_provider", "openai");
+    api.resolveCommand("cloud_capabilities", { loginEnabled: true, managedEnabled: true });
+    api.resolveCommand("cloud_account", { status: "active", id: "a", email: "me@example.com" });
+    api.resolveCommand("cloud_wallet", { availableMs: 0, liveEligible: false });
+    api.resolveCommand("cloud_usage", { items: [] });
+    providerApi.getProviderStatus.mockResolvedValue({ configured: true, configComplete: true });
+    const user = userEvent.setup();
+    renderApp(<AccountProvider><SpeechProviderSettings /></AccountProvider>);
+    await user.click(await screen.findByRole("tab", { name: "Vaak credits" }));
+    expect(await screen.findByRole("button", { name: "Use Vaak credits" })).toBeDisabled();
+    expect(screen.getByRole("status", { name: "Dictation setup" })).toHaveTextContent("OpenAI · GPT-4o mini Transcribe");
+    expect(api.calls.some(call => call.command === "save_selected_speech_provider")).toBe(false);
+  });
+
+  it.each(["getProviderStatus", "getProviderConfig"] as const)(
+    "keeps the local choice visible when an unrelated API read fails (%s)",
+    async read => {
+      const api = createTauriCommandHarness();
+      providerApi.getSelectedSpeechProvider.mockResolvedValue("device");
+      providerApi[read].mockRejectedValueOnce(new Error("Unavailable"));
+      api.resolveCommand("device_models", {
+        direct: true, selected: "base", runtimeBytes: 0, models: [{ id: "base", ready: true, bytes: 148000000 }],
+      });
+      const user = userEvent.setup();
+      renderApp(<SpeechProviderSettings />);
+      expect(await screen.findByRole("status", { name: "Dictation setup" })).toHaveTextContent("Whisper Base");
+      await user.click(screen.getByRole("tab", { name: "Your API key" }));
+      expect(screen.getByRole("alert")).toHaveTextContent("OpenAI");
+      expect(screen.queryByLabelText("API key")).toBeNull();
+      await user.click(screen.getByRole("button", { name: "AssemblyAI" }));
+      expect(screen.getByLabelText("API key")).toBeEnabled();
+    },
+  );
+
+  it("preserves the saved API choice if the optional prompt cannot be read", async () => {
+    providerApi.getTranscriptionPrompt.mockRejectedValueOnce(new Error("Unavailable"));
+    providerApi.getProviderStatus.mockResolvedValue({ configured: true, configComplete: true });
+    renderApp(<SpeechProviderSettings />);
+    expect(await screen.findByRole("status", { name: "Dictation setup" })).toHaveTextContent("OpenAI · GPT-4o mini Transcribe");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/prompt/i);
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Test provider" })).toBeEnabled();
+  });
+
+  it("hides the previous prompt while the next provider is being checked", async () => {
+    const user = userEvent.setup();
+    renderApp(<SpeechProviderSettings />);
+    await screen.findByRole("heading", { name: "Transcription input prompt" });
+    providerApi.getTranscriptionPromptSupport.mockImplementationOnce(() => new Promise(() => {}));
+    await user.click(screen.getByRole("button", { name: "Deepgram" }));
+    expect(screen.queryByRole("heading", { name: "Transcription input prompt" })).toBeNull();
   });
 
   it("shows a read-only prompt until the user edits and saves it", async () => {
@@ -305,6 +475,41 @@ describe("SpeechProviderSettings", () => {
     );
   });
 
+  it("only offers onboarding retry for a failed verification of a saved key", async () => {
+    const user = userEvent.setup();
+    providerApi.getProviderStatus.mockResolvedValue({ configured: true, configComplete: true });
+    providerApi.saveSpeechProviderSetup.mockRejectedValueOnce(new Error("Save failed"));
+    const verify = vi.fn().mockRejectedValueOnce(new Error("Offline")).mockResolvedValue({ text: "sample" });
+    renderApp(<SpeechProviderSettings variant="onboarding" verifyOnboardingProvider={verify} />);
+    await user.type(await screen.findByLabelText("API key"), "new-key");
+    const save = screen.getByRole("button", { name: "Save and use OpenAI" });
+    await user.click(save);
+    expect(verify).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Retry provider test" })).toBeNull();
+    await user.click(save);
+    await user.click(await screen.findByRole("button", { name: "Retry provider test" }));
+    expect(await screen.findByText("Provider ready")).toBeInTheDocument();
+    expect(verify).toHaveBeenCalledTimes(2);
+  });
+
+  it("locks the onboarding choice until the saved provider finishes verification", async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    const verify = vi.fn(() => new Promise<{ text: string }>(resolve => {
+      finish = () => resolve({ text: "sample" });
+    }));
+    renderApp(<SpeechProviderSettings variant="onboarding" verifyOnboardingProvider={verify} />);
+    await user.type(await screen.findByLabelText("API key"), "sk-test");
+    await user.click(screen.getByRole("button", { name: "Save and use OpenAI" }));
+    await waitFor(() => expect(verify).toHaveBeenCalledWith("openai"));
+    const other = screen.getByRole("button", { name: "Deepgram" });
+    expect(other).toBeDisabled();
+    expect(screen.getByLabelText("API key")).toBeDisabled();
+    finish();
+    await screen.findByText("Provider ready");
+    expect(other).toBeEnabled();
+  });
+
   it("auto-verifies onboarding provider setup after save and reports success", async () => {
     const user = userEvent.setup();
     const verifyOnboardingProvider = vi.fn().mockResolvedValue({
@@ -338,7 +543,7 @@ describe("SpeechProviderSettings", () => {
     expect(await screen.findByText("Provider ready")).toBeInTheDocument();
     expect(screen.getByText("Default provider: OpenAI")).toBeInTheDocument();
     expect(
-      screen.getByText("OpenAI is ready for local dictation."),
+      screen.getByText("OpenAI is ready for dictation."),
     ).toBeInTheDocument();
     expect(onOnboardingVerifiedChange).toHaveBeenLastCalledWith(true);
 
@@ -364,9 +569,9 @@ describe("SpeechProviderSettings", () => {
     await waitFor(() => {
       expect(modelCombobox).toHaveTextContent("GPT-4o Transcribe");
     });
-    expect(screen.getByText("Use your own API key")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Your API key" })).toHaveAttribute("aria-selected", "true");
     expect(
-      screen.queryByText("Choose the transcription provider Vaak uses for dictation."),
+      screen.queryByText("Choose where your audio is transcribed and how you pay."),
     ).not.toBeInTheDocument();
 
     await selectComboboxOption(
@@ -525,6 +730,9 @@ describe("SpeechProviderSettings", () => {
 
   it("shows a retry action only after a provider test failure", async () => {
     const user = userEvent.setup();
+    providerApi.getProviderStatus.mockImplementation(async (providerId: string) => ({
+      providerId, configured: providerId === "smallest", configComplete: true,
+    }));
     providerApi.testSpeechProvider
       .mockRejectedValueOnce({
         code: "provider_rate_limited",
@@ -557,9 +765,9 @@ describe("SpeechProviderSettings", () => {
     expect(
       screen.queryByText("Smallest AI provider is ready."),
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByText("Default provider: OpenAI"),
-    ).toBeInTheDocument();
+    const summary = screen.getByRole("status", { name: "Dictation setup" });
+    expect(summary).toHaveTextContent("Setup needed");
+    expect(summary).toHaveTextContent("OpenAI");
     expect(
       screen.queryByRole("button", { name: "Retry provider test" }),
     ).not.toBeInTheDocument();

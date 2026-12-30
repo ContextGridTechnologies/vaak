@@ -2,6 +2,8 @@ import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderApp } from "@/test/render";
+import { createTauriCommandHarness } from "@/test/tauri";
+import { SettingsNavigationProvider } from "@/features/settings/SettingsNavigationContext";
 
 import { CommandModePanel } from "./CommandModePanel";
 
@@ -17,7 +19,11 @@ vi.mock("@/features/floating/useAssemblyAiVoiceAgent", () => ({
 }));
 
 describe("CommandModePanel", () => {
+  let tauri: ReturnType<typeof createTauriCommandHarness>;
+
   beforeEach(() => {
+    tauri = createTauriCommandHarness();
+    tauri.resolveCommand("get_mcp_connectors", []);
     start.mockReset();
     start.mockResolvedValue(undefined);
     stop.mockReset();
@@ -34,8 +40,9 @@ describe("CommandModePanel", () => {
     });
   });
 
-  it("starts the shared voice agent from the main window", () => {
+  it("starts the shared voice agent from the main window", async () => {
     renderApp(<CommandModePanel />);
+    expect(await screen.findByText(/No connectors installed/)).toBeVisible();
 
     fireEvent.click(screen.getByRole("button", { name: "Start voice agent" }));
 
@@ -44,7 +51,33 @@ describe("CommandModePanel", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Voice agent ready.");
   });
 
-  it("stops an active voice agent", () => {
+  it("shows configured tool access and opens the catalog without starting a session", async () => {
+    const openMcpCatalog = vi.fn();
+    tauri.resolveCommand("get_mcp_connectors", [
+      {
+        connectorId: "desktop",
+        name: "Windows Desktop",
+        installed: true,
+        enabled: true,
+        bound: true,
+        tools: [{ grant: "ask" }, { grant: "always" }, { grant: "deny" }],
+      },
+      { connectorId: "preview", name: "Preview", installed: false },
+    ]);
+    renderApp(
+      <SettingsNavigationProvider activeSection="speech-provider" setActiveSection={vi.fn()} openMcpCatalog={openMcpCatalog}>
+        <CommandModePanel />
+      </SettingsNavigationProvider>,
+    );
+    expect(await screen.findByText("Windows Desktop")).toBeVisible();
+    expect(screen.getByText(/1 tool always allowed/)).toHaveTextContent("1 tool needs approval");
+    expect(screen.queryByText("Preview")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Manage MCPs" }));
+    expect(openMcpCatalog).toHaveBeenCalledOnce();
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("stops an active voice agent", async () => {
     useAssemblyAiVoiceAgent.mockReturnValue({
       isActive: true,
       message: "Voice agent is listening.",
@@ -56,6 +89,7 @@ describe("CommandModePanel", () => {
     });
     renderApp(<CommandModePanel />);
 
+    await screen.findByText(/No connectors installed/);
     fireEvent.click(screen.getByRole("button", { name: "Stop voice agent" }));
 
     expect(stop).toHaveBeenCalledTimes(1);
@@ -84,5 +118,7 @@ describe("CommandModePanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Approve once" }));
 
     expect(respondToApproval).toHaveBeenCalledWith(true);
+    fireEvent.click(screen.getByRole("button", { name: "Deny" }));
+    expect(respondToApproval).toHaveBeenLastCalledWith(false);
   });
 });
