@@ -66,7 +66,7 @@
             <tr><th scope="row">Devices</th><td>Windows, Mac, Linux, iPhone, iPad and Android</td><td>Windows and macOS preview builds</td></tr>
             <tr><th scope="row">Getting started</th><td>Use Flow’s included service</td><td>Choose a provider and supply an API key for the public desktop workflow</td></tr>
             <tr><th scope="row">Cost</th><td>Free weekly allowance or a paid plan</td><td>No Vaak subscription with your own key. Your provider can bill you.</td></tr>
-            <tr><th scope="row">Mixed speech</th><td>Explicit Hindi and Hinglish choices</td><td>Output depends on the speech provider and model</td></tr>
+            <tr><th scope="row">Mixed speech</th><td>Explicit Hindi and Hinglish choices</td><td>Recorded dictation with your own key requests English in v0.1.17</td></tr>
           </tbody>
         </table>
         <p><a href="https://wisprflow.ai/pricing">Flow’s plans</a> include a free allowance. Check it before paying for Pro. If your typical week fits and you like the results, the free plan may already solve your problem.</p>
@@ -79,6 +79,7 @@
 
         <h2>Will it keep Hindi and English the way you want?</h2>
         <p>Decide whether you want <span lang="hi">“मीरा को बताना”</span> or <span lang="hi-Latn">“Meera ko batana”</span>. For Hindi in English letters, <a href="https://docs.wisprflow.ai/articles/3191899797">Flow’s language guide</a> says to select Hinglish explicitly. On Windows or Mac, open <strong>Settings → General</strong> and click <strong>Change</strong> beside Languages. Turn off Auto-detect, select Hinglish and click <strong>Save and close</strong>. In Vaak, choose the speech provider you expect to use.</p>
+        <p><strong>For Hindi in English letters, we’d try Flow first.</strong> With your own API key, <a href="https://github.com/ContextGridTechnologies/vaak/blob/v0.1.17/apps/desktop/src/features/dictation/hooks/useDictationLoop.ts#L491-L496">Vaak v0.1.17 requests English</a> for recorded clips, even if your provider also supports Hindi. Test the script you need inside the app before relying on it.</p>
         <p>Open a blank draft for each app and use the same microphone. Start a timer just before pressing the dictation shortcut each time. Say the following line at your usual pace.</p>
         <p lang="hi"><strong>“मीरा को बताना कि फ़ाइल का नाम Final Draft है। पंद्रह तारीख़ तक सिर्फ़ दो पेज चाहिए।”</strong></p>
         <p>Check the script, the file name, the date and the page count. Stop the timer when the corrected message is ready to send. Record the time and which details needed fixing. Repeat with two more everyday messages, switching which app goes first. Compare the errors first. If both apps get the details right, compare the total time for all three messages. For a longer comparison, try our <a href="/blog/speech-to-text-accuracy-test/">100-word dictation test</a>.</p>
