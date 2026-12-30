@@ -40,6 +40,7 @@
         "description": "Estimate Groq Whisper Large V3 Turbo costs with a clip calculator. See why an hour of two-second voice notes can cost 20¢ at a 4¢ hourly rate.",
         "mainEntityOfPage": "https://vaak.dev/blog/groq-whisper-pricing-short-clips/",
         "datePublished": "2026-12-29",
+        "dateModified": "2026-12-30",
         "inLanguage": "en",
         "author": { "@type": "Organization", "name": "Vaak", "url": "https://vaak.dev/" }
       }
@@ -64,13 +65,13 @@
     <main class="journal" id="main">
       <article>
         <header>
-          <p class="byline">By the Vaak team · <time datetime="2026-12-29">December 29, 2026</time></p>
+          <p class="byline">By the Vaak team · <time datetime="2026-12-29">December 29, 2026</time> · Updated December 30, 2026</p>
           <h1>How much does <span>Groq Whisper</span> cost for short clips?</h1>
-          <p class="intro">Imagine you’re sorting a photo archive. You record a short label for each picture, like “East entrance” or “Balcony, row six.” By the end of the month, you’ve sent an hour of audio for transcription. How does a 4¢ hourly rate turn into a 20¢ bill?</p>
+          <p class="intro">Groq bills at least 10 seconds for each Whisper Large V3 Turbo request. A two-second voice note uses ten billable seconds. Send enough of those notes to make an hour of audio and the estimated cost rises from 4¢ to 20¢.</p>
         </header>
 
-        <p>Groq lists <a href="https://console.groq.com/docs/model/whisper-large-v3-turbo">Whisper Large V3 Turbo at $0.04 per audio hour</a>. The detail that matters for short clips is the <a href="https://console.groq.com/docs/speech-to-text#working-with-audio-files">10-second billing minimum per request</a>. Send a two-second recording on its own and it uses ten billable seconds. For an 18-second recording, the estimate uses all 18 seconds.</p>
-        <p>Say each of your 1,800 labels lasts exactly two seconds and you send each one separately. You recorded 3,600 seconds. Groq would bill 1,800 × 10 = 18,000 seconds, or <strong>five hours at 4¢ each</strong>.</p>
+        <p>Groq lists <a href="https://console.groq.com/docs/model/whisper-large-v3-turbo">Whisper Large V3 Turbo at $0.04 per audio hour</a>. Apply the <a href="https://console.groq.com/docs/speech-to-text#working-with-audio-files">10-second billing minimum</a> once per request. An 18-second recording uses 18 seconds in this estimate.</p>
+        <p>Imagine recording 1,800 photo labels, like “East entrance” or “Balcony, row six.” Say each label lasts exactly two seconds and you send each one separately. You recorded 3,600 seconds. Groq would bill 1,800 × 10 = 18,000 seconds, or <strong>five hours at 4¢ each</strong>.</p>
 
         <h2>What does an hour of audio cost?</h2>
         <p>Each row below contains exactly one hour of speech. The only thing that changes is how you split it into requests.</p>
@@ -107,6 +108,9 @@
 
         <p>For a longer list, put one duration in seconds per row in a spreadsheet, starting at A2. Enter <code>=MAX(A2,10)</code> in B2 and copy it down to the last clip. For 100 clips, <code>=SUM(B2:B101)*0.04/3600</code> gives the estimated cost in dollars. Keep at least six decimal places when checking small batches. Rounding each request to the nearest cent would make all four clips above look free.</p>
         <p>These are list-price estimates for paid transcription as of December 29, 2026. They assume each clip goes through once. Free allowances, retries and any separate AI rewrite step can change what you pay.</p>
+
+        <h2>Where do the extra seconds show up?</h2>
+        <p>Imagine that you send a short spoken caption for each photo in an archive. Group the requests by length before changing how you record. The 2-second labels each add 8 seconds, the 9-second labels add 1, and a 12-second label adds none. For those three files, that’s 23 seconds recorded and 32 billed. Only the first two are candidates for batching.</p>
 
         <h2>Is it worth combining recordings?</h2>
         <p>For the photo archive, grouping five labels into each ten-second request would save 16¢ across all 1,800 photos, assuming no extra pauses. You’d also have to match each label back to a photo. I’d keep the separate files if even one misplaced label would mean opening the archive again.</p>

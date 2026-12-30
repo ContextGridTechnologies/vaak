@@ -27,6 +27,7 @@
         "description": "Compare pay-as-you-go voice typing with a monthly subscription. See when each costs less, how prepaid credits work and where token charges can enter the bill.",
         "mainEntityOfPage": "https://vaak.dev/blog/pay-as-you-go-vs-subscription-dictation/",
         "datePublished": "2026-12-23",
+        "dateModified": "2026-12-30",
         "inLanguage": "en",
         "author": { "@type": "Organization", "name": "Vaak", "url": "https://vaak.dev/" }
       }
@@ -51,7 +52,7 @@
     <main class="journal" id="main">
       <article>
         <header>
-          <p class="byline">By the Vaak team · <time datetime="2026-12-23">December 23, 2026</time></p>
+          <p class="byline">By the Vaak team · <time datetime="2026-12-23">December 23, 2026</time> · Updated December 30, 2026</p>
           <h1>When <span>pay-as-you-go</span> dictation beats a monthly subscription</h1>
           <p class="intro">A $10 subscription can save you $2 in your busiest month and cost you $15 extra over the quarter. The quiet weeks decide which plan wins.</p>
         </header>
@@ -83,6 +84,10 @@
         <p>Divide the monthly fee by the price per minute. At these rates, $10 ÷ $0.01 gives you <strong>1,000 minutes a month</strong>. That’s 50 minutes of actual dictation per day across 20 working days.</p>
         <p>How much of your writing day do you spend speaking? If you work on a report for an hour but dictate for only 12 minutes, put 12 minutes in your calculation. Reading, thinking and editing with the keyboard can take up most of that hour.</p>
         <p>If you regularly dictate more than 50 minutes a workday, the subscription in this example becomes cheaper. Check its usage limits first. A feature you use every day, such as a shared team vocabulary, can also justify the fee if it saves you enough corrections.</p>
+
+        <h2>What if you bring your own API key?</h2>
+        <p>For a concrete rate, <a href="https://www.assemblyai.com/pricing">AssemblyAI lists Universal-2</a> at $0.15 per hour of recorded audio. At that rate, 1,200 billable minutes are 20 hours, or $3. Matching the $10 example would take 4,000 billable minutes. This calculation covers the base transcription rate only. Add any separate cleanup or speaker charges.</p>
+        <p>If you mostly dictate short replies, <a href="/blog/groq-whisper-pricing-short-clips/">check for a minimum per recording</a> before counting minutes. To compare a subscription available in India with the cost of your own key, see <a href="/blog/wispr-flow-vs-vaak/">Wispr Flow and Vaak</a>.</p>
 
         <h2>Does pay-as-you-go mean paying per token?</h2>
         <p>It depends on which part of the job you’re paying for. Suppose you say, “Move the review to Friday at four and ask Priya to bring the numbers.”</p>

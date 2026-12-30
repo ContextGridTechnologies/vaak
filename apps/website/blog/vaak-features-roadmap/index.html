@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="See what Vaak voice typing can do on Windows and Mac, how provider keys and audio work, and what’s in development for Google Meet, Teams and Zoom." />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" href="/public/vaak.png" />
+    <title>What does Vaak do? Features and roadmap | Vaak</title>
+    <link rel="canonical" href="https://vaak.dev/blog/vaak-features-roadmap/" />
+    <link rel="stylesheet" href="/styles.css?v=e61ea34fa390" />
+    <meta property="article:published_time" content="2026-12-30" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="What does Vaak do? Features and roadmap" />
+    <meta property="og:description" content="See what Vaak voice typing can do on Windows and Mac, how provider keys and audio work, and what’s in development for Google Meet, Teams and Zoom." />
+    <meta property="og:url" content="https://vaak.dev/blog/vaak-features-roadmap/" />
+    <meta property="og:image" content="https://vaak.dev/blog/vaak-features-roadmap/preview.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="What does Vaak do? Features and roadmap" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        "image": "https://vaak.dev/blog/vaak-features-roadmap/preview.jpg",
+        "headline": "What does Vaak do? Features and roadmap",
+        "description": "See what Vaak voice typing can do on Windows and Mac, how provider keys and audio work, and what’s in development for Google Meet, Teams and Zoom.",
+        "mainEntityOfPage": "https://vaak.dev/blog/vaak-features-roadmap/",
+        "datePublished": "2026-12-30",
+        "inLanguage": "en",
+        "author": { "@type": "Organization", "name": "Vaak", "url": "https://vaak.dev/" }
+      }
+    </script>
+    <script src="/site-analytics.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header blog-header">
+      <a class="brand" href="/" aria-label="Vaak home">
+        <img src="/public/vaak.png" width="40" height="40" alt="" />Vaak
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="/#how-it-works">How it works</a>
+        <a href="/#pricing">Pricing</a>
+      </nav>
+      <a class="text-link" href="/blog/">Blog</a>
+      <a class="button button-small" href="/#download">Download Vaak</a>
+    </header>
+
+    <main class="journal" id="main">
+      <article>
+        <header>
+          <p class="byline">By the Vaak team · <time datetime="2026-12-30">December 30, 2026</time></p>
+          <h1>What does Vaak do? Features and roadmap</h1>
+          <p class="intro">Vaak is an open-source voice typing app for Windows and Mac. Put the cursor in an email, hold a shortcut, say your reply and release. Vaak sends the recording to the speech service you chose and puts the resulting text where you were typing.</p>
+        </header>
+
+        <p>This is the <a href="https://github.com/ContextGridTechnologies/vaak">Vaak project from ContextGrid Technologies</a> at vaak.dev. The examples below refer to the <a href="https://github.com/ContextGridTechnologies/vaak/releases/tag/v0.1.17">v0.1.17 desktop preview</a> available on 30 December 2026. You can use the core workflow without a Vaak account.</p>
+
+        <h2>What can you do with it today?</h2>
+        <p>Suppose a customer has asked whether a replacement is on its way. You have the tracking number in another window. It’s long, and the letter O looks exactly like a zero. Here’s how we’d split the work.</p>
+        <ol>
+          <li>Open the reply box. Hold <kbd>Ctrl</kbd> + <kbd>Win</kbd> on Windows or <kbd>Control</kbd> + <kbd>Command</kbd> on Mac, unless you changed the shortcut.</li>
+          <li>Say, “The replacement left our warehouse this morning. You can follow its progress with the tracking number below.” Release the keys and review the inserted text.</li>
+          <li>Paste the tracking number from the order record on the next line. Verify the shipping status and the recipient, then send the email yourself.</li>
+        </ol>
+        <p>That last step is deliberate. A single wrong character can send a reader to the wrong order. The useful part of dictation here is getting the explanation out in one take while keeping the identifier exact.</p>
+
+        <h2>Do you need an account or a subscription?</h2>
+        <p>For the public bring-your-own-key workflow, set up a speech provider and test it in Settings. The <a href="https://github.com/ContextGridTechnologies/vaak/blob/v0.1.17/apps/desktop/src/features/providers/providerCatalog.ts">release’s provider list</a> includes OpenAI, Azure OpenAI, AssemblyAI, Deepgram, ElevenLabs and Smallest AI. Groq is marked “Coming soon” in this version.</p>
+        <p>Vaak charges no subscription fee for using your own key. The provider may charge for transcription. If you’re budgeting for a team, <a href="/blog/pay-as-you-go-vs-subscription-dictation/">compare three months of actual usage</a> before committing to a plan. <a href="/#pricing">Managed Vaak</a> is a separate private pilot. Public credit purchases are still closed.</p>
+
+        <h2>Does local-first mean offline?</h2>
+        <p>No. The desktop app stores settings and dictation history locally. With a cloud speech provider, audio leaves your machine for transcription. An optional rewrite step can also send text to a model. Read <a href="/privacy">what Vaak stores and sends</a> before dictating confidential material. Try a made-up order first.</p>
+        <p>If you already have an interview saved on your phone, start with a <a href="/blog/hindi-audio-to-text/" hreflang="hi">guide to transcribing audio files in Hindi</a>. The shortcut above is for speaking into a draft.</p>
+
+        <h2>What’s coming next?</h2>
+        <p><strong>Windows meeting recording is in development.</strong> Our <a href="https://github.com/ContextGridTechnologies/vaak/blob/608603d5a5215219faf074c99337ecbe91b78d2c/docs/MEETINGS.md">meeting recorder work</a> covers Google Meet, Microsoft Teams and Zoom. The design gives you a choice when it detects a supported call. You can record, skip that call or ask for a reminder in five minutes. This work landed after the v0.1.17 release. Don’t install that preview expecting the meeting recorder.</p>
+        <p><strong>Shared vocabulary is on the roadmap.</strong> Imagine a support team that spells a product name in a particular way. A shared dictionary would let the team agree on that spelling once. Our <a href="https://github.com/ContextGridTechnologies/vaak/blob/main/docs/ROADMAP.md">public roadmap</a> describes the direction. There is no release date promised here.</p>
+        <p>For an immediate decision, choose based on the features you can download today. If you also dictate on a phone, see <a href="/blog/wispr-flow-vs-vaak/">how Wispr Flow and Vaak compare</a>.</p>
+      </article>
+      <aside class="try-vaak">
+        Try the replacement-order example in a blank note. The Windows and macOS previews are early, unsigned builds. Have your speech provider key ready.
+        <a class="button button-small" href="/#download">Download Vaak</a>
+      </aside>
+    </main>
+
+    <footer>
+      <a class="brand" href="/" aria-label="Vaak home"><img src="/public/vaak.png" width="40" height="40" alt="" />Vaak</a>
+      <p>Open-source voice tooling for desktop workflows.</p>
+      <div>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms &amp; Conditions</a>
+        <a href="/refunds">Refunds &amp; Cancellation</a>
+        <a class="button button-small" href="/support">Support</a>
+      </div>
+    </footer>
+  </body>
+</html>

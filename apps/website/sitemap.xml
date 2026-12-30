@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://vaak.dev/</loc></url>
-  <url><loc>https://vaak.dev/blog/</loc></url>
-  <url><loc>https://vaak.dev/blog/dictation-vs-typing-speed/</loc></url>
-  <url><loc>https://vaak.dev/blog/groq-whisper-pricing-short-clips/</loc></url>
-  <url><loc>https://vaak.dev/blog/hindi-character-counter/</loc></url>
-  <url><loc>https://vaak.dev/blog/hindi-vs-roman-hindi-token-count/</loc></url>
-  <url><loc>https://vaak.dev/blog/meeting-follow-up-email-no-decision/</loc></url>
-  <url><loc>https://vaak.dev/blog/pay-as-you-go-vs-subscription-dictation/</loc></url>
-  <url><loc>https://vaak.dev/blog/speech-to-text-accuracy-test/</loc></url>
-  <url><loc>https://vaak.dev/blog/two-minute-hindi-speech-word-count/</loc></url>
-  <url><loc>https://vaak.dev/blog/voice-note-vs-text-message-hindi/</loc></url>
+  <url><loc>https://vaak.dev/blog/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://vaak.dev/blog/dictation-vs-typing-speed/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://vaak.dev/blog/groq-whisper-pricing-short-clips/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://vaak.dev/blog/hindi-audio-to-text/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://vaak.dev/blog/hindi-character-counter/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://vaak.dev/blog/hindi-vs-roman-hindi-token-count/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://vaak.dev/blog/meeting-follow-up-email-no-decision/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://vaak.dev/blog/pay-as-you-go-vs-subscription-dictation/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://vaak.dev/blog/speech-to-text-accuracy-test/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://vaak.dev/blog/two-minute-hindi-speech-word-count/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://vaak.dev/blog/vaak-features-roadmap/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://vaak.dev/blog/voice-note-vs-text-message-hindi/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://vaak.dev/blog/wispr-flow-vs-vaak/</loc><lastmod>2026-12-30</lastmod></url>
   <url><loc>https://vaak.dev/privacy</loc></url>
   <url><loc>https://vaak.dev/refunds</loc></url>
   <url><loc>https://vaak.dev/support</loc></url>

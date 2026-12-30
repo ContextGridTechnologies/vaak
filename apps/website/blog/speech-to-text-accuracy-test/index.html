@@ -27,6 +27,7 @@
         "description": "Read five sentences aloud, calculate your word error rate and check whether dictation gets the names, deadlines and quantities in your messages right.",
         "mainEntityOfPage": "https://vaak.dev/blog/speech-to-text-accuracy-test/",
         "datePublished": "2026-12-26",
+        "dateModified": "2026-12-30",
         "inLanguage": "en",
         "author": { "@type": "Organization", "name": "Vaak", "url": "https://vaak.dev/" }
       }
@@ -51,7 +52,7 @@
     <main class="journal" id="main">
       <article>
         <header>
-          <p class="byline">By the Vaak team · <time datetime="2026-12-26">December 26, 2026</time></p>
+          <p class="byline">By the Vaak team · <time datetime="2026-12-26">December 26, 2026</time> · Updated December 30, 2026</p>
           <h1>How to test <span>speech-to-text</span> accuracy in 100 words</h1>
           <p class="intro">One transcript drops “please.” Another changes Thursday to Tuesday. Both score a 5% word error rate on the same sentence. Only one moves your deadline by two days.</p>
         </header>
@@ -101,6 +102,10 @@
           <li>Would the courier drop the samples on the third floor and collect the boxes from room seven?</li>
         </ul>
         <p>In our example, <strong>two of five instructions changed</strong>. Someone could order 35 extra folders and publish the price list too early. That second check is useful even when the overall score looks good. <a href="https://docs.aws.amazon.com/ai/responsible-ai/transcribe-speech-recognition/overview.html">Amazon’s Transcribe evaluation</a> also measures details such as names and digits separately from overall word error rate.</p>
+
+        <h2>A scorecard for your next recording</h2>
+        <p>Copy this line for each run of the 100-word test. <strong>Missing words ___ + added words ___ + substitutions ___ = WER ___%. Instructions changed ___/5. Time to correct ___ seconds.</strong></p>
+        <p>For example, a second transcript with four extra filler words and all five instructions intact scores 4% WER. For an order desk, it may need less checking than the 3% example that changes two instructions. If both versions get a number wrong, try pasting the identifier as in <a href="/blog/vaak-features-roadmap/">this support reply</a>.</p>
 
         <h2>What should you do with the result?</h2>
         <p>Five sentences can tell you where to look when you proofread. They’re too small a sample to rank dictation services. Try another round with fictional names and quantities that resemble your everyday work. If you compare two services that accept recordings, give both the same audio.</p>

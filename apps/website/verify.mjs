@@ -167,6 +167,7 @@ if (!html.includes('href="/blog/"') || !posts.length) {
   throw new Error("The homepage must link to a blog with at least one article");
 }
 const blogPaths = ["/blog/", ...posts.map(entry => `/blog/${entry.name}/`).sort()];
+const lastmod = new Map();
 for (const path of blogPaths) {
   const source = path === "/blog/" ? blog : await readFile(new URL(path.slice(1) + "index.html", siteRoot), "utf8");
   if (!source.includes(`rel="canonical" href="https://vaak.dev${path}"`) ||
@@ -185,6 +186,18 @@ for (const path of blogPaths) {
       !source.includes(`<html lang="${metadata.inLanguage}">`)) {
     throw new Error(`Check the article headline, URL and language metadata for ${path}`);
   }
+  const { datePublished, dateModified = datePublished } = metadata;
+  for (const date of [datePublished, dateModified]) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) ||
+        new Date(date).toISOString().slice(0, 10) !== date) {
+      throw new Error(`Invalid blog date on ${path}`);
+    }
+  }
+  if (dateModified < datePublished || !source.includes(`<time datetime="${datePublished}">`)) {
+    throw new Error(`Check publication and update dates on ${path}`);
+  }
+  lastmod.set(path, dateModified);
+  if (datePublished > (lastmod.get("/blog/") ?? "")) lastmod.set("/blog/", datePublished);
 }
 
 const notFound = await readFile(new URL("404.html", siteRoot), "utf8");
@@ -232,7 +245,11 @@ for (const [link, file] of html.matchAll(/<a [^>]*href="[^"]+\/releases\/latest\
 const sitemap = [
   '<?xml version="1.0" encoding="UTF-8"?>',
   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-  ...paths.sort().map(path => `  <url><loc>https://vaak.dev${path}</loc></url>`),
+  ...paths.sort().map(path => {
+    const date = lastmod.get(path);
+    const modified = date ? `<lastmod>${date}</lastmod>` : "";
+    return `  <url><loc>https://vaak.dev${path}</loc>${modified}</url>`;
+  }),
   "</urlset>",
   "",
 ].join("\n");
