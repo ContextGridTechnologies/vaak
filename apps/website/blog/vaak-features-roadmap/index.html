@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="See what Vaak voice typing can do on Windows and Mac, how provider keys and audio work, and what’s in development for Google Meet, Teams and Zoom." />
+    <meta name="description" content="Vaak by ContextGrid Technologies is an open-source voice typing app for Windows and Mac. Set up your own speech API key and see what’s on the roadmap." />
     <meta name="theme-color" content="#ffffff" />
     <link rel="icon" href="/public/vaak.png" />
     <title>What does Vaak do? Features and roadmap | Vaak</title>
@@ -12,7 +12,7 @@
     <meta property="article:published_time" content="2026-12-30" />
     <meta property="og:type" content="article" />
     <meta property="og:title" content="What does Vaak do? Features and roadmap" />
-    <meta property="og:description" content="See what Vaak voice typing can do on Windows and Mac, how provider keys and audio work, and what’s in development for Google Meet, Teams and Zoom." />
+    <meta property="og:description" content="Vaak by ContextGrid Technologies is an open-source voice typing app for Windows and Mac. Set up your own speech API key and see what’s on the roadmap." />
     <meta property="og:url" content="https://vaak.dev/blog/vaak-features-roadmap/" />
     <meta property="og:image" content="https://vaak.dev/blog/vaak-features-roadmap/preview.jpg" />
     <meta property="og:image:width" content="1200" />
@@ -25,7 +25,7 @@
         "@type": "BlogPosting",
         "image": "https://vaak.dev/blog/vaak-features-roadmap/preview.jpg",
         "headline": "What does Vaak do? Features and roadmap",
-        "description": "See what Vaak voice typing can do on Windows and Mac, how provider keys and audio work, and what’s in development for Google Meet, Teams and Zoom.",
+        "description": "Vaak by ContextGrid Technologies is an open-source voice typing app for Windows and Mac. Set up your own speech API key and see what’s on the roadmap.",
         "mainEntityOfPage": "https://vaak.dev/blog/vaak-features-roadmap/",
         "datePublished": "2026-12-30",
         "inLanguage": "en",
@@ -54,10 +54,13 @@
         <header>
           <p class="byline">By the Vaak team · <time datetime="2026-12-30">December 30, 2026</time></p>
           <h1>What does Vaak do? Features and roadmap</h1>
-          <p class="intro">Vaak is an open-source voice typing app for Windows and Mac. Put the cursor in an email, hold a shortcut, say your reply and release. Vaak sends the recording to the speech service you chose and puts the resulting text where you were typing.</p>
+          <p class="intro">Vaak is an open-source voice typing app from ContextGrid Technologies for Windows and Mac. You can use your own speech API key. Hold a shortcut, speak and release. Vaak sends the audio to your chosen provider and puts the text at your cursor.</p>
         </header>
 
-        <p>This is the <a href="https://github.com/ContextGridTechnologies/vaak">Vaak project from ContextGrid Technologies</a> at vaak.dev. The examples below refer to the <a href="https://github.com/ContextGridTechnologies/vaak/releases/tag/v0.1.17">v0.1.17 desktop preview</a> available on 30 December 2026. You can use the core workflow without a Vaak account.</p>
+        <p>To find this project, start at <a href="/#download">vaak.dev</a> or look for <a href="https://github.com/ContextGridTechnologies/vaak">ContextGridTechnologies/vaak</a> on GitHub. The examples below use the <a href="https://github.com/ContextGridTechnologies/vaak/releases/tag/v0.1.17">v0.1.17 desktop preview</a> available on 30 December 2026.</p>
+
+        <h2>How do I use my own API key?</h2>
+        <p>You can dictate without a Vaak account. Open <strong>Settings → Speech provider</strong> and choose the service that issued your key. For example, if you use OpenAI, select a model, enter your key in the app’s <strong>API key</strong> field and click <strong>Save and use OpenAI</strong>. Click <strong>Test provider</strong> before you try the first message.</p>
 
         <h2>What can you do with it today?</h2>
         <p>Suppose a customer has asked whether a replacement is on its way. You have the tracking number in another window. It’s long, and the letter O looks exactly like a zero. Here’s how we’d split the work.</p>
@@ -68,8 +71,8 @@
         </ol>
         <p>That last step is deliberate. A single wrong character can send a reader to the wrong order. The useful part of dictation here is getting the explanation out in one take while keeping the identifier exact.</p>
 
-        <h2>Do you need an account or a subscription?</h2>
-        <p>For the public bring-your-own-key workflow, set up a speech provider and test it in Settings. The <a href="https://github.com/ContextGridTechnologies/vaak/blob/v0.1.17/apps/desktop/src/features/providers/providerCatalog.ts">release’s provider list</a> includes OpenAI, Azure OpenAI, AssemblyAI, Deepgram, ElevenLabs and Smallest AI. Groq is marked “Coming soon” in this version.</p>
+        <h2>Which providers can you use and who charges you?</h2>
+        <p>The <a href="https://github.com/ContextGridTechnologies/vaak/blob/v0.1.17/apps/desktop/src/features/providers/providerCatalog.ts">release’s provider list</a> includes OpenAI, Azure OpenAI, AssemblyAI, Deepgram, ElevenLabs and Smallest AI. Groq is marked “Coming soon” in this version.</p>
         <p>Vaak charges no subscription fee for using your own key. The provider may charge for transcription. If you’re budgeting for a team, <a href="/blog/pay-as-you-go-vs-subscription-dictation/">compare three months of actual usage</a> before committing to a plan. <a href="/#pricing">Managed Vaak</a> is a separate private pilot. Public credit purchases are still closed.</p>
 
         <h2>Does local-first mean offline?</h2>
