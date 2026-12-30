@@ -9,6 +9,7 @@
     <title>How to test speech-to-text accuracy in 100 words | Vaak</title>
     <link rel="canonical" href="https://vaak.dev/blog/speech-to-text-accuracy-test/" />
     <link rel="stylesheet" href="/styles.css?v=e61ea34fa390" />
+    <link rel="stylesheet" href="/blog/reading.css" />
     <meta property="og:type" content="article" />
     <meta property="og:title" content="How to test speech-to-text accuracy in 100 words" />
     <meta property="og:description" content="Read five sentences aloud, calculate your word error rate and check whether dictation gets the names, deadlines and quantities in your messages right." />
@@ -61,15 +62,17 @@
         <p>“Please send the revised proposal to Priya by noon on Thursday so the team can review it before the meeting.”</p>
         <p>That’s 20 words. Here are two ways a transcription could go wrong. We made up both errors to show how the scoring works.</p>
 
-        <table aria-label="Two possible errors in the same 20-word message">
-          <thead>
-            <tr><th scope="col">What changed</th><th scope="col">Error type</th><th scope="col">Word error rate</th></tr>
-          </thead>
-          <tbody>
-            <tr><th scope="row">“Please” is missing</th><td>Deletion</td><td>5%</td></tr>
-            <tr><th scope="row">“Thursday” becomes “Tuesday”</th><td>Substitution</td><td>5%</td></tr>
-          </tbody>
-        </table>
+        <div class="table-scroll" role="region" aria-labelledby="article-table" tabindex="0">
+          <table id="article-table" aria-label="Two possible errors in the same 20-word message">
+            <thead>
+              <tr><th scope="col">What changed</th><th scope="col">Error type</th><th scope="col">Word error rate</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">“Please” is missing</th><td>Deletion</td><td>5%</td></tr>
+              <tr><th scope="row">“Thursday” becomes “Tuesday”</th><td>Substitution</td><td>5%</td></tr>
+            </tbody>
+          </table>
+        </div>
 
         <p>Either way, you have one error in 20 words. Now imagine Priya replies, “I thought we had until Thursday.” You may spend more time sorting out that one word than you saved by dictating the whole message.</p>
 

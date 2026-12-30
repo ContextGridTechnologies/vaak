@@ -9,6 +9,7 @@
     <title>How much does Groq Whisper cost for short clips? | Vaak</title>
     <link rel="canonical" href="https://vaak.dev/blog/groq-whisper-pricing-short-clips/" />
     <link rel="stylesheet" href="/styles.css?v=e61ea34fa390" />
+    <link rel="stylesheet" href="/blog/reading.css" />
     <style>
       .journal code { overflow-wrap: anywhere; font-size: .9em; }
       .journal td { white-space: nowrap; }
@@ -75,17 +76,19 @@
 
         <h2>What does an hour of audio cost?</h2>
         <p>Each row below contains exactly one hour of speech. The only thing that changes is how you split it into requests.</p>
-        <table aria-label="Estimated Groq Whisper Large V3 Turbo charges for one hour of recorded audio">
-          <thead>
-            <tr><th scope="col">Clips sent separately</th><th scope="col">Billed time</th><th scope="col">Cost</th></tr>
-          </thead>
-          <tbody>
-            <tr><th scope="row">60 × 60 seconds</th><td>1 hour</td><td>4¢</td></tr>
-            <tr><th scope="row">360 × 10 seconds</th><td>1 hour</td><td>4¢</td></tr>
-            <tr><th scope="row">180 × 2 seconds and 180 × 18 seconds</th><td>1 hour 24 min</td><td>5.6¢</td></tr>
-            <tr><th scope="row">1,800 × 2 seconds</th><td>5 hours</td><td>20¢</td></tr>
-          </tbody>
-        </table>
+        <div class="table-scroll" role="region" aria-labelledby="article-table" tabindex="0">
+          <table id="article-table" aria-label="Estimated Groq Whisper Large V3 Turbo charges for one hour of recorded audio">
+            <thead>
+              <tr><th scope="col">Clips sent separately</th><th scope="col">Billed time</th><th scope="col">Cost</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">60 × 60 seconds</th><td>1 hour</td><td>4¢</td></tr>
+              <tr><th scope="row">360 × 10 seconds</th><td>1 hour</td><td>4¢</td></tr>
+              <tr><th scope="row">180 × 2 seconds and 180 × 18 seconds</th><td>1 hour 24 min</td><td>5.6¢</td></tr>
+              <tr><th scope="row">1,800 × 2 seconds</th><td>5 hours</td><td>20¢</td></tr>
+            </tbody>
+          </table>
+        </div>
 
         <p>Look at the middle two rows. Both have 360 clips averaging ten seconds. In the mixed batch, each short clip adds eight billable seconds. The 18-second clips can’t offset them. That leaves 180 × 8 = 1,440 extra seconds, or 24 minutes.</p>
         <p><strong>Apply the minimum to each clip before you add the times.</strong> An average clip length can hide the entire difference.</p>

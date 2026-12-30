@@ -9,6 +9,7 @@
     <title>Wispr Flow vs Vaak for Windows and Mac | Vaak</title>
     <link rel="canonical" href="https://vaak.dev/blog/wispr-flow-vs-vaak/" />
     <link rel="stylesheet" href="/styles.css?v=e61ea34fa390" />
+    <link rel="stylesheet" href="/blog/reading.css" />
     <meta property="article:published_time" content="2026-12-30" />
     <meta property="og:type" content="article" />
     <meta property="og:title" content="Wispr Flow vs Vaak for Windows and Mac" />
@@ -60,15 +61,17 @@
         <p>We build Vaak. This comparison uses the public documentation and <a href="https://github.com/ContextGridTechnologies/vaak/releases/tag/v0.1.17">Vaak v0.1.17</a>. We haven’t run a head-to-head accuracy benchmark. Below is a short test you can run with the names and numbers you actually dictate.</p>
 
         <h2>What changes when you switch?</h2>
-        <table aria-label="Wispr Flow versus Vaak for desktop dictation">
-          <thead><tr><th scope="col">Decision</th><th scope="col">Wispr Flow</th><th scope="col">Vaak</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Devices</th><td>Windows, Mac, Linux, iPhone, iPad and Android</td><td>Windows and macOS preview builds</td></tr>
-            <tr><th scope="row">Getting started</th><td>Use Flow’s included service</td><td>Choose a provider and supply an API key for the public desktop workflow</td></tr>
-            <tr><th scope="row">Cost</th><td>Free weekly allowance or a paid plan</td><td>No Vaak subscription with your own key. Your provider can bill you.</td></tr>
-            <tr><th scope="row">Mixed speech</th><td>Explicit Hindi and Hinglish choices</td><td>Recorded dictation with your own key requests English in v0.1.17</td></tr>
-          </tbody>
-        </table>
+        <div class="table-scroll" role="region" aria-labelledby="article-table" tabindex="0">
+          <table id="article-table" aria-label="Wispr Flow versus Vaak for desktop dictation">
+            <thead><tr><th scope="col">Decision</th><th scope="col">Wispr Flow</th><th scope="col">Vaak</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Devices</th><td>Windows, Mac, Linux, iPhone, iPad and Android</td><td>Windows and macOS preview builds</td></tr>
+              <tr><th scope="row">Getting started</th><td>Use Flow’s included service</td><td>Choose a provider and supply an API key for the public desktop workflow</td></tr>
+              <tr><th scope="row">Cost</th><td>Free weekly allowance or a paid plan</td><td>No Vaak subscription with your own key. Your provider can bill you.</td></tr>
+              <tr><th scope="row">Mixed speech</th><td>Explicit Hindi and Hinglish choices</td><td>Recorded dictation with your own key requests English in v0.1.17</td></tr>
+            </tbody>
+          </table>
+        </div>
         <p><a href="https://wisprflow.ai/pricing">Flow’s plans</a> include a free allowance. Check it before paying for Pro. If your typical week fits and you like the results, the free plan may already solve your problem.</p>
         <p>With <a href="https://github.com/ContextGridTechnologies/vaak/blob/v0.1.17/apps/desktop/src/features/providers/providerCatalog.ts">Vaak’s provider list</a>, you can choose services such as OpenAI, AssemblyAI or Deepgram. The practical benefit is keeping the provider account you already use. The work you take on is setting up a key, watching the bill and checking how that service handles audio.</p>
 

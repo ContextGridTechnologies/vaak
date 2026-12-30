@@ -9,6 +9,7 @@
     <title>‘किताब’ में 3 अक्षर हैं या 5? हिंदी कैरेक्टर काउंटर | Vaak</title>
     <link rel="canonical" href="https://vaak.dev/blog/hindi-character-counter/" />
     <link rel="stylesheet" href="/styles.css?v=e61ea34fa390" />
+    <link rel="stylesheet" href="/blog/reading.css" />
     <style>
       .journal :is(h1, h2) { line-height: 1.35; letter-spacing: normal; }
       .journal h1 { font-size: clamp(36px, 6vw, 55px); }
@@ -106,18 +107,20 @@
         <p><strong>कोड पॉइंट।</strong> कंप्यूटर में इस शब्द के लिए पाँच अलग संकेत दर्ज हैं। पहले क, फिर छोटी इ की मात्रा, फिर त, आ की मात्रा और ब। छोटी इ की मात्रा स्क्रीन पर क के बाईं ओर दिखती है, लेकिन इस शब्द में उसका कोड पॉइंट क के बाद आता है।</p>
         <p><strong>UTF-16 इकाइयाँ।</strong> टेक्स्ट को सहेजने के इस तरीके में “किताब” के पाँचों कोड पॉइंट एक-एक इकाई लेते हैं। किताबों वाली इमोजी 📚 का एक ही कोड पॉइंट है और उसे दो इकाइयाँ चाहिए। यहीं से दूसरी और तीसरी गिनती अलग होती हैं।</p>
 
-        <table aria-label="हिंदी शब्दों और इमोजी की तीन तरह से गिनती">
-          <thead>
-            <tr><th scope="col">टेक्स्ट</th><th scope="col">समूह</th><th scope="col">कोड पॉइंट</th><th scope="col">UTF-16 इकाइयाँ</th></tr>
-          </thead>
-          <tbody>
-            <tr><th scope="row">किताब</th><td>3</td><td>5</td><td>5</td></tr>
-            <tr><th scope="row">📚</th><td>1</td><td>1</td><td>2</td></tr>
-            <tr><th scope="row">कि📚</th><td>2</td><td>3</td><td>4</td></tr>
-            <tr><th scope="row">किताब मिली</th><td>6</td><td>10</td><td>10</td></tr>
-            <tr><th scope="row">किताब मिली 📚</th><td>8</td><td>12</td><td>13</td></tr>
-          </tbody>
-        </table>
+        <div class="table-scroll" role="region" aria-labelledby="article-table" tabindex="0">
+          <table id="article-table" aria-label="हिंदी शब्दों और इमोजी की तीन तरह से गिनती">
+            <thead>
+              <tr><th scope="col">टेक्स्ट</th><th scope="col">समूह</th><th scope="col">कोड पॉइंट</th><th scope="col">UTF-16 इकाइयाँ</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">किताब</th><td>3</td><td>5</td><td>5</td></tr>
+              <tr><th scope="row">📚</th><td>1</td><td>1</td><td>2</td></tr>
+              <tr><th scope="row">कि📚</th><td>2</td><td>3</td><td>4</td></tr>
+              <tr><th scope="row">किताब मिली</th><td>6</td><td>10</td><td>10</td></tr>
+              <tr><th scope="row">किताब मिली 📚</th><td>8</td><td>12</td><td>13</td></tr>
+            </tbody>
+          </table>
+        </div>
 
         <h2>आपका फ़ॉर्म क्या गिनता है? “कि📚” से जाँचें</h2>
         <p>“किताब” से एक उलझन रह जाती है। काउंटर ने 5 गिने तो कैसे पता चलेगा कि वह कोड पॉइंट गिन रहा है या UTF-16 इकाइयाँ?</p>

@@ -9,6 +9,7 @@
     <title>देवनागरी या Roman Hindi, किसमें कम टोकन लगते हैं? | Vaak</title>
     <link rel="canonical" href="https://vaak.dev/blog/hindi-vs-roman-hindi-token-count/" />
     <link rel="stylesheet" href="/styles.css?v=e61ea34fa390" />
+    <link rel="stylesheet" href="/blog/reading.css" />
     <style>
       .journal :is(h1, h2) { line-height: 1.35; letter-spacing: normal; }
     </style>
@@ -72,16 +73,18 @@
 
         <h2>20 वाक्यों में कुल कितने टोकन लगे?</h2>
         <p>हमने इस प्रयोग के लिए दफ़्तर के दस संदेश और AI से कुछ लिखवाने के दस निर्देश बनाए। हर वाक्य को देवनागरी और Roman Hindi में लिखा। साथ में अंग्रेज़ी में भी वही बात लिखी ताकि तुलना के लिए एक और आँकड़ा हो।</p>
-        <table aria-label="20 वाक्यों के कुल इनपुट टोकन">
-          <thead>
-            <tr><th scope="col">लिखने का तरीका</th><th scope="col">o200k_<wbr>base</th><th scope="col">cl100k_<wbr>base</th></tr>
-          </thead>
-          <tbody>
-            <tr><th scope="row">देवनागरी</th><td>246</td><td>767</td></tr>
-            <tr><th scope="row">Roman Hindi</th><td>305</td><td>343</td></tr>
-            <tr><th scope="row">अंग्रेज़ी</th><td>165</td><td>167</td></tr>
-          </tbody>
-        </table>
+        <div class="table-scroll" role="region" aria-labelledby="article-table" tabindex="0">
+          <table id="article-table" aria-label="20 वाक्यों के कुल इनपुट टोकन">
+            <thead>
+              <tr><th scope="col">लिखने का तरीका</th><th scope="col">o200k_<wbr>base</th><th scope="col">cl100k_<wbr>base</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">देवनागरी</th><td>246</td><td>767</td></tr>
+              <tr><th scope="row">Roman Hindi</th><td>305</td><td>343</td></tr>
+              <tr><th scope="row">अंग्रेज़ी</th><td>165</td><td>167</td></tr>
+            </tbody>
+          </table>
+        </div>
 
         <p>Roman Hindi की जगह देवनागरी में लिखने पर <code>o200k_base</code> में कुल 59 टोकन बचे। <code>cl100k_base</code> में ऐसा करने पर 424 टोकन ज़्यादा लगे। अंग्रेज़ी से तुलना करते समय ध्यान रखें कि अनुवाद में शब्द भी बदले हैं। हिंदी के दोनों रूपों में हमने शब्द वही रखे हैं।</p>
 

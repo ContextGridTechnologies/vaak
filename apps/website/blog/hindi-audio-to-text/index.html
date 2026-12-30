@@ -9,6 +9,7 @@
     <title>हिंदी ऑडियो को टेक्स्ट में कैसे बदलें? | Vaak</title>
     <link rel="canonical" href="https://vaak.dev/blog/hindi-audio-to-text/" />
     <link rel="stylesheet" href="/styles.css?v=e61ea34fa390" />
+    <link rel="stylesheet" href="/blog/reading.css" />
     <style>
       .journal :is(h1, h2) { line-height: 1.35; letter-spacing: normal; }
       .journal code { font-size: .9em; overflow-wrap: anywhere; }
@@ -64,14 +65,16 @@
 
         <h2>पहले तय करें कि आख़िर में क्या चाहिए</h2>
         <p>मान लीजिए आपने किसी दर्ज़ी का इंटरव्यू लिया है। आपको लेख के लिए एक वाक्य चाहिए और वीडियो के लिए उसी वाक्य का सही समय। अगर आपको बस सादा टेक्स्ट मिला तो वह लाइन ढूँढने के लिए पूरी रिकॉर्डिंग फिर सुननी पड़ सकती है।</p>
-        <table aria-label="हिंदी रिकॉर्डिंग के लिए तीन विकल्प">
-          <thead><tr><th scope="col">तरीका</th><th scope="col">कब चुनें</th><th scope="col">क्या जाँचें</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Word</th><td>बातचीत को दस्तावेज़ में संपादित करना है</td><td>आपके खाते में Transcribe और अपलोड का समय उपलब्ध है?</td></tr>
-            <tr><th scope="row">Notta</th><td>अलग आवाज़ों की पहचान के साथ हिंदी टेक्स्ट चाहिए</td><td>अपलोड से पहले वक्ताओं की पहचान चालू है?</td></tr>
-            <tr><th scope="row">Whisper</th><td>रिकॉर्डिंग अपने कंप्यूटर पर चलानी है</td><td>मॉडल, डिस्क में जगह और प्रोसेसिंग का समय है?</td></tr>
-          </tbody>
-        </table>
+        <div class="table-scroll" role="region" aria-labelledby="article-table" tabindex="0">
+          <table id="article-table" aria-label="हिंदी रिकॉर्डिंग के लिए तीन विकल्प">
+            <thead><tr><th scope="col">तरीका</th><th scope="col">कब चुनें</th><th scope="col">क्या जाँचें</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Word</th><td>बातचीत को दस्तावेज़ में संपादित करना है</td><td>आपके खाते में Transcribe और अपलोड का समय उपलब्ध है?</td></tr>
+              <tr><th scope="row">Notta</th><td>अलग आवाज़ों की पहचान के साथ हिंदी टेक्स्ट चाहिए</td><td>अपलोड से पहले वक्ताओं की पहचान चालू है?</td></tr>
+              <tr><th scope="row">Whisper</th><td>रिकॉर्डिंग अपने कंप्यूटर पर चलानी है</td><td>मॉडल, डिस्क में जगह और प्रोसेसिंग का समय है?</td></tr>
+            </tbody>
+          </table>
+        </div>
 
         <h2>Word में हिंदी ऑडियो फ़ाइल कैसे खोलें?</h2>
         <p>कंप्यूटर पर Edge या Chrome में अपने Microsoft 365 खाते से Word खोलें। <strong>Home → Dictate के पास का तीर → Transcribe</strong> चुनें। भाषा में <span lang="en">Hindi (India)</span> चुनकर <strong>Upload audio</strong> से फ़ाइल दें। फ़ोन की फ़ाइल का नाम <span lang="en">interview.m4a</span> है तो उसे पहले MP3 में बदलने की ज़रूरत नहीं है।</p>

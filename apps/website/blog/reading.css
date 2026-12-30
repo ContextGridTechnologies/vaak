@@ -1,0 +1,18 @@
+/* Keep enlarged skip links out of view until the reader tabs to them. */
+.skip-link { max-width: calc(100% - 2rem); }
+.skip-link:not(:focus) { transform: translateY(-100%); }
+
+.blog-header { flex-wrap: wrap; }
+.journal { overflow-wrap: break-word; }
+.journal :is(h1, h2) span {
+  display: inline-block;
+  max-width: 100%;
+  white-space: normal;
+}
+
+/* Keep numeric cells intact and let the table scroll independently. */
+.table-scroll {
+  overflow-x: auto;
+  margin: 26px 0;
+}
+.table-scroll table { margin: 0; }
